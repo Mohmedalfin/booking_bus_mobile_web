@@ -45,8 +45,8 @@ Tidak menjalankan scaffold/generator baru atau rename demi ilustrasi.
 Ajukan file/dependency/version terdampak, risiko, rollback, data/API change dan test,
 lalu approval developer sebelum coding. Jangan menimpa .env/platform config/aset user.
 Git init, perubahan runtime global, import/deploy Firebase/rules dan production
-memerlukan izin sesuai scope. Kode Prisma/Compose yang ada masih artefak legacy;
-revisi dokumen tidak memberikan izin menghapusnya.
+memerlukan izin sesuai scope. Kode Prisma/Compose legacy sudah dihapus
+dengan approval terpisah (roadmap §7 "Pensiun PostgreSQL/Prisma").
 
 Firebase Admin SDK server-only, public Firebase client config tidak memuat private
 credential. API 4000, Vite 5173, mobile web 8080 sebagai port lokal existing.

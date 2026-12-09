@@ -563,3 +563,34 @@ Risiko diterima/tertunda (bukan blocker dev): tanpa backup terjadwal/PITR (Spark
 gRPC (R2-21), smoke emulator kadang timeout 3 s saat cold start, login runtime perangkat/browser
 (PH-02), build release dan package `com.example.*` sebelum rilis. Ini bukan acceptance PH-01;
 skema, collection, index, Rules bisnis dan guard transaksi masih harus dirancang dan disetujui.
+
+### Pensiun PostgreSQL/Prisma dan rapikan konfigurasi Firebase — 9 Desember 2026
+
+**Approval/scope:** developer meminta struktur dirapikan sesuai stack Firebase dan
+arsitektur 03 disesuaikan. Tidak ada database SQL yang pernah dibuat (Compose belum
+pernah dijalankan; Firestore dev kosong), sehingga tidak ada data yang dimigrasi/dihapus.
+
+**Dihapus:** `compose.yaml`, root `.env.example` (hanya POSTGRES_PASSWORD),
+`apps/api/prisma/`, `apps/api/prisma.config.ts`, dependency `@prisma/client`,
+`@prisma/adapter-pg`, `prisma`, `pg`, `@types/pg`, pin/override `effect` (hanya untuk
+patch config Prisma), script `db:generate`/`db:validate`, redaksi log `DATABASE_URL`,
+ignore `src/generated`. Duplikat root `google-services.json` dan snippet Console
+`arsitek_dir.md` dihapus; config admin web dipindah ke `firebase-configuration.md`.
+Semua file tetap ada di riwayat Git.
+
+**Dokumen:** arsitektur 03 (status, §1, §2 region, §3 struktur aktual, §7 restriction
+API key, §9 environment, §10 RETIRE selesai), README, overview 00, foundation 00/01/02,
+05 (catatan historis), `database-design.md` ditandai SUPERSEDED (referensi domain saja).
+
+| Pemeriksaan | Status | Bukti |
+| --- | --- | --- |
+| `npm ci` dari lockfile baru | PASS | 114 paket Prisma/pg terhapus; `pg` tersisa hanya transitif dev `firebase-tools` |
+| lint / typecheck / test / build / format:check | PASS | 10 test API |
+| Smoke emulator | PASS | 6/6 |
+| API hasil build start (emulator) | PASS | `/health/live` 200 |
+| `npm audit --omit=dev` | Tidak berubah | 4 high gRPC (R2-21, risiko diterima) |
+| Referensi Prisma/DATABASE_URL/Compose di apps/config | PASS | `git grep` kosong |
+
+Catatan: `AGENTS.md` §3 masih menyebut Prisma pada trigger skill
+`supabase-postgres-best-practices`; tidak diubah karena kontrak developer.
+Laptop perlu `npm ci` ulang setelah pull.

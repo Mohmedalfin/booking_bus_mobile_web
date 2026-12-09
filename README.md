@@ -12,8 +12,8 @@ Konfigurasi Firebase admin web dan Flutter sudah terpasang dari app yang didafta
 API menggunakan Firebase Admin/Firestore; emulator Auth/Firestore terisolasi tersedia.
 Lihat [konfigurasi Firebase](docs/features/foundation/firebase-configuration.md).
 Login UI, booking, pembayaran dan anti double booking belum diimplementasikan.
-Compose DB, dependency dan schema Prisma yang masih ada merupakan artefak legacy.
-Jangan mengaktifkannya sebagai database transaksi kedua untuk target baru.
+Artefak PostgreSQL/Prisma/Compose baseline lama sudah dihapus (roadmap §7); Firestore
+adalah satu-satunya database bisnis.
 
 | Aplikasi | Lokasi               | Target                                                          |
 | -------- | -------------------- | --------------------------------------------------------------- |
@@ -51,7 +51,7 @@ npm.cmd install --prefix .tooling/node --no-package-lock --no-audit --no-fund no
 Script aktivasi hanya mengubah PATH sesi dan membuat launcher lokal yang di-ignore,
 bukan mengganti Node global. Jika PowerShell memblokir script lokal yang sudah direview,
 gunakan Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass pada terminal tersebut.
-Git belum diinisialisasi saat audit; jangan mengklaim branch/commit/diff tersedia.
+Repository memakai Git; branch kerja dan commit tercatat pada roadmap §7.
 
 Flutter laptop awal: C:\Users\LENOVO\flutter. SDK Android lokal:
 C:\Users\LENOVO\AppData\Local\Android\Sdk. Di laptop lain gunakan SDK sendiri.
@@ -73,8 +73,7 @@ npm.cmd run build
 npm.cmd run firebase:verify
 ```
 
-db:generate/db:validate hanya generator/validasi Prisma legacy; tidak diperlukan untuk
-startup Firebase. firebase:verify menguji Auth, token Admin SDK, akses Admin Firestore
+firebase:verify menguji Auth, token Admin SDK, akses Admin Firestore
 dan Rules deny-all pada emulator, tanpa menulis data cloud. Quality checks ini belum
 membuktikan acceptance fitur bisnis Firebase 0.3.1.
 
@@ -89,8 +88,7 @@ Review policy harga/hari/DP/hold/refund pada Business Rules 02.
 Susun [skenario dan plan database Firebase](docs/features/foundation/01-database-foundation.md)
 serta [adaptasi backend](docs/features/foundation/02-backend-foundation.md) sebelum coding.
 Project/emulator, SDK, env dan health sudah disiapkan. Plan database berikutnya mencakup
-collection/query/index, Rules/guard transaksi dan authorization bisnis. Cleanup artefak
-Prisma/Compose dikerjakan sesuai scope berikutnya. Jangan menimpa .env existing.
+collection/query/index, Rules/guard transaksi dan authorization bisnis. Jangan menimpa .env existing.
 Provider file/export dan merchant sandbox/callback memerlukan konfigurasi sah.
 Tidak ada deploy Firebase/rules, import data atau transaksi production dalam revisi dokumen.
 [Roadmap](docs/04-development-roadmap.md) menyimpan keputusan, gate dan bukti historis.

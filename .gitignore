@@ -6,7 +6,6 @@ coverage/
 .env
 .env.*
 !.env.example
-apps/api/src/generated/
 .DS_Store
 *firebase-adminsdk*.json
 *service-account*.json

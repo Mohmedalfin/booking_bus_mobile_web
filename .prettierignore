@@ -1,5 +1,4 @@
 node_modules
 dist
-src/generated
 package-lock.json
 apps/customer-mobile/

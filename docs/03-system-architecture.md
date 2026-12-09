@@ -5,7 +5,7 @@
 | Atribut   | Keterangan                                                                                  |
 | --------- | ------------------------------------------------------------------------------------------- |
 | Versi     | 0.3.1 — menggantikan target PostgreSQL/Prisma 0.2.0                                         |
-| Status    | Stack dan alur disetujui developer; desain fisik database dan implementasi belum dijalankan |
+| Status    | Stack disetujui; fondasi Firebase Auth/Firestore terpasang dan terverifikasi (dev); desain fisik database dan fitur belum |
 | Tanggal   | 9 Desember 2026                                                                             |
 | Referensi | PRD 01 dan Business Rules 02 v0.3.1; roadmap 04                                             |
 
@@ -24,11 +24,11 @@
 | Tooling         | npm workspaces API/admin; Flutter terpisah                                         | Pin versi setelah pemeriksaan kompatibilitas dan approval install       |
 
 PostgreSQL/Prisma/SQL migration, exclusion constraint, advisory lock dan Docker DB
-bukan bagian target baru. SDK/config Firebase dan adapter API Firestore kini disiapkan;
-lihat [konfigurasi awal](features/foundation/firebase-configuration.md). Artefak Prisma
-dan Compose masih legacy, tidak digunakan startup API. Desain database bisnis dan
-implementasi modul tetap menunggu foundation terkait; jangan mengaktifkan dua database
-bisnis. Realtime Database tidak menjadi database alternatif.
+bukan bagian target dan **sudah dihapus dari source** (roadmap §7 "Pensiun
+PostgreSQL/Prisma"). SDK/config Firebase dan adapter API Firestore terpasang; lihat
+[konfigurasi Firebase](features/foundation/firebase-configuration.md). Desain database
+bisnis dan implementasi modul menunggu foundation 01; jangan mengaktifkan database
+bisnis kedua. Realtime Database tidak menjadi database alternatif.
 Firebase Storage/Cloud Messaging tidak otomatis wajib hanya karena Firebase dipilih.
 
 ## 2. Topologi
@@ -40,17 +40,24 @@ Job expiry/reconciliation berbagi domain service dan guard transaksi yang sama.
 Firebase Rules menolak akses langsung client ke data bisnis pada baseline API-only.
 
 Admin SDK melewati Firestore Rules: service authorization dan IAM tetap boundary
-wajib. Backend ditempatkan dekat region Firestore setelah hosting/biaya dipilih.
+wajib. Firestore `(default)` dev: edition Standard, mode Native, lokasi
+`asia-southeast2` (Jakarta, tidak dapat diubah). Backend ditempatkan dekat region
+tersebut setelah hosting/biaya dipilih.
 Tidak perlu microservices, Redis atau message broker pada baseline mikro ini.
 
 ## 3. Struktur dan modul
 
-- apps/api/src: app/server, config, common, integrations, jobs, modules.
-- apps/api/src/db: adapter Firestore pada implementasi berikutnya; Prisma lama diganti
-  melalui plan. Jangan membuat service bisnis paralel customer/admin.
-- apps/admin-web/src: app, api, features, shared.
-- apps/customer-mobile/lib: app, core, features saat diperlukan.
-- Lokasi rules/index/emulator config ditetapkan foundation 01; belum menjadi file aktif.
+| Lokasi | Isi |
+| --- | --- |
+| `firebase.json`, `.firebaserc` | Konfigurasi CLI/emulator; default `demo-mahendra-booking`, alias `dev` = `mahendra-booking-dev` |
+| `firestore.rules`, `firestore.indexes.json` | Rules deny-all client (aktif di cloud dev) dan index (kosong sampai foundation 01) |
+| `apps/api/src` | app/server, config (`env.ts`: mode cloud/emulator), common, `db/client.ts` (Admin SDK Auth + Firestore), integrations, jobs, modules |
+| `apps/api/scripts`, `apps/api/tests` | Smoke emulator, probe tulis cloud, test API |
+| `apps/admin-web/src` | app, api, `config/firebase.ts` (client Auth), features, shared |
+| `apps/customer-mobile/lib` | `firebase_options.dart`, `core/firebase/firebase_bootstrap.dart`, features saat diperlukan |
+| `scripts/` | `use-node.ps1` (Node lokal), `start-firebase.ps1` (emulator di Windows) |
+
+Jangan membuat service bisnis paralel customer/admin.
 
 Modul M01–M12 mengikuti PRD. Controller menerjemahkan HTTP; service menentukan
 use case, auth dan transaction boundary; repository khusus domain bila diperlukan.
@@ -152,7 +159,9 @@ Provision ADMIN hanya server/operator; role bisnis terkontrol di profil UID.
 Token valid tetapi profil belum tersedia hanya boleh melakukan bootstrap CUSTOMER
 yang idempoten; tidak otomatis admin. Error reset tidak membocorkan akun.
 
-Baseline seluruh data bisnis API-only, Rules deny direct reads/writes termasuk
+API key client dibatasi per aplikasi (Android: package + SHA-1; web: HTTP referrer
+localhost:5173/5174 dan domain Firebase); laptop/CI/keystore/domain baru wajib
+didaftarkan sebelum dipakai. Baseline seluruh data bisnis API-only, Rules deny direct reads/writes termasuk
 request client ber-claim admin. Emulator rules test membuktikan deny; API test
 membuktikan authorized use case tetap bekerja. Admin SDK menggunakan IAM least privilege,
 tidak dibundel ke mobile/browser dan bukan alasan melewati auth/ownership.
@@ -185,10 +194,13 @@ reservasi atau penghapusan fakta keuangan. P1 notifikasi hanya after commit.
 
 ## 9. Environment dan pengujian
 
-Local: Node 24.11.1 target yang sudah tersedia; API 4000, admin 5173, web preview mobile
-8080, emulator Android ke host 10.0.2.2:4000. Firebase Auth/Firestore emulator pada test
-dengan demo project ID dan hostname/port eksplisit. Jangan memakai project production
-ketika emulator host hilang. Dev/staging/production memakai project/credential terpisah.
+Local: Node 24.12.0 (`.node-version`); API 4000, admin 5173, Flutter web 5174 (wajib,
+mengikuti restriction API key), emulator Android ke host 10.0.2.2:4000. Emulator
+project `demo-mahendra-booking`: Auth 9099, Firestore 8085, UI 4001. `env.ts` menolak
+kombinasi cloud/emulator yang tidak aman; Flutter memakai app bernama terpisah untuk
+emulator. Jangan memakai project production ketika emulator host hilang.
+Dev = `mahendra-booking-dev` (paket Spark, tanpa backup terjadwal/PITR); staging/production
+memakai project/credential terpisah dan keputusan backup (Blaze) sebelum data nyata.
 Merchant sandbox dan callback HTTPS publik terkontrol diperlukan pada uji provider.
 
 Env target disusun pada implementation plan: projectId, credential ADC server,
@@ -206,10 +218,12 @@ Unit/service/API tests + Rules emulator + concurrency lintas proses + staging Fi
 ## 10. Adaptasi dan gate
 
 RETAIN Express app factory, React/Flutter, workspace, tema, HTTP envelope dan tooling.
-REFRACTOR adapter/env/health/auth foundation dan test ke Firebase.
-RETIRE Prisma schema/client/dependency/SQL-specific docs serta Compose DB melalui
-plan kode tersendiri setelah audit pemakaian/data; jangan menghapus source/data sekarang.
-Tidak ada akses/deploy/migrasi database yang dijalankan dalam revisi dokumen ini.
+REFRACTOR adapter/env/health/auth foundation dan test ke Firebase — **selesai** untuk
+fondasi (audit Auth Run 2, roadmap §7).
+RETIRE Prisma schema/client/dependency, `DATABASE_URL` dan Compose DB — **selesai**
+(roadmap §7 "Pensiun PostgreSQL/Prisma"); tidak ada database SQL yang pernah dibuat.
+Draft SQL `database-design.md` ditandai SUPERSEDED dan hanya menjadi referensi domain.
+Tidak ada deploy Rules/index atau migrasi data yang dijalankan dalam revisi ini.
 Fondasi fisik database baru dimulai setelah review konsep/policy/blocker.
 
 ## 11. Referensi teknis

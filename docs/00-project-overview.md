@@ -77,8 +77,8 @@ Rekap penerimaan kas tidak boleh dilabeli laba.
 
 ## 6. Fondasi dan kesiapan aktual
 
-Source existing memakai React/Express/Flutter dan scaffold Prisma/PostgreSQL.
-Ini artefak baseline lama yang belum diadaptasi. Arsitektur target 0.3.1 memakai
+Source memakai React/Express/Flutter dengan Firebase Auth dan Firestore; scaffold
+Prisma/PostgreSQL baseline lama sudah dihapus. Arsitektur target 0.3.1 memakai
 Firestore saja untuk data bisnis; tidak ada sinkronisasi database transaksi ganda.
 Perubahan kode, dependency, rules/deploy dan data memerlukan plan fase berikutnya.
 Docker PostgreSQL tidak menjadi dependency target; emulator Firebase dapat dipakai

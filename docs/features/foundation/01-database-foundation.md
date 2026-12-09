@@ -19,8 +19,9 @@ lock sebagai target implementasi baru. Express server mengoordinasikan semua mut
 Dokumen ini menentukan kontrak/gate sebelum skenario database, bukan schema final,
 nama collection/path/index final atau instruksi menjalankan migration.
 
-Schema Prisma yang masih ada adalah scaffold legacy. Audit dependency/source/data
-dan rencana penggantian harus disetujui sebelum removal. Tidak menghapus database,
+Scaffold Prisma/PostgreSQL/Compose lama sudah dihapus dari source atas persetujuan
+developer (roadmap §7 "Pensiun PostgreSQL/Prisma"); tidak ada database SQL yang pernah
+dibuat. Firestore cloud dev terverifikasi kosong sebelum skema. Tidak menghapus
 Firebase project atau data existing berdasarkan revisi ini.
 
 ## 2. Data dan keputusan wajib sebelum desain fisik
