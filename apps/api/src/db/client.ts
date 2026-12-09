@@ -13,12 +13,12 @@ export function createDatabase(env: Environment) {
     process.env.FIRESTORE_EMULATOR_HOST = env.FIRESTORE_EMULATOR_HOST;
     process.env.FIREBASE_AUTH_EMULATOR_HOST = env.FIREBASE_AUTH_EMULATOR_HOST;
   }
+  const credential =
+    env.FIREBASE_MODE === "cloud" ? applicationDefault() : undefined;
   const app = initializeApp(
     {
       projectId: env.FIREBASE_PROJECT_ID,
-      ...(env.FIREBASE_MODE === "cloud"
-        ? { credential: applicationDefault() }
-        : {}),
+      ...(credential ? { credential } : {}),
     },
     "mahendra-api",
   );
@@ -31,7 +31,12 @@ export function createDatabase(env: Environment) {
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         await Promise.race([
-          firestore.doc("_health/readiness").get(),
+          (async () => {
+            // Missing/invalid ADC must fail here: once Firestore starts without
+            // credentials it emits rejections outside this promise and crashes Node.
+            if (credential) await credential.getAccessToken();
+            await firestore.doc("_health/readiness").get();
+          })(),
           new Promise<never>((_resolve, reject) => {
             timer = setTimeout(
               () => reject(new Error("Firebase readiness timed out")),

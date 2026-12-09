@@ -476,3 +476,46 @@ Status Run 2 kini: R2-07/08/16 tidak lagi NOT VERIFIED. Temuan terbuka: R2-12 (i
 Flutter Android), R2-18 (crash readiness tanpa ADC), R2-21 (npm audit), R2-22 (cleartext);
 R2-23 (login runtime perangkat/browser, token user cloud) NOT VERIFIED sampai PH-02.
 Langkah berikutnya: plan perbaikan R2-12, R2-18 dan cleartext untuk disetujui developer.
+
+### Perbaikan R2-12, R2-18, R2-22 dan keputusan R2-21 — 9 Desember 2026
+
+**Approval/scope:** developer menyetujui langkah 4–6 dari rencana perbaikan audit Run 2 dan
+pencatatan `npm audit` sebagai risiko diterima. Tidak ada perubahan Rules, provider, schema,
+data cloud, atau versi dependency runtime.
+
+**Perubahan:**
+
+- R2-12 — `lib/firebase_options.dart`: `projectId` web/android selalu cloud; `emulator`
+  memakai opsi yang sama dengan project `demo-mahendra-booking`. `firebase_bootstrap.dart`:
+  mode emulator memakai app bernama `mahendra-emulator` (tidak tertukar dengan native default
+  app dari google-services.json), early return dihapus, `projectId` runtime di-assert, dan
+  fungsi mengembalikan `FirebaseAuth` untuk app yang benar. **Kode login PH-02 wajib memakai
+  instance ini, bukan `FirebaseAuth.instance`.** Test `test/firebase_bootstrap_test.dart`;
+  dev dependency `firebase_core_platform_interface: 8.2.0` (sudah transitive di lock, hanya
+  jenis dependensinya berubah).
+- R2-18 — `apps/api/src/db/client.ts`: readiness mode cloud mengambil access token ADC
+  sebelum menyentuh Firestore; `server.ts`: peringatan startup bila Firebase belum siap dan
+  handler `unhandledRejection` (log fatal + shutdown terkontrol, exit code 1). Test
+  `apps/api/tests/firebase-client.test.ts` (kredensial tidak ada → gagal lokal, tanpa network).
+- R2-22 — `usesCleartextTraffic` dipindah dari manifest `main` ke manifest `debug`.
+- R2-21 — **risiko diterima sementara**: `firebase@13.4.0` (terbaru saat ini) masih memakai
+  `@grpc/grpc-js ~1.9`; bundle admin hasil build tidak memuat gRPC (browser tidak memakainya);
+  kode rentan hanya berjalan di Node untuk smoke test lokal. Ditinjau ulang setiap rilis SDK
+  Firebase dan wajib diputuskan ulang sebelum acceptance produksi.
+
+| Pemeriksaan | Environment | Status | Bukti |
+| --- | --- | --- | --- |
+| Test bootstrap Flutter (cloud + emulator dengan native default cloud) | Linux, Flutter 3.47.9 | PASS | 3 test lulus; mutation (emulator memakai app default) → gagal `uses project mahendra-booking-dev, expected demo-mahendra-booking` |
+| Flutter format/analyze/build web | Linux | PASS | 0 perubahan format, no issues, build/web |
+| Test readiness tanpa ADC | Linux, Node 24.12.0 | PASS | 10 test API lulus; mutation (tanpa cek token) → test gagal |
+| Server API asli mode cloud tanpa ADC | Linux | PASS | `/health/ready` 503 dua kali, server tetap hidup, `/health/live` 200, SIGTERM exit 0, log peringatan ADC |
+| lint/typecheck/build/format:check | Linux | PASS | exit 0 |
+| Smoke emulator `firebase-smoke.ts` | Linux | PASS (1 flaky) | 3/3 PASS berturut-turut; 1 run sebelumnya gagal `Firebase readiness timed out` (batas 3 s existing, saat emulator cold start setelah build). Kode lama 2/2 PASS; sampel kecil |
+| Probe Rules/env emulator | Linux | PASS | 8 env tidak aman ditolak, 7 akses client `permission-denied` |
+| Build APK + manifest merge debug/release | Laptop | NOT_RUN | Android SDK tidak ada di environment ini; developer perlu `flutter build apk --debug` dan `--release` |
+| Login Android/emulator di perangkat | Laptop | NOT_RUN | Belum ada UI login (PH-02) |
+
+**Catatan:** `pubspec.lock` hanya berubah satu baris (`transitive` → `"direct dev"`);
+perubahan lock lain dari Flutter 3.47.9 di environment ini dikembalikan. Developer perlu
+`flutter pub get` di laptop (Flutter 3.50.2) dan memastikan lock tidak berubah lagi.
+Timeout readiness 3 s dapat flaky saat emulator cold start; belum diubah karena di luar scope.

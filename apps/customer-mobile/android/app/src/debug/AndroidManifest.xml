@@ -4,4 +4,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Debug only: Firebase emulators run over plain HTTP (10.0.2.2, 127.0.0.1
+         or a LAN host for physical devices). Release keeps the cleartext default (off). -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>

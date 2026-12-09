@@ -69,9 +69,9 @@ need their own implementation and tests.
 Never paste private key JSON into chat or put it in VITE_* / Flutter client config.
 The credential file is local to this laptop and must not enter source control or
 client bundles. Firebase CLI login is not automatically an Admin SDK credential.
-Missing/invalid ADC must still yield readiness 503. **Currently FAIL** (auth audit
-Run 2, R2-18): without ADC, GET /api/v1/health/ready crashes the API process
-(unhandled credential rejection, exit 1) instead of returning 503. Other environments require
+Missing/invalid ADC must still yield readiness 503. Fixed after auth audit Run 2
+(R2-18): readiness obtains the ADC access token before touching Firestore, so a missing
+credential returns 503 instead of crashing the process. Other environments require
 their own approved identity/ADC configuration; this file is not a production setup.
 
 ## Running isolated emulators
@@ -113,6 +113,9 @@ C:\Users\LENOVO\flutter\bin\flutter.bat run -d chrome --no-pub --dart-define=USE
 ```
 
 Flutter uses demo project ID and Android emulator host 10.0.2.2, web host 127.0.0.1.
+Emulator mode runs on a separate named app (`mahendra-emulator`); use the FirebaseAuth
+returned by `initializeFirebase()`, never `FirebaseAuth.instance`. Flutter web must run
+with `--web-port 5174` because the web API key only allows registered localhost ports.
 Physical devices require an explicitly reachable local host; localhost will refer
 to the device. Do not expose emulator services publicly.
 
