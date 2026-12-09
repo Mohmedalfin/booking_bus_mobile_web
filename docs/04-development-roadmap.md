@@ -455,3 +455,24 @@ Flutter web customer wajib dijalankan dengan `--web-port 5174`. Laptop/CI lain, 
 release, domain hosting admin dan penggantian package `com.example.*` wajib ditambahkan
 ke restriction sebelum dipakai. Login runtime pada perangkat belum diuji (R2-23).
 R2-20 berubah dari FAIL menjadi PASS; temuan lain Run 2 tidak berubah.
+
+### Langkah 3 — verifikasi ulang cloud via ADC (laptop developer) — 9 Desember 2026
+
+**Scope:** developer menjalankan script read-only Run 1 di laptop dengan ADC
+(`GOOGLE_APPLICATION_CREDENTIALS` di luar workspace, Node 24.12.0 via `scripts/use-node.ps1`).
+Tidak ada akun, Rules, provider, IAM atau data cloud yang dibuat/diubah.
+
+| ID | Pemeriksaan | Status | Bukti aktual |
+| --- | --- | --- | --- |
+| R2-07 | App ID terdaftar dan config cloud vs lokal | PASS | `CLOUD_REGISTERED_APP_IDS` dan `CLOUD_GENERATED_APP_CONFIG_MATCHES_LOCAL`: 2 web + 1 Android, package cocok, nilai key tidak dicetak |
+| R2-08 | Auth cloud via Admin SDK + ADC | PASS | `CLOUD_AUTH_ADMIN_ADC`: getUsers UID acak → usersReturned 0, notFound 1, mutations 0 |
+| R2-09 | Provider Email/Password | PASS (langsung) | `emailEnabled true`, `passwordRequired true` (menguatkan indikasi Run 2) |
+| R2-10 | Authorized Domains | PASS | localhost, mahendra-booking-dev.firebaseapp.com, mahendra-booking-dev.web.app; 127.0.0.1 tidak terdaftar |
+| R2-16 | Rules cloud aktif | PASS (source) | Ruleset 4973aa71-388f-4e17-b5c5-87e2805f7b69, 1 file, cocok deny-all lokal. Sesi client login cloud tetap tidak diuji |
+| R2-17 | Cloud menolak token unsigned (dengan ADC) | PASS | `auth/argument-error` |
+| — | HTTP readiness API cloud | PASS | `GET /api/v1/health/ready` → `data.status = ready`; server dihentikan setelah uji |
+
+Status Run 2 kini: R2-07/08/16 tidak lagi NOT VERIFIED. Temuan terbuka: R2-12 (isolasi
+Flutter Android), R2-18 (crash readiness tanpa ADC), R2-21 (npm audit), R2-22 (cleartext);
+R2-23 (login runtime perangkat/browser, token user cloud) NOT VERIFIED sampai PH-02.
+Langkah berikutnya: plan perbaikan R2-12, R2-18 dan cleartext untuk disetujui developer.
