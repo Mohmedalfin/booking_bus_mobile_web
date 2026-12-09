@@ -532,7 +532,7 @@ dilakukan developer di Console (read-only); uji write/transaksi hanya di emulato
 | Paket billing | Cloud Console | Tercatat | Spark (no-cost). Kuota harian ±50k read / 20k write / 1 GiB |
 | Backup terjadwal / PITR | Cloud Console | Tidak aktif (risiko diterima untuk dev) | Scheduled backups Disabled; membutuhkan Blaze. Wajib diputuskan sebelum staging/produksi dengan data nyata |
 | Admin write, transaksi paralel, create bersaing, batch delete | Emulator | PASS | `.tooling/admin-write-probe.ts`: 20 transaksi paralel → counter 20; 2 create bersaing → 1 pemenang; cleanup kosong |
-| Admin write di cloud | Cloud | NOT_RUN | Menunggu keputusan developer (write + delete dokumen `_health` saja) |
+| Admin write di cloud | Cloud (laptop, ADC) | PASS | Disetujui developer. `apps/api/scripts/firestore-cloud-write-probe.ts`: create, readBack, transaction, deletedAndGone semua PASS pada `_health/write-probe-cd663149-…`; dokumen dihapus |
 
 **Kesimpulan:** Auth, keamanan client, lokasi dan kondisi database siap untuk dev.
 Sisa sebelum menyatakan Firebase siap penuh: sinkronisasi perbaikan R2-12/R2-18/R2-22 ke
@@ -551,3 +551,15 @@ Branch `claude/charming-feynman-2vwigx` (HEAD 2056ddf) di-clone developer ke fol
 | google-services.json baru dari Console | Laptop | Isi identik | `git diff` kosong; hanya beda akhir baris CRLF/LF, termasuk 7 file plugin registrant hasil generate |
 
 Belum diuji: `flutter build apk --release`, menjalankan APK/login di perangkat (PH-02).
+
+### Status kesiapan Firebase untuk PH-01 — 9 Desember 2026
+
+Firebase Auth dan Cloud Firestore project `mahendra-booking-dev` **siap untuk development
+skema PH-01**: Auth cloud/emulator, API key terbatas, Rules deny-all, database Native di
+`asia-southeast2` kosong, Admin SDK read/write/transaksi cloud dan emulator terbukti, isolasi
+cloud/emulator API/React/Flutter teruji, build APK debug PASS di laptop.
+
+Risiko diterima/tertunda (bukan blocker dev): tanpa backup terjadwal/PITR (Spark), npm audit
+gRPC (R2-21), smoke emulator kadang timeout 3 s saat cold start, login runtime perangkat/browser
+(PH-02), build release dan package `com.example.*` sebelum rilis. Ini bukan acceptance PH-01;
+skema, collection, index, Rules bisnis dan guard transaksi masih harus dirancang dan disetujui.
