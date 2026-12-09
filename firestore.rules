@@ -1,0 +1,9 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Business data is API-only. Admin SDK requires server IAM and authorization.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

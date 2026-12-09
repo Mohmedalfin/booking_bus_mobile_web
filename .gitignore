@@ -1,0 +1,16 @@
+node_modules/
+.tooling/
+npm-audit.local.json
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+apps/api/src/generated/
+.DS_Store
+*firebase-adminsdk*.json
+*service-account*.json
+mahendra-dev-server.json
+firebase-debug.log
+firestore-debug.log
+ui-debug.log

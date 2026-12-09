@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "demo-mahendra-booking",
+    "dev": "mahendra-booking-dev"
+  }
+}

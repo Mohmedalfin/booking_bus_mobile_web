@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "889505810063",
+    "project_id": "mahendra-booking-dev",
+    "storage_bucket": "mahendra-booking-dev.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:889505810063:android:d41bf31816c0ef099bd2fa",
+        "android_client_info": {
+          "package_name": "com.example.booking_bus_mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCoK9nPQ4wR2W_5u2LHvewe_y9YvNthm1Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

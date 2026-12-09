@@ -1,0 +1,50 @@
+# Customer Mobile
+
+Aplikasi Flutter untuk customer Mahendra Booking.
+Lokasi di monorepo: `apps/customer-mobile`.
+Nama package Dart tetap `booking_bus_mobile`; nama folder memakai konvensi kebab-case
+yang konsisten dengan `apps/admin-web`.
+
+## Menjalankan di Windows
+
+Dari root repository:
+
+```powershell
+cd apps/customer-mobile
+C:\Users\LENOVO\flutter\bin\flutter.bat pub get
+C:\Users\LENOVO\flutter\bin\flutter.bat run -d web-server --web-hostname=127.0.0.1 --web-port=8080 --no-pub
+```
+
+Buka http://127.0.0.1:8080 setelah server siap; biarkan terminal tetap terbuka.
+Untuk Android, nyalakan emulator, lalu jalankan `flutter devices` dan
+`flutter run -d <device-id>`. Path SDK pada contoh adalah instalasi lokal laptop;
+gunakan perintah `flutter` jika PATH sudah menunjuk SDK yang benar.
+
+## Struktur
+
+- `lib/main.dart`: entry point dan layar awal saat ini.
+- `test/`: widget tests.
+- `android/`, `ios/`, `web/`, `windows/`, `macos/`, `linux/`: runner bawaan Flutter.
+- `pubspec.yaml` dan `pubspec.lock`: dependency Flutter/Dart.
+- `.dart_tool/` dan `build/`: hasil generate lokal; tidak masuk version control.
+
+`lib/core/firebase/firebase_bootstrap.dart` menyiapkan SDK Firebase saat startup;
+`lib/firebase_options.dart` berisi konfigurasi publik Android dan customer web.
+Login UI dan integrasi API bisnis belum diimplementasikan. Platform Firebase yang
+dikonfigurasi saat ini hanya Android dan web.
+Lihat [panduan Firebase](../../docs/features/foundation/firebase-configuration.md)
+untuk mode emulator dan prasyarat Developer Mode Windows jika pub get meminta symlink.
+Mobile memakai tooling Flutter, tidak masuk npm workspace. Dari root, npm lint
+dan format hanya mengelola JavaScript/TypeScript; gunakan dart format/flutter analyze
+untuk mobile.
+
+## Verifikasi
+
+```powershell
+flutter analyze
+flutter test
+```
+
+Kontrak API baru mengikuti [arsitektur](../../docs/03-system-architecture.md).
+Emulator Android menggunakan host `10.0.2.2:4000`; base API adalah `/api/v1`.
+Secret server tidak boleh ditambahkan ke aplikasi mobile.

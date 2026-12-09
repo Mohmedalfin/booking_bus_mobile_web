@@ -1,0 +1,51 @@
+import {
+  applicationDefault,
+  deleteApp,
+  initializeApp,
+} from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import { getFirestore } from "firebase-admin/firestore";
+import type { Environment } from "../config/env.js";
+
+export function createDatabase(env: Environment) {
+  // Emulator discovery is explicit and validated before an unsigned token can be accepted.
+  if (env.FIREBASE_MODE === "emulator") {
+    process.env.FIRESTORE_EMULATOR_HOST = env.FIRESTORE_EMULATOR_HOST;
+    process.env.FIREBASE_AUTH_EMULATOR_HOST = env.FIREBASE_AUTH_EMULATOR_HOST;
+  }
+  const app = initializeApp(
+    {
+      projectId: env.FIREBASE_PROJECT_ID,
+      ...(env.FIREBASE_MODE === "cloud"
+        ? { credential: applicationDefault() }
+        : {}),
+    },
+    "mahendra-api",
+  );
+  const firestore = getFirestore(app);
+  const auth = getAuth(app);
+  return {
+    firestore,
+    auth,
+    async checkReady() {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          firestore.doc("_health/readiness").get(),
+          new Promise<never>((_resolve, reject) => {
+            timer = setTimeout(
+              () => reject(new Error("Firebase readiness timed out")),
+              3000,
+            );
+          }),
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+    async close() {
+      await firestore.terminate();
+      await deleteApp(app);
+    },
+  };
+}

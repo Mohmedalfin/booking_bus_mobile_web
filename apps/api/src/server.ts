@@ -1,0 +1,28 @@
+import { createApp } from "./app.js";
+import { loadEnv } from "./config/env.js";
+import { createDatabase } from "./db/client.js";
+import { logger } from "./common/logger.js";
+
+const env = loadEnv();
+const db = createDatabase(env);
+const app = createApp({
+  origins: env.CORS_ORIGINS,
+  checkDatabase: db.checkReady,
+});
+const server = app.listen(env.PORT, () =>
+  logger.info({ port: env.PORT }, "API listening"),
+);
+let closing = false;
+function shutdown() {
+  if (closing) return;
+  closing = true;
+  const timer = setTimeout(() => process.exit(1), 10000);
+  timer.unref();
+  server.close(() => {
+    void db.close().finally(() => {
+      clearTimeout(timer);
+    });
+  });
+}
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);
