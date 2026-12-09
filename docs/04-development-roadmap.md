@@ -519,3 +519,21 @@ data cloud, atau versi dependency runtime.
 perubahan lock lain dari Flutter 3.47.9 di environment ini dikembalikan. Developer perlu
 `flutter pub get` di laptop (Flutter 3.50.2) dan memastikan lock tidak berubah lagi.
 Timeout readiness 3 s dapat flaky saat emulator cold start; belum diubah karena di luar scope.
+
+### Pre-flight Firestore sebelum skema — 9 Desember 2026
+
+**Scope:** memastikan Firebase siap sebelum implementasi skema PH-01. Pemeriksaan cloud
+dilakukan developer di Console (read-only); uji write/transaksi hanya di emulator.
+
+| Pemeriksaan | Lingkup | Status | Bukti |
+| --- | --- | --- | --- |
+| Database (default): edition/mode/lokasi | Cloud Console | PASS | Standard, Firestore Native, `asia-southeast2` (Jakarta), dibuat 9 Des 2026; enkripsi Google-managed. Lokasi tidak dapat diubah |
+| Data existing | Cloud Console | PASS | Tab Data kosong ("ready to go"); tidak ada migrasi data lama |
+| Paket billing | Cloud Console | Tercatat | Spark (no-cost). Kuota harian ±50k read / 20k write / 1 GiB |
+| Backup terjadwal / PITR | Cloud Console | Tidak aktif (risiko diterima untuk dev) | Scheduled backups Disabled; membutuhkan Blaze. Wajib diputuskan sebelum staging/produksi dengan data nyata |
+| Admin write, transaksi paralel, create bersaing, batch delete | Emulator | PASS | `.tooling/admin-write-probe.ts`: 20 transaksi paralel → counter 20; 2 create bersaing → 1 pemenang; cleanup kosong |
+| Admin write di cloud | Cloud | NOT_RUN | Menunggu keputusan developer (write + delete dokumen `_health` saja) |
+
+**Kesimpulan:** Auth, keamanan client, lokasi dan kondisi database siap untuk dev.
+Sisa sebelum menyatakan Firebase siap penuh: sinkronisasi perbaikan R2-12/R2-18/R2-22 ke
+laptop (push GitHub 403) dan, bila disetujui, satu uji write+delete cloud.
