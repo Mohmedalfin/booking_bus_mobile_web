@@ -537,3 +537,17 @@ dilakukan developer di Console (read-only); uji write/transaksi hanya di emulato
 **Kesimpulan:** Auth, keamanan client, lokasi dan kondisi database siap untuk dev.
 Sisa sebelum menyatakan Firebase siap penuh: sinkronisasi perbaikan R2-12/R2-18/R2-22 ke
 laptop (push GitHub 403) dan, bila disetujui, satu uji write+delete cloud.
+
+### Verifikasi laptop setelah sinkronisasi — 9 Desember 2026
+
+Branch `claude/charming-feynman-2vwigx` (HEAD 2056ddf) di-clone developer ke folder baru;
+`.env` API/admin, `.tooling` dan google-services.json disalin dari folder lama.
+
+| Pemeriksaan | Environment | Status | Bukti |
+| --- | --- | --- | --- |
+| `flutter pub get` | Laptop, Flutter 3.50.2 | PASS | `pubspec.lock` tidak berubah (lock minimal edit valid) |
+| `flutter test` | Laptop | PASS | 3 test (termasuk isolasi emulator R2-12) |
+| `flutter build apk --debug` (manifest debug/main terpisah) | Laptop | PASS | `✓ Built app-debug.apk`, 48,7 s |
+| google-services.json baru dari Console | Laptop | Isi identik | `git diff` kosong; hanya beda akhir baris CRLF/LF, termasuk 7 file plugin registrant hasil generate |
+
+Belum diuji: `flutter build apk --release`, menjalankan APK/login di perangkat (PH-02).
