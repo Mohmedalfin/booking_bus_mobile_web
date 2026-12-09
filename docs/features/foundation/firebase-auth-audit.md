@@ -8,6 +8,103 @@ Audit selesai. Akses Auth cloud melalui ADC dan siklus Auth emulator lulus.
 Acceptance isolasi seluruh client **belum lulus**: probe Android menemukan
 perbedaan project native/default vs project emulator. Audit dependency juga belum bersih.
 
+Dokumen ini memuat dua putaran audit: **Run 2** (sesi cloud Linux, terbaru) di bawah,
+lalu **Run 1** (laptop Windows developer, dengan ADC) sebagai bukti historis.
+Hasil Run 1 yang memerlukan ADC tidak diulang pada Run 2 dan tetap berlaku sebagai
+bukti historis per tanggalnya, bukan bukti ulang.
+
+## Run 2 — re-audit sesi cloud Linux (9 Desember 2026)
+
+**Environment:** container Linux Claude Code (bukan laptop developer), Git branch
+`claude/charming-feynman-2vwigx`, Node 24.12.0 (paket npm `node@24.12.0` di luar repo;
+Node sistem 22 tidak dipakai), Java 21.0.13, firebase-tools 15.38.1 dari lockfile,
+Flutter 3.47.9/Dart 3.13.7 (versi developer 3.50.2/3.14.2; tidak tersedia identik).
+**Tidak ada ADC/service account** di environment ini, `gcloud` tanpa akun. Android
+SDK/perangkat tidak tersedia. Repository GitHub berstatus **public**.
+
+**Batas cloud:** hanya permintaan publik read-only tanpa kredensial: Identity Toolkit
+`GET /v1/projects?key=` (config publik), Firestore REST GET tanpa auth, dan satu
+percobaan `accounts:signInWithPassword` dengan email acak `@example.invalid` yang
+pasti tidak ada (tidak membuat akun, tidak menghasilkan token). Tidak ada akun cloud,
+Rules, provider, IAM, index, schema atau data yang dibuat/diubah. User uji hanya di emulator.
+
+### Hasil Run 2
+
+| ID | Pemeriksaan | Lingkup | Status | Bukti teknis / kendala |
+| --- | --- | --- | --- | --- |
+| R2-01 | Gate kode API/admin | Lokal | PASS | `npm run lint`, `typecheck` (API+admin), `test` (9 test, 2 file), `build` (API tsc + Vite) exit 0 |
+| R2-02 | SDK Auth backend | Lokal | PASS | `firebase-admin@14.6.0`; `getAuth(app)` dipakai smoke emulator dan probe cloud-mode |
+| R2-03 | SDK/bootstrap React Admin | Lokal | PASS | Firebase 13.4.0; modul `src/config/firebase.ts` via Vite SSR: cloud → `mahendra-booking-dev`, App ID `…web:4eb11eb9…`, tanpa emulator; emulator → `demo-mahendra-booking`, `127.0.0.1:9099`; mode production + emulator ditolak |
+| R2-04 | SDK/config Flutter | Lokal | PASS | Core 5.2.0/Auth 7.1.0; `flutter analyze` no issues, `flutter test` 1 PASS, `flutter build web` berhasil (Flutter 3.47.9). Bukan uji login/perangkat |
+| R2-05 | Project/App ID konsisten antar file | Lokal | PASS | `google-services.json` (root = android/app, identik), `firebase_options.dart`, `arsitek_dir.md`: project `mahendra-booking-dev`/`889505810063`, Android `…android:d41bf318…` package `com.example.booking_bus_mobile`, web customer `…web:fefbef74…`, admin `…web:4eb11eb9…`. `.env` admin lokal developer tidak tersedia di sini |
+| R2-06 | API key milik project yang benar | Cloud publik | PASS | Ketiga key (admin web, customer web, Android) pada `GET /v1/projects` mengembalikan projectNumber `889505810063` |
+| R2-07 | Metadata app terdaftar (Management API) | Cloud ADC | NOT VERIFIED | Butuh kredensial; lihat Run 1 AUTH-04/05 (PASS historis) |
+| R2-08 | Akses Auth cloud via Admin SDK + ADC | Cloud ADC | NOT VERIFIED | Tidak ada ADC di environment ini; lihat Run 1 AUTH-06 (PASS historis) |
+| R2-09 | Provider Email/Password | Cloud publik (tidak langsung) | PASS (indikasi) | `signInWithPassword` email acak → `INVALID_LOGIN_CREDENTIALS`, bukan `PASSWORD_LOGIN_DISABLED`/`OPERATION_NOT_ALLOWED`; tidak ada token. Respons ini juga mengindikasikan email enumeration protection aktif. Konfigurasi admin (`passwordRequired`) tidak dibaca ulang |
+| R2-10 | Authorized Domains | Cloud publik | PASS | `localhost`, `mahendra-booking-dev.firebaseapp.com`, `mahendra-booking-dev.web.app`; `127.0.0.1` tidak terdaftar (sama dengan Run 1) |
+| R2-11 | Isolasi env API (8 kombinasi tidak aman) | Lokal | PASS | `parseEnv` menolak: cloud+host Auth emulator, cloud+host Firestore emulator, cloud+demo ID, test→cloud, emulator+project nyata, emulator production, host emulator eksternal, host tidak lengkap |
+| R2-12 | Isolasi Flutter Android (native default app) | Lokal, mock native | **FAIL** | Probe SDK aktual + native default app dari `google-services.json`, `USE_FIREBASE_EMULATOR=true`: expected `demo-mahendra-booking`, actual `mahendra-booking-dev`, exit 1. Mereproduksi AUTH-12 Run 1. Belum diuji di perangkat |
+| R2-13 | Smoke Auth emulator lengkap | Emulator | PASS | `firebase emulators:exec … firebase-smoke.ts`: create user sintetis, sign-out/sign-in Email/Password, `verifyIdToken` uid/aud/iss demo, read Admin tanpa membuat dokumen, read client login ditolak, `deleteUser` + `getUser` → `auth/user-not-found`; exit 0 |
+| R2-14 | Rules: matriks akses client | Emulator | PASS | Tanpa login read/write, dengan login read/list/create `users/{uid}` (role admin)/write `bookings`/delete → semua `permission-denied`; Admin memastikan dokumen tidak terbentuk; user dihapus |
+| R2-15 | Rules cloud: client tanpa auth | Cloud publik | PASS | Firestore REST GET dokumen dan list collection tanpa token → HTTP 403 `PERMISSION_DENIED` |
+| R2-16 | Rules cloud: client login / source Rules aktif | Cloud | NOT VERIFIED | Tanpa token user cloud dan tanpa ADC untuk membaca ruleset; lihat Run 1 AUTH-19 (PASS historis) |
+| R2-17 | Backend mode cloud menolak token unsigned | Lokal, cloud-mode | PASS | `verifyIdToken` token `alg=none` (aud cloud maupun aud demo) → `auth/argument-error`; tanpa jaringan ke akun |
+| R2-18 | API mode cloud tanpa/invalid ADC → readiness 503 | Lokal, cloud-mode | **FAIL** | `src/server.ts` asli: `/health/live` 200, lalu `GET /health/ready` membuat **proses exit 1** (unhandled rejection `Could not load the default credentials` dari klien Firestore/google-gax), bukan 503. Pada probe tanpa server crash, timeout 3 s menghasilkan 503 tetapi tetap ada unhandled rejection. Unit test health memakai `checkDatabase` palsu sehingga tidak menangkap ini |
+| R2-19 | Pemindaian kredensial Git | Repo + seluruh history | PASS | `git grep` semua revisi: tidak ada PEM private key, `private_key`/`client_email`, client secret, token, server key Midtrans; tidak ada file `.env`/service account/keystore/`.tooling` pernah di-commit; `.gitignore` mencakupnya. Bundle `admin-web/dist` dan `customer-mobile/build/web` tanpa pola secret |
+| R2-20 | Eksposur API key client | Repo public + cloud publik | **FAIL (hardening) → PASS setelah perbaikan** (lihat roadmap §7 "R2-20") | Key Firebase client (bukan secret server) ada di 4 file tracked pada repo **public**. Ketiga key diterima dari curl tanpa referrer/package Android → **tanpa application restriction**. `oauth_client` kosong di `google-services.json` (SHA-1 belum terdaftar) |
+| R2-21 | Audit dependency runtime | Lokal | FAIL | `npm audit --omit=dev`: 4 high (`@grpc/grpc-js` via `@firebase/firestore`, `-compat`, `firebase`), 0 critical; tidak ada fix diterapkan |
+| R2-22 | Cleartext HTTP Android | Lokal | FAIL (sebelum produksi) | `android:usesCleartextTraffic="true"` di `src/main/AndroidManifest.xml`, bukan hanya `src/debug` |
+| R2-23 | Runtime login browser/Android, token user cloud bertanda tangan | Cloud/perangkat | NOT VERIFIED | Tidak ada login cloud, browser runtime atau perangkat Android di environment ini |
+
+Ringkasan: **emulator** (R2-13/14) lulus penuh; **cloud** hanya terbukti untuk
+pemeriksaan publik tanpa kredensial (R2-06/09/10/15). Akses Auth cloud via Admin SDK +
+ADC **tidak diverifikasi ulang** pada Run 2.
+
+### Rekomendasi Run 2
+
+1. **R2-12 (prioritas tinggi, sebelum PH-02):** saat emulator, inisialisasi app Firebase
+   bernama terpisah dengan opsi demo (atau flavor Android dengan `google-services.json`
+   demo), pakai `FirebaseAuth.instanceFor(app:)`, hapus early return
+   `firebase_bootstrap.dart:8`, dan assert `projectId` runtime sesuai mode. Jadikan probe
+   ini test permanen.
+2. **R2-18 (prioritas tinggi):** validasi credential cloud saat startup (mis. ambil access
+   token dari `applicationDefault()` sebelum `listen`, gagal cepat dengan pesan jelas) dan
+   pasang handler `unhandledRejection` yang mencatat lalu shutdown terkontrol. Tambah
+   test integrasi cloud-mode tanpa ADC yang mengharapkan 503/exit terkontrol.
+3. **R2-20:** di Google Cloud Console → Credentials, batasi key Android (package +
+   SHA-1) dan key web (HTTP referrer), batasi API yang diizinkan (Identity Toolkit, Token
+   Service, Firestore sesuai kebutuhan); pertimbangkan App Check. Ini perubahan Console oleh
+   developer, bukan rotasi secret. Daftarkan SHA-1 debug/release.
+4. R2-21/22 tetap seperti R2/catatan Run 1: review upgrade SDK upstream; pindahkan
+   cleartext ke manifest debug.
+5. Jadikan matriks Rules R2-14 bagian dari `firebase-smoke.ts` agar dapat diulang;
+   probe Run 2 saat ini ada di `.tooling/` (gitignored) dan tidak ikut repository.
+6. Ulangi R2-07/08/16 di laptop developer dengan ADC, dan R2-23 setelah login PH-02.
+
+### Perintah Run 2
+
+```bash
+# root, Node 24.12.0
+npm ci && npm run lint && npm run typecheck && npm test && npm run build
+node node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --project demo-mahendra-booking \
+  --only auth,firestore 'node --import tsx apps/api/scripts/firebase-smoke.ts'
+node node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --project demo-mahendra-booking \
+  --only auth,firestore 'node --import tsx .tooling/auth-audit-linux-probe.ts'
+node .tooling/auth-audit-react-linux.mjs cloud|emulator|prod-guard
+(cd apps/api && node --import tsx ../../.tooling/auth-audit-cloud-noadc.ts)
+npm audit --omit=dev --json
+# apps/customer-mobile
+flutter analyze --no-pub && flutter test --no-pub && flutter build web --no-pub
+flutter test --no-pub .tooling/firebase_native_isolation_audit_test.dart --dart-define=USE_FIREBASE_EMULATOR=true
+```
+
+`npm run firebase:verify` tidak dipakai karena berbasis PowerShell; perintah emulator
+di atas setara dengan isinya. `flutter pub get` dengan Flutter 3.47.9 mengubah
+`pubspec.lock` dan registrant macOS/Windows; perubahan itu dikembalikan via
+`git checkout` sehingga tidak ada perubahan source. Emulator dihentikan setelah tiap run.
+
+## Run 1 — audit awal (laptop Windows developer)
+
 Pembaruan sesudah audit: [Case 05](android-ndk-configuration.md) membuktikan NDK sudah
 terpasang dan APK diagnostik dapat dibangun. Catatan NDK belum lengkap di tabel ini
 adalah kondisi saat audit Auth dilakukan. Runtime Auth/perangkat dan temuan isolasi
@@ -73,7 +170,7 @@ Config App ID yang benar tidak membuktikan login UI atau runtime Android berfung
 | AUTH-24 | Private key/credential client dan penyimpanan ADC          | PASS         | Scan pola PEM privat, env client dan artefak yang tercakup tidak menemukan private key; ADC di luar workspace, ACL tanpa inheritance hanya user Windows saat ini + SYSTEM  |
 | AUTH-25 | Audit dependency runtime                                   | FAIL         | `npm audit --omit=dev`: 4 entri high, 0 critical, terkait gRPC 1.9.16 bawaan Firestore client; tidak melakukan audit fix/upgrade                                           |
 | AUTH-26 | Gate kode dan build yang relevan                           | PASS         | ESLint, typecheck API/admin, 9 test API pada 2 file, build API/admin, format smoke test; Flutter analyze/test/build web lulus                                              |
-| AUTH-27 | Git diff/commit/history untuk audit kredensial             | NOT VERIFIED | Workspace belum repository Git. Tidak ada Git init, commit, atau pemeriksaan riwayat remote                                                                                |
+| AUTH-27 | Git diff/commit/history untuk audit kredensial             | NOT VERIFIED | Workspace belum repository Git saat Run 1. Kini digantikan Run 2 R2-19 (PASS)                                                                                |
 
 ## Temuan dan rekomendasi
 

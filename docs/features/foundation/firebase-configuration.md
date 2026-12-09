@@ -69,7 +69,9 @@ need their own implementation and tests.
 Never paste private key JSON into chat or put it in VITE_* / Flutter client config.
 The credential file is local to this laptop and must not enter source control or
 client bundles. Firebase CLI login is not automatically an Admin SDK credential.
-Missing/invalid ADC must still yield readiness 503. Other environments require
+Missing/invalid ADC must still yield readiness 503. **Currently FAIL** (auth audit
+Run 2, R2-18): without ADC, GET /api/v1/health/ready crashes the API process
+(unhandled credential rejection, exit 1) instead of returning 503. Other environments require
 their own approved identity/ADC configuration; this file is not a production setup.
 
 ## Running isolated emulators

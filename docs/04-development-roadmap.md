@@ -374,3 +374,84 @@ workaround proses diagnostik sudah teruji, perbaikan permanen cache lintas drive
 belum diterapkan. Status ini tidak menutup temuan isolasi Firebase Auth Android,
 audit dependency atau acceptance runtime/full PH-01. Langkah berikutnya penanganan
 cache Kotlin secara terarah dan review environment doctor, dengan versi existing.
+
+### Re-audit Firebase Authentication (Run 2) — 9 Desember 2026
+
+**Approval/scope:** developer meminta audit dan verifikasi Firebase Auth untuk
+Project Initialization setelah konfigurasi Console/ADC/Firestore/Rules/provider
+diselesaikan manual. Cloud read-only; tidak membuat akun cloud, mengubah Rules/provider,
+mengimplementasikan login/register atau schema. Laporan rinci:
+[firebase-auth-audit.md — Run 2](features/foundation/firebase-auth-audit.md).
+
+**Environment:** sesi cloud Linux (bukan laptop developer), Git aktif, Node 24.12.0,
+Java 21, Flutter 3.47.9 (developer 3.50.2). **Tanpa ADC**, tanpa Android SDK/perangkat.
+
+| Area | Lingkup | Status | Hasil aktual |
+| --- | --- | --- | --- |
+| Gate lint/typecheck/test/build API+admin | Lokal | PASS | Exit 0; 9 test API |
+| Flutter analyze/test/build web | Lokal | PASS | No issues, 1 test, build/web; bukan runtime perangkat |
+| SDK + project/App ID konsisten | Lokal + cloud publik | PASS | Semua file client → mahendra-booking-dev/889505810063; 3 API key terkonfirmasi milik project |
+| Bootstrap React cloud/emulator/production guard | Lokal | PASS | Cloud tanpa emulator; emulator demo + 127.0.0.1:9099; production menolak emulator |
+| Auth cloud via Admin SDK + ADC | Cloud ADC | NOT VERIFIED | Tidak ada ADC di environment ini; PASS Run 1 bersifat historis |
+| Email/Password provider | Cloud publik | PASS (indikasi) | Sign-in email acak → INVALID_LOGIN_CREDENTIALS (provider aktif), tanpa akun/token |
+| Authorized Domains | Cloud publik | PASS | localhost, mahendra-booking-dev.firebaseapp.com, mahendra-booking-dev.web.app |
+| Isolasi env API | Lokal | PASS | 8 kombinasi tidak aman ditolak |
+| Isolasi Flutter Android emulator | Lokal (mock native) | FAIL | Expected demo-mahendra-booking, actual mahendra-booking-dev; temuan Run 1 tereproduksi |
+| Smoke Auth emulator (create/login/verify/delete) | Emulator | PASS | firebase-smoke.ts exit 0 |
+| Rules client login/tanpa login | Emulator | PASS | read/list/write/delete/create profil role semuanya permission-denied |
+| Rules cloud client tanpa auth | Cloud publik | PASS | REST 403 PERMISSION_DENIED |
+| Rules cloud client login / ruleset aktif | Cloud | NOT VERIFIED | Tanpa token user cloud dan ADC |
+| API cloud tanpa ADC → readiness 503 | Lokal cloud-mode | FAIL | Proses API crash (exit 1) pada /health/ready |
+| Token unsigned ditolak mode cloud | Lokal | PASS | auth/argument-error |
+| Kredensial di Git (seluruh history) dan bundle | Repo | PASS | Tidak ada private key/secret server; file sensitif tidak pernah di-commit |
+| API key client tanpa restriction pada repo public | Cloud publik | FAIL (hardening) | Ketiga key diterima tanpa referrer/package; SHA-1 Android belum terdaftar |
+| npm audit runtime | Lokal | FAIL | 4 high gRPC via Firestore client SDK |
+| Cleartext di manifest main | Lokal | FAIL (sebelum produksi) | Belum dipindah ke debug |
+| Login runtime browser/Android, token cloud bertanda tangan | Cloud/perangkat | NOT VERIFIED | Di luar environment dan scope |
+
+Tidak ada perubahan source, dependency, lockfile, env, Rules, provider atau data cloud.
+Perubahan hanya dokumen ini, firebase-auth-audit.md (Run 2) dan catatan R2-18 di
+firebase-configuration.md. Probe audit berada di `.tooling/` (gitignored).
+
+**Handover:** INIT-AC-03/06/07 tetap PARTIAL; PH-01 belum PASS. Temuan terbuka yang
+memblokir PH-02: isolasi Flutter Android (R2-12) dan crash readiness tanpa ADC (R2-18).
+Hardening API key (R2-20) dilakukan developer di Console. Langkah berikutnya: plan
+perbaikan R2-12 dan R2-18 untuk disetujui, lalu ulangi probe; verifikasi ulang
+Auth cloud via ADC dari laptop developer.
+
+### Case 05 lanjutan — build APK standar PASS — 9 Desember 2026
+
+**Approval/scope:** developer menjalankan langkah manual perbaikan build Android di laptop
+setelah audit Run 2; developer meminta project Flutter tidak dibuat ulang setelah penjelasan.
+
+| Pemeriksaan | Status | Bukti aktual (laptop developer) |
+| --- | --- | --- |
+| Pub cache satu drive dengan project | PASS | `PUB_CACHE=D:\laragon\pub-cache` (setx user); `D:\pub-cache` ditolak Access denied di root drive |
+| Windows Developer Mode (symlink plugin) | PASS | Diaktifkan developer; `pub get` tanpa peringatan symlink |
+| Build APK debug standar | FAIL → PASS | Hanya pindah cache: masih `Could not close incremental caches` di `firebase_core:compileDebugKotlin`. Setelah `kotlin.incremental=false` di `android/gradle.properties`: `flutter build apk --debug` → `✓ Built build\app\outputs\flutter-apk\app-debug.apk` (59,7 s) |
+| Peringatan versi toolchain | Tercatat | Gradle 9.3.1 (<9.5.0), AGP 9.1.1 (<9.3.1), Kotlin 2.4.10 (<2.4.20) akan segera tidak didukung Flutter; belum di-upgrade |
+
+**Perubahan repo:** satu baris `kotlin.incremental=false` di
+`apps/customer-mobile/android/gradle.properties` (build sedikit lebih lambat, menghindari
+cache incremental Kotlin yang gagal ditutup di Windows). Tidak ada perubahan dependency/versi.
+APK belum dipasang/dijalankan di perangkat; temuan isolasi Auth Android (R2-12) tidak berubah.
+Langkah berikutnya: pembatasan API key + SHA-1 (R2-20), lalu verifikasi ADC dari laptop.
+
+### R2-20 — pembatasan API key client — 9 Desember 2026
+
+**Approval/scope:** developer melakukan perubahan di Firebase/Google Cloud Console sesuai
+langkah yang diberikan. API restrictions bawaan Firebase (25 API) tidak diubah.
+
+| Pemeriksaan | Status | Bukti aktual |
+| --- | --- | --- |
+| Fingerprint debug terdaftar di app Android Firebase | PASS (laporan developer) | SHA-1 `C9:76:B8:…:25:5A` dan SHA-256 debug keystore laptop developer |
+| Key Android: Application restriction Android apps | PASS | Identity Toolkit tanpa header → `PERMISSION_DENIED`; package benar + SHA-1 salah → ditolak; package + SHA-1 debug benar → diterima |
+| Key web (dipakai admin dan customer web): Websites | PASS | Tanpa referrer dan referrer `evil.example` → `PERMISSION_DENIED`; `http://localhost:5173/` dan `http://localhost:5174/` → diterima |
+
+Referrer terdaftar: `http://localhost/*`, `http://localhost:5173/*`, `http://127.0.0.1:5173/*`,
+`http://localhost:5174/*`, `https://mahendra-booking-dev.firebaseapp.com/*`,
+`https://mahendra-booking-dev.web.app/*`. Google Cloud menolak wildcard port, sehingga
+Flutter web customer wajib dijalankan dengan `--web-port 5174`. Laptop/CI lain, keystore
+release, domain hosting admin dan penggantian package `com.example.*` wajib ditambahkan
+ke restriction sebelum dipakai. Login runtime pada perangkat belum diuji (R2-23).
+R2-20 berubah dari FAIL menjadi PASS; temuan lain Run 2 tidak berubah.
