@@ -49,7 +49,7 @@ memerlukan izin sesuai scope. Kode Prisma/Compose legacy sudah dihapus
 dengan approval terpisah (roadmap §7 "Pensiun PostgreSQL/Prisma").
 
 Firebase Admin SDK server-only, public Firebase client config tidak memuat private
-credential. API 4000, Vite 5173, mobile web 8080 sebagai port lokal existing.
+credential. API 4000, Vite 5173, mobile web 5174 (wajib, sesuai restriksi referrer key web).
 Test memakai emulator project khusus dan tidak boleh fallback production.
 Versi SDK Firebase belum dipilih; pin setelah compatibility review, bukan latest otomatis.
 Dio/Riverpod/go_router satu pola aktif ketika fondasi client diimplementasikan.

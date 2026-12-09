@@ -51,13 +51,13 @@ Tidak perlu microservices, Redis atau message broker pada baseline mikro ini.
 | --- | --- |
 | `firebase.json`, `.firebaserc` | Konfigurasi CLI/emulator; default `demo-mahendra-booking`, alias `dev` = `mahendra-booking-dev` |
 | `firestore.rules`, `firestore.indexes.json` | Rules deny-all client (aktif di cloud dev) dan index (kosong sampai foundation 01) |
-| `apps/api/src` | app/server, config (`env.ts`: mode cloud/emulator), common, `db/client.ts` (Admin SDK Auth + Firestore), integrations, jobs, modules |
+| `apps/api/src` | app/server, config (`env.ts`: mode cloud/emulator), common, `db/client.ts` (Admin SDK Auth + Firestore), `integrations/` (midtrans, storage), `jobs/` (expiry, reconciliation), `modules/` (auth, customers, fleet, catalog, bookings, scheduling, payments, reports, security) |
 | `apps/api/scripts`, `apps/api/tests` | Smoke emulator, probe tulis cloud, test API |
-| `apps/admin-web/src` | app, api, `config/firebase.ts` (client Auth), features, shared |
-| `apps/customer-mobile/lib` | `firebase_options.dart`, `core/firebase/firebase_bootstrap.dart`, features saat diperlukan |
+| `apps/admin-web/src` | app, api, `config/firebase.ts` (client Auth), `features/` (auth, dashboard, bookings, fleet, catalog, customers, schedule, payments, reports, settings), shared |
+| `apps/customer-mobile/lib` | `firebase_options.dart`, `core/firebase/firebase_bootstrap.dart`, `core/api/`, `features/` (auth, home, profile, catalog, fleet, booking, payment, my_bookings) |
 | `scripts/` | `use-node.ps1` (Node lokal), `start-firebase.ps1` (emulator di Windows) |
 
-Jangan membuat service bisnis paralel customer/admin.
+Folder modul/fitur saat ini hanya berisi README pemetaan menu PRD; kode dibuat per fase setelah spec disetujui. Jangan membuat service bisnis paralel customer/admin.
 
 Modul M01–M12 mengikuti PRD. Controller menerjemahkan HTTP; service menentukan
 use case, auth dan transaction boundary; repository khusus domain bila diperlukan.

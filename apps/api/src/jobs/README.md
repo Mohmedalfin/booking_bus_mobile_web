@@ -1,3 +1,3 @@
 # Jobs
 
-Expiry, reconciliation and outbox jobs require the transactional schema and shared advisory lock protocol from architecture section 5. They are not active yet.
+Expiry hold dan reconciliation memakai service dan guard Firestore per bus yang sama dengan API (arsitektur §5, §8). Tidak bergantung pada TTL deletion untuk status bisnis. Belum aktif sampai PH-04/PH-05.

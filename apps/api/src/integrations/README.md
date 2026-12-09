@@ -1,3 +1,6 @@
-# Adapters
+# Integrations
 
-Midtrans sandbox, reset email and storage adapters will be added after provider configuration is selected. No simulated payment success or default production keys.
+- `midtrans/` — Snap sandbox, verifikasi signature/status webhook (PH-05). Server Key dan Signature Secret Key server-only.
+- `storage/` — adapter object storage privat untuk invoice/export/foto (provider ditentukan pada plan storage).
+
+Panggilan jaringan di luar callback Firestore Transaction. Tidak ada simulasi pembayaran sukses.

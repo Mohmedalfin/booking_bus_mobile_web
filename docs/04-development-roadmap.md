@@ -594,3 +594,9 @@ API key, §9 environment, §10 RETIRE selesai), README, overview 00, foundation 
 Catatan: `AGENTS.md` §3 masih menyebut Prisma pada trigger skill
 `supabase-postgres-best-practices`; tidak diubah karena kontrak developer.
 Laptop perlu `npm ci` ulang setelah pull.
+
+### Penyiapan struktur folder apps — 9 Desember 2026
+
+- API `src/modules/` dipecah per modul PRD (auth, customers, fleet, catalog, bookings, scheduling, payments, reports, security), masing-masing README berisi modul M dan fase; README jobs/integrations dibersihkan dari konteks advisory lock PostgreSQL.
+- Admin `src/features/` per menu AD dan mobile `lib/features/` per menu CU serta `lib/core/api/`, hanya README; belum ada kode bisnis, endpoint, dependency atau schema baru.
+- Port web mobile di README/dokumen disamakan ke 5174 (restriksi referrer key web). Arsitektur §3 diperbarui.

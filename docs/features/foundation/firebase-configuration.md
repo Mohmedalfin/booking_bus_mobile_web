@@ -102,7 +102,7 @@ npm.cmd run firebase:emulators
 
 The script locates Java or Android Studio JBR in the current process, then launches
 only Auth (127.0.0.1:9099) and Firestore (127.0.0.1:8085), project
-demo-mahendra-booking. UI is configured on 4001. Ports avoid API 4000/mobile web 8080.
+demo-mahendra-booking. UI is configured on 4001. Ports avoid API 4000/admin 5173/mobile web 5174.
 No cloud project is the default CLI target; alias dev names the real project.
 No deployment command is provided or executed.
 

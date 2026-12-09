@@ -12,10 +12,10 @@ Dari root repository:
 ```powershell
 cd apps/customer-mobile
 C:\Users\LENOVO\flutter\bin\flutter.bat pub get
-C:\Users\LENOVO\flutter\bin\flutter.bat run -d web-server --web-hostname=127.0.0.1 --web-port=8080 --no-pub
+C:\Users\LENOVO\flutter\bin\flutter.bat run -d web-server --web-hostname=127.0.0.1 --web-port=5174 --no-pub
 ```
 
-Buka http://127.0.0.1:8080 setelah server siap; biarkan terminal tetap terbuka.
+Buka http://127.0.0.1:5174 setelah server siap; biarkan terminal tetap terbuka.
 Untuk Android, nyalakan emulator, lalu jalankan `flutter devices` dan
 `flutter run -d <device-id>`. Path SDK pada contoh adalah instalasi lokal laptop;
 gunakan perintah `flutter` jika PATH sudah menunjuk SDK yang benar.
@@ -23,6 +23,8 @@ gunakan perintah `flutter` jika PATH sudah menunjuk SDK yang benar.
 ## Struktur
 
 - `lib/main.dart`: entry point dan layar awal saat ini.
+- `lib/core/`: `firebase/` (bootstrap Auth) dan `api/` (klien HTTP, belum dibuat).
+- `lib/features/`: satu folder per menu CU; lihat `lib/features/README.md`.
 - `test/`: widget tests.
 - `android/`, `ios/`, `web/`, `windows/`, `macos/`, `linux/`: runner bawaan Flutter.
 - `pubspec.yaml` dan `pubspec.lock`: dependency Flutter/Dart.
