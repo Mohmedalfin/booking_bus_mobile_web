@@ -374,3 +374,229 @@ workaround proses diagnostik sudah teruji, perbaikan permanen cache lintas drive
 belum diterapkan. Status ini tidak menutup temuan isolasi Firebase Auth Android,
 audit dependency atau acceptance runtime/full PH-01. Langkah berikutnya penanganan
 cache Kotlin secara terarah dan review environment doctor, dengan versi existing.
+
+### Re-audit Firebase Authentication (Run 2) — 9 Desember 2026
+
+**Approval/scope:** developer meminta audit dan verifikasi Firebase Auth untuk
+Project Initialization setelah konfigurasi Console/ADC/Firestore/Rules/provider
+diselesaikan manual. Cloud read-only; tidak membuat akun cloud, mengubah Rules/provider,
+mengimplementasikan login/register atau schema. Laporan rinci:
+[firebase-auth-audit.md — Run 2](features/foundation/firebase-auth-audit.md).
+
+**Environment:** sesi cloud Linux (bukan laptop developer), Git aktif, Node 24.12.0,
+Java 21, Flutter 3.47.9 (developer 3.50.2). **Tanpa ADC**, tanpa Android SDK/perangkat.
+
+| Area | Lingkup | Status | Hasil aktual |
+| --- | --- | --- | --- |
+| Gate lint/typecheck/test/build API+admin | Lokal | PASS | Exit 0; 9 test API |
+| Flutter analyze/test/build web | Lokal | PASS | No issues, 1 test, build/web; bukan runtime perangkat |
+| SDK + project/App ID konsisten | Lokal + cloud publik | PASS | Semua file client → mahendra-booking-dev/889505810063; 3 API key terkonfirmasi milik project |
+| Bootstrap React cloud/emulator/production guard | Lokal | PASS | Cloud tanpa emulator; emulator demo + 127.0.0.1:9099; production menolak emulator |
+| Auth cloud via Admin SDK + ADC | Cloud ADC | NOT VERIFIED | Tidak ada ADC di environment ini; PASS Run 1 bersifat historis |
+| Email/Password provider | Cloud publik | PASS (indikasi) | Sign-in email acak → INVALID_LOGIN_CREDENTIALS (provider aktif), tanpa akun/token |
+| Authorized Domains | Cloud publik | PASS | localhost, mahendra-booking-dev.firebaseapp.com, mahendra-booking-dev.web.app |
+| Isolasi env API | Lokal | PASS | 8 kombinasi tidak aman ditolak |
+| Isolasi Flutter Android emulator | Lokal (mock native) | FAIL | Expected demo-mahendra-booking, actual mahendra-booking-dev; temuan Run 1 tereproduksi |
+| Smoke Auth emulator (create/login/verify/delete) | Emulator | PASS | firebase-smoke.ts exit 0 |
+| Rules client login/tanpa login | Emulator | PASS | read/list/write/delete/create profil role semuanya permission-denied |
+| Rules cloud client tanpa auth | Cloud publik | PASS | REST 403 PERMISSION_DENIED |
+| Rules cloud client login / ruleset aktif | Cloud | NOT VERIFIED | Tanpa token user cloud dan ADC |
+| API cloud tanpa ADC → readiness 503 | Lokal cloud-mode | FAIL | Proses API crash (exit 1) pada /health/ready |
+| Token unsigned ditolak mode cloud | Lokal | PASS | auth/argument-error |
+| Kredensial di Git (seluruh history) dan bundle | Repo | PASS | Tidak ada private key/secret server; file sensitif tidak pernah di-commit |
+| API key client tanpa restriction pada repo public | Cloud publik | FAIL (hardening) | Ketiga key diterima tanpa referrer/package; SHA-1 Android belum terdaftar |
+| npm audit runtime | Lokal | FAIL | 4 high gRPC via Firestore client SDK |
+| Cleartext di manifest main | Lokal | FAIL (sebelum produksi) | Belum dipindah ke debug |
+| Login runtime browser/Android, token cloud bertanda tangan | Cloud/perangkat | NOT VERIFIED | Di luar environment dan scope |
+
+Tidak ada perubahan source, dependency, lockfile, env, Rules, provider atau data cloud.
+Perubahan hanya dokumen ini, firebase-auth-audit.md (Run 2) dan catatan R2-18 di
+firebase-configuration.md. Probe audit berada di `.tooling/` (gitignored).
+
+**Handover:** INIT-AC-03/06/07 tetap PARTIAL; PH-01 belum PASS. Temuan terbuka yang
+memblokir PH-02: isolasi Flutter Android (R2-12) dan crash readiness tanpa ADC (R2-18).
+Hardening API key (R2-20) dilakukan developer di Console. Langkah berikutnya: plan
+perbaikan R2-12 dan R2-18 untuk disetujui, lalu ulangi probe; verifikasi ulang
+Auth cloud via ADC dari laptop developer.
+
+### Case 05 lanjutan — build APK standar PASS — 9 Desember 2026
+
+**Approval/scope:** developer menjalankan langkah manual perbaikan build Android di laptop
+setelah audit Run 2; developer meminta project Flutter tidak dibuat ulang setelah penjelasan.
+
+| Pemeriksaan | Status | Bukti aktual (laptop developer) |
+| --- | --- | --- |
+| Pub cache satu drive dengan project | PASS | `PUB_CACHE=D:\laragon\pub-cache` (setx user); `D:\pub-cache` ditolak Access denied di root drive |
+| Windows Developer Mode (symlink plugin) | PASS | Diaktifkan developer; `pub get` tanpa peringatan symlink |
+| Build APK debug standar | FAIL → PASS | Hanya pindah cache: masih `Could not close incremental caches` di `firebase_core:compileDebugKotlin`. Setelah `kotlin.incremental=false` di `android/gradle.properties`: `flutter build apk --debug` → `✓ Built build\app\outputs\flutter-apk\app-debug.apk` (59,7 s) |
+| Peringatan versi toolchain | Tercatat | Gradle 9.3.1 (<9.5.0), AGP 9.1.1 (<9.3.1), Kotlin 2.4.10 (<2.4.20) akan segera tidak didukung Flutter; belum di-upgrade |
+
+**Perubahan repo:** satu baris `kotlin.incremental=false` di
+`apps/customer-mobile/android/gradle.properties` (build sedikit lebih lambat, menghindari
+cache incremental Kotlin yang gagal ditutup di Windows). Tidak ada perubahan dependency/versi.
+APK belum dipasang/dijalankan di perangkat; temuan isolasi Auth Android (R2-12) tidak berubah.
+Langkah berikutnya: pembatasan API key + SHA-1 (R2-20), lalu verifikasi ADC dari laptop.
+
+### R2-20 — pembatasan API key client — 9 Desember 2026
+
+**Approval/scope:** developer melakukan perubahan di Firebase/Google Cloud Console sesuai
+langkah yang diberikan. API restrictions bawaan Firebase (25 API) tidak diubah.
+
+| Pemeriksaan | Status | Bukti aktual |
+| --- | --- | --- |
+| Fingerprint debug terdaftar di app Android Firebase | PASS (laporan developer) | SHA-1 `C9:76:B8:…:25:5A` dan SHA-256 debug keystore laptop developer |
+| Key Android: Application restriction Android apps | PASS | Identity Toolkit tanpa header → `PERMISSION_DENIED`; package benar + SHA-1 salah → ditolak; package + SHA-1 debug benar → diterima |
+| Key web (dipakai admin dan customer web): Websites | PASS | Tanpa referrer dan referrer `evil.example` → `PERMISSION_DENIED`; `http://localhost:5173/` dan `http://localhost:5174/` → diterima |
+
+Referrer terdaftar: `http://localhost/*`, `http://localhost:5173/*`, `http://127.0.0.1:5173/*`,
+`http://localhost:5174/*`, `https://mahendra-booking-dev.firebaseapp.com/*`,
+`https://mahendra-booking-dev.web.app/*`. Google Cloud menolak wildcard port, sehingga
+Flutter web customer wajib dijalankan dengan `--web-port 5174`. Laptop/CI lain, keystore
+release, domain hosting admin dan penggantian package `com.example.*` wajib ditambahkan
+ke restriction sebelum dipakai. Login runtime pada perangkat belum diuji (R2-23).
+R2-20 berubah dari FAIL menjadi PASS; temuan lain Run 2 tidak berubah.
+
+### Langkah 3 — verifikasi ulang cloud via ADC (laptop developer) — 9 Desember 2026
+
+**Scope:** developer menjalankan script read-only Run 1 di laptop dengan ADC
+(`GOOGLE_APPLICATION_CREDENTIALS` di luar workspace, Node 24.12.0 via `scripts/use-node.ps1`).
+Tidak ada akun, Rules, provider, IAM atau data cloud yang dibuat/diubah.
+
+| ID | Pemeriksaan | Status | Bukti aktual |
+| --- | --- | --- | --- |
+| R2-07 | App ID terdaftar dan config cloud vs lokal | PASS | `CLOUD_REGISTERED_APP_IDS` dan `CLOUD_GENERATED_APP_CONFIG_MATCHES_LOCAL`: 2 web + 1 Android, package cocok, nilai key tidak dicetak |
+| R2-08 | Auth cloud via Admin SDK + ADC | PASS | `CLOUD_AUTH_ADMIN_ADC`: getUsers UID acak → usersReturned 0, notFound 1, mutations 0 |
+| R2-09 | Provider Email/Password | PASS (langsung) | `emailEnabled true`, `passwordRequired true` (menguatkan indikasi Run 2) |
+| R2-10 | Authorized Domains | PASS | localhost, mahendra-booking-dev.firebaseapp.com, mahendra-booking-dev.web.app; 127.0.0.1 tidak terdaftar |
+| R2-16 | Rules cloud aktif | PASS (source) | Ruleset 4973aa71-388f-4e17-b5c5-87e2805f7b69, 1 file, cocok deny-all lokal. Sesi client login cloud tetap tidak diuji |
+| R2-17 | Cloud menolak token unsigned (dengan ADC) | PASS | `auth/argument-error` |
+| — | HTTP readiness API cloud | PASS | `GET /api/v1/health/ready` → `data.status = ready`; server dihentikan setelah uji |
+
+Status Run 2 kini: R2-07/08/16 tidak lagi NOT VERIFIED. Temuan terbuka: R2-12 (isolasi
+Flutter Android), R2-18 (crash readiness tanpa ADC), R2-21 (npm audit), R2-22 (cleartext);
+R2-23 (login runtime perangkat/browser, token user cloud) NOT VERIFIED sampai PH-02.
+Langkah berikutnya: plan perbaikan R2-12, R2-18 dan cleartext untuk disetujui developer.
+
+### Perbaikan R2-12, R2-18, R2-22 dan keputusan R2-21 — 9 Desember 2026
+
+**Approval/scope:** developer menyetujui langkah 4–6 dari rencana perbaikan audit Run 2 dan
+pencatatan `npm audit` sebagai risiko diterima. Tidak ada perubahan Rules, provider, schema,
+data cloud, atau versi dependency runtime.
+
+**Perubahan:**
+
+- R2-12 — `lib/firebase_options.dart`: `projectId` web/android selalu cloud; `emulator`
+  memakai opsi yang sama dengan project `demo-mahendra-booking`. `firebase_bootstrap.dart`:
+  mode emulator memakai app bernama `mahendra-emulator` (tidak tertukar dengan native default
+  app dari google-services.json), early return dihapus, `projectId` runtime di-assert, dan
+  fungsi mengembalikan `FirebaseAuth` untuk app yang benar. **Kode login PH-02 wajib memakai
+  instance ini, bukan `FirebaseAuth.instance`.** Test `test/firebase_bootstrap_test.dart`;
+  dev dependency `firebase_core_platform_interface: 8.2.0` (sudah transitive di lock, hanya
+  jenis dependensinya berubah).
+- R2-18 — `apps/api/src/db/client.ts`: readiness mode cloud mengambil access token ADC
+  sebelum menyentuh Firestore; `server.ts`: peringatan startup bila Firebase belum siap dan
+  handler `unhandledRejection` (log fatal + shutdown terkontrol, exit code 1). Test
+  `apps/api/tests/firebase-client.test.ts` (kredensial tidak ada → gagal lokal, tanpa network).
+- R2-22 — `usesCleartextTraffic` dipindah dari manifest `main` ke manifest `debug`.
+- R2-21 — **risiko diterima sementara**: `firebase@13.4.0` (terbaru saat ini) masih memakai
+  `@grpc/grpc-js ~1.9`; bundle admin hasil build tidak memuat gRPC (browser tidak memakainya);
+  kode rentan hanya berjalan di Node untuk smoke test lokal. Ditinjau ulang setiap rilis SDK
+  Firebase dan wajib diputuskan ulang sebelum acceptance produksi.
+
+| Pemeriksaan | Environment | Status | Bukti |
+| --- | --- | --- | --- |
+| Test bootstrap Flutter (cloud + emulator dengan native default cloud) | Linux, Flutter 3.47.9 | PASS | 3 test lulus; mutation (emulator memakai app default) → gagal `uses project mahendra-booking-dev, expected demo-mahendra-booking` |
+| Flutter format/analyze/build web | Linux | PASS | 0 perubahan format, no issues, build/web |
+| Test readiness tanpa ADC | Linux, Node 24.12.0 | PASS | 10 test API lulus; mutation (tanpa cek token) → test gagal |
+| Server API asli mode cloud tanpa ADC | Linux | PASS | `/health/ready` 503 dua kali, server tetap hidup, `/health/live` 200, SIGTERM exit 0, log peringatan ADC |
+| lint/typecheck/build/format:check | Linux | PASS | exit 0 |
+| Smoke emulator `firebase-smoke.ts` | Linux | PASS (1 flaky) | 3/3 PASS berturut-turut; 1 run sebelumnya gagal `Firebase readiness timed out` (batas 3 s existing, saat emulator cold start setelah build). Kode lama 2/2 PASS; sampel kecil |
+| Probe Rules/env emulator | Linux | PASS | 8 env tidak aman ditolak, 7 akses client `permission-denied` |
+| Build APK + manifest merge debug/release | Laptop | NOT_RUN | Android SDK tidak ada di environment ini; developer perlu `flutter build apk --debug` dan `--release` |
+| Login Android/emulator di perangkat | Laptop | NOT_RUN | Belum ada UI login (PH-02) |
+
+**Catatan:** `pubspec.lock` hanya berubah satu baris (`transitive` → `"direct dev"`);
+perubahan lock lain dari Flutter 3.47.9 di environment ini dikembalikan. Developer perlu
+`flutter pub get` di laptop (Flutter 3.50.2) dan memastikan lock tidak berubah lagi.
+Timeout readiness 3 s dapat flaky saat emulator cold start; belum diubah karena di luar scope.
+
+### Pre-flight Firestore sebelum skema — 9 Desember 2026
+
+**Scope:** memastikan Firebase siap sebelum implementasi skema PH-01. Pemeriksaan cloud
+dilakukan developer di Console (read-only); uji write/transaksi hanya di emulator.
+
+| Pemeriksaan | Lingkup | Status | Bukti |
+| --- | --- | --- | --- |
+| Database (default): edition/mode/lokasi | Cloud Console | PASS | Standard, Firestore Native, `asia-southeast2` (Jakarta), dibuat 9 Des 2026; enkripsi Google-managed. Lokasi tidak dapat diubah |
+| Data existing | Cloud Console | PASS | Tab Data kosong ("ready to go"); tidak ada migrasi data lama |
+| Paket billing | Cloud Console | Tercatat | Spark (no-cost). Kuota harian ±50k read / 20k write / 1 GiB |
+| Backup terjadwal / PITR | Cloud Console | Tidak aktif (risiko diterima untuk dev) | Scheduled backups Disabled; membutuhkan Blaze. Wajib diputuskan sebelum staging/produksi dengan data nyata |
+| Admin write, transaksi paralel, create bersaing, batch delete | Emulator | PASS | `.tooling/admin-write-probe.ts`: 20 transaksi paralel → counter 20; 2 create bersaing → 1 pemenang; cleanup kosong |
+| Admin write di cloud | Cloud (laptop, ADC) | PASS | Disetujui developer. `apps/api/scripts/firestore-cloud-write-probe.ts`: create, readBack, transaction, deletedAndGone semua PASS pada `_health/write-probe-cd663149-…`; dokumen dihapus |
+
+**Kesimpulan:** Auth, keamanan client, lokasi dan kondisi database siap untuk dev.
+Sisa sebelum menyatakan Firebase siap penuh: sinkronisasi perbaikan R2-12/R2-18/R2-22 ke
+laptop (push GitHub 403) dan, bila disetujui, satu uji write+delete cloud.
+
+### Verifikasi laptop setelah sinkronisasi — 9 Desember 2026
+
+Branch `claude/charming-feynman-2vwigx` (HEAD 2056ddf) di-clone developer ke folder baru;
+`.env` API/admin, `.tooling` dan google-services.json disalin dari folder lama.
+
+| Pemeriksaan | Environment | Status | Bukti |
+| --- | --- | --- | --- |
+| `flutter pub get` | Laptop, Flutter 3.50.2 | PASS | `pubspec.lock` tidak berubah (lock minimal edit valid) |
+| `flutter test` | Laptop | PASS | 3 test (termasuk isolasi emulator R2-12) |
+| `flutter build apk --debug` (manifest debug/main terpisah) | Laptop | PASS | `✓ Built app-debug.apk`, 48,7 s |
+| google-services.json baru dari Console | Laptop | Isi identik | `git diff` kosong; hanya beda akhir baris CRLF/LF, termasuk 7 file plugin registrant hasil generate |
+
+Belum diuji: `flutter build apk --release`, menjalankan APK/login di perangkat (PH-02).
+
+### Status kesiapan Firebase untuk PH-01 — 9 Desember 2026
+
+Firebase Auth dan Cloud Firestore project `mahendra-booking-dev` **siap untuk development
+skema PH-01**: Auth cloud/emulator, API key terbatas, Rules deny-all, database Native di
+`asia-southeast2` kosong, Admin SDK read/write/transaksi cloud dan emulator terbukti, isolasi
+cloud/emulator API/React/Flutter teruji, build APK debug PASS di laptop.
+
+Risiko diterima/tertunda (bukan blocker dev): tanpa backup terjadwal/PITR (Spark), npm audit
+gRPC (R2-21), smoke emulator kadang timeout 3 s saat cold start, login runtime perangkat/browser
+(PH-02), build release dan package `com.example.*` sebelum rilis. Ini bukan acceptance PH-01;
+skema, collection, index, Rules bisnis dan guard transaksi masih harus dirancang dan disetujui.
+
+### Pensiun PostgreSQL/Prisma dan rapikan konfigurasi Firebase — 9 Desember 2026
+
+**Approval/scope:** developer meminta struktur dirapikan sesuai stack Firebase dan
+arsitektur 03 disesuaikan. Tidak ada database SQL yang pernah dibuat (Compose belum
+pernah dijalankan; Firestore dev kosong), sehingga tidak ada data yang dimigrasi/dihapus.
+
+**Dihapus:** `compose.yaml`, root `.env.example` (hanya POSTGRES_PASSWORD),
+`apps/api/prisma/`, `apps/api/prisma.config.ts`, dependency `@prisma/client`,
+`@prisma/adapter-pg`, `prisma`, `pg`, `@types/pg`, pin/override `effect` (hanya untuk
+patch config Prisma), script `db:generate`/`db:validate`, redaksi log `DATABASE_URL`,
+ignore `src/generated`. Duplikat root `google-services.json` dan snippet Console
+`arsitek_dir.md` dihapus; config admin web dipindah ke `firebase-configuration.md`.
+Semua file tetap ada di riwayat Git.
+
+**Dokumen:** arsitektur 03 (status, §1, §2 region, §3 struktur aktual, §7 restriction
+API key, §9 environment, §10 RETIRE selesai), README, overview 00, foundation 00/01/02,
+05 (catatan historis), `database-design.md` ditandai SUPERSEDED (referensi domain saja).
+
+| Pemeriksaan | Status | Bukti |
+| --- | --- | --- |
+| `npm ci` dari lockfile baru | PASS | 114 paket Prisma/pg terhapus; `pg` tersisa hanya transitif dev `firebase-tools` |
+| lint / typecheck / test / build / format:check | PASS | 10 test API |
+| Smoke emulator | PASS | 6/6 |
+| API hasil build start (emulator) | PASS | `/health/live` 200 |
+| `npm audit --omit=dev` | Tidak berubah | 4 high gRPC (R2-21, risiko diterima) |
+| Referensi Prisma/DATABASE_URL/Compose di apps/config | PASS | `git grep` kosong |
+
+Catatan: `AGENTS.md` §3 masih menyebut Prisma pada trigger skill
+`supabase-postgres-best-practices`; tidak diubah karena kontrak developer.
+Laptop perlu `npm ci` ulang setelah pull.
+
+### Penyiapan struktur folder apps — 9 Desember 2026
+
+- API `src/modules/` dipecah per modul PRD (auth, customers, fleet, catalog, bookings, scheduling, payments, reports, security), masing-masing README berisi modul M dan fase; README jobs/integrations dibersihkan dari konteks advisory lock PostgreSQL.
+- Admin `src/features/` per menu AD dan mobile `lib/features/` per menu CU serta `lib/core/api/`, hanya README; belum ada kode bisnis, endpoint, dependency atau schema baru.
+- Port web mobile di README/dokumen disamakan ke 5174 (restriksi referrer key web). Arsitektur §3 diperbarui.

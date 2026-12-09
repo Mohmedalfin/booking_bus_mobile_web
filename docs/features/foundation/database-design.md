@@ -1,11 +1,16 @@
 # Database Design — Mahendra Booking
 
+> **SUPERSEDED (0.3.1).** Draft ini dibuat untuk baseline PostgreSQL/Prisma 0.2.0 yang
+> sudah dipensiunkan. Tidak boleh dijalankan sebagai migration atau dipakai sebagai skema
+> Firestore. Isi domain (entitas, invariant, status) hanya menjadi bahan referensi saat
+> menyusun rancangan Firestore PH-01 di `01-database-foundation.md`.
+
 | Atribut | Nilai |
 |---|---|
 | Document ID | MB-DB-DESIGN-01 |
 | Versi | 0.2.0 — kandidat physical design |
 | Tanggal | 9 Desember 2026 |
-| Status | DRAFT / PROPOSED — siap review, belum approved atau dimigrasikan |
+| Status | SUPERSEDED — referensi domain saja; tidak pernah di-approve atau dimigrasikan |
 | Lokasi | `docs/database/database-design.md` |
 | Scope | Single PO, charter bus, Customer Android dan Administrator Web |
 | Baseline | PostgreSQL + Prisma + SQL migration; 25 tabel P0, 3 tabel P1 kondisional |

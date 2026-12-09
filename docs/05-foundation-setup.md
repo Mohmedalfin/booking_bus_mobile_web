@@ -1,5 +1,8 @@
 ﻿# Foundation setup — 9 Desember 2026
 
+> **Status 0.3.1:** stack PostgreSQL/Prisma/Compose pada catatan ini sudah dihapus dari
+> source (roadmap §7 "Pensiun PostgreSQL/Prisma"). Baca sebagai sejarah, bukan instruksi setup.
+>
 > Catatan historis persiapan awal. Hasil initialization terbaru, approval, status AC
 > dan blocker tersedia pada [roadmap §7](04-development-roadmap.md#7-log-fase-dan-handover).
 

@@ -15,8 +15,6 @@
     "dev:admin": "npm run dev -w @mahendra/admin-web",
     "firebase:emulators": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-firebase.ps1",
     "firebase:verify": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-firebase.ps1 -Action test",
-    "db:generate": "npm run db:generate -w @mahendra/api",
-    "db:validate": "npm run db:validate -w @mahendra/api",
     "typecheck": "npm run typecheck --workspaces",
     "build": "npm run build --workspaces",
     "test": "npm run test -w @mahendra/api",
@@ -26,15 +24,11 @@
   },
   "devDependencies": {
     "@eslint/js": "9.39.1",
-    "effect": "3.22.1",
     "eslint": "9.39.1",
     "firebase-tools": "15.38.1",
     "globals": "16.5.0",
     "prettier": "3.6.2",
     "typescript": "5.9.3",
     "typescript-eslint": "8.75.0"
-  },
-  "overrides": {
-    "effect": "3.22.1"
   }
 }

@@ -9,9 +9,15 @@ const app = createApp({
   origins: env.CORS_ORIGINS,
   checkDatabase: db.checkReady,
 });
-const server = app.listen(env.PORT, () =>
-  logger.info({ port: env.PORT }, "API listening"),
-);
+const server = app.listen(env.PORT, () => {
+  logger.info({ port: env.PORT }, "API listening");
+  db.checkReady().catch(() =>
+    logger.warn(
+      { firebaseMode: env.FIREBASE_MODE },
+      "Firebase belum siap; periksa ADC/GOOGLE_APPLICATION_CREDENTIALS atau emulator",
+    ),
+  );
+});
 let closing = false;
 function shutdown() {
   if (closing) return;
@@ -24,5 +30,10 @@ function shutdown() {
     });
   });
 }
+process.on("unhandledRejection", (reason) => {
+  logger.fatal({ err: reason }, "Unhandled rejection; shutting down");
+  process.exitCode = 1;
+  shutdown();
+});
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);

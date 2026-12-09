@@ -4,20 +4,50 @@ import 'package:flutter/foundation.dart';
 
 import '../../firebase_options.dart';
 
-Future<void> initializeFirebase() async {
-  if (Firebase.apps.isNotEmpty) return;
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  const useEmulator = bool.fromEnvironment('USE_FIREBASE_EMULATOR');
-  if (useEmulator) {
-    if (!kDebugMode) {
-      throw StateError('Firebase emulator is debug-only');
-    }
-    const configuredHost = String.fromEnvironment('FIREBASE_EMULATOR_HOST');
-    final host = configuredHost.isNotEmpty
-        ? configuredHost
-        : (!kIsWeb && defaultTargetPlatform == TargetPlatform.android
-              ? '10.0.2.2'
-              : '127.0.0.1');
-    await FirebaseAuth.instance.useAuthEmulator(host, 9099);
+const _useEmulatorFromEnvironment = bool.fromEnvironment(
+  'USE_FIREBASE_EMULATOR',
+);
+const emulatorAppName = 'mahendra-emulator';
+
+/// Initializes Firebase and returns the Auth instance for the active mode.
+///
+/// Use the returned instance, never `FirebaseAuth.instance`: on Android the
+/// native default app is always created from google-services.json (cloud), so
+/// emulator mode must run on its own named app with the demo project.
+Future<FirebaseAuth> initializeFirebase({
+  bool useEmulator = _useEmulatorFromEnvironment,
+}) async {
+  if (!useEmulator) {
+    final app = await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    _ensureProject(app, DefaultFirebaseOptions.cloudProjectId);
+    return FirebaseAuth.instanceFor(app: app);
+  }
+  if (!kDebugMode) {
+    throw StateError('Firebase emulator is debug-only');
+  }
+  final app = await Firebase.initializeApp(
+    name: emulatorAppName,
+    options: DefaultFirebaseOptions.emulator,
+  );
+  _ensureProject(app, DefaultFirebaseOptions.emulatorProjectId);
+  const configuredHost = String.fromEnvironment('FIREBASE_EMULATOR_HOST');
+  final host = configuredHost.isNotEmpty
+      ? configuredHost
+      : (!kIsWeb && defaultTargetPlatform == TargetPlatform.android
+            ? '10.0.2.2'
+            : '127.0.0.1');
+  final auth = FirebaseAuth.instanceFor(app: app);
+  await auth.useAuthEmulator(host, 9099);
+  return auth;
+}
+
+void _ensureProject(FirebaseApp app, String expected) {
+  final actual = app.options.projectId;
+  if (actual != expected) {
+    throw StateError(
+      'Firebase app "${app.name}" uses project $actual, expected $expected',
+    );
   }
 }

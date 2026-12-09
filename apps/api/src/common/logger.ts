@@ -5,7 +5,6 @@ export const logger = pino({
     "token",
     "authorization",
     "cookie",
-    "DATABASE_URL",
     "JWT_SECRET",
     "MIDTRANS_SERVER_KEY",
   ],

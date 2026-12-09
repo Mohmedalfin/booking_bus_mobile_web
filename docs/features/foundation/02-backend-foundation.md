@@ -15,8 +15,8 @@
 
 Pertahankan Express app factory/server, TypeScript, envelope/error/requestId,
 React/Flutter shell dan workspace. Adaptasikan env/db/health/tests ke Firestore;
-jangan scaffold API baru. File Prisma, DATABASE_URL dan kode lama belum dihapus oleh
-revisi ini. Decommission setelah inventory source/data, plan dan approval.
+jangan scaffold API baru. File Prisma, DATABASE_URL, Compose dan dependency pg/Prisma
+sudah dihapus setelah inventory dan approval (roadmap §7 "Pensiun PostgreSQL/Prisma").
 Foundation tidak mengimplementasikan fitur login/booking/payment/CRUD fiktif.
 
 ## 2. Konfigurasi dan lifecycle

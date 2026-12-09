@@ -9,5 +9,5 @@
     "outDir": "dist",
     "resolveJsonModule": true
   },
-  "include": ["src", "tests", "scripts", "prisma.config.ts"]
+  "include": ["src", "tests", "scripts"]
 }
