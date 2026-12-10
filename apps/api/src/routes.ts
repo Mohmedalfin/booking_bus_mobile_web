@@ -12,6 +12,7 @@ import { createCatalogRouters } from "./modules/catalog/catalog.routes.js";
 import { createCustomersRouter } from "./modules/customers/customers.routes.js";
 import { createFleetRouters } from "./modules/fleet/fleet.routes.js";
 import { createPaymentsRouters } from "./modules/payments/payments.routes.js";
+import { createReportsRouters } from "./modules/reports/reports.routes.js";
 import type { PaymentsConfig } from "./modules/payments/payments.service.js";
 import {
   DEFAULT_RATE_LIMIT,
@@ -50,6 +51,8 @@ export function registerApiRoutes(app: Express, deps: ApiDependencies) {
     payments: deps.payments ?? NO_PAYMENTS,
   });
 
+  const reports = createReportsRouters({ firestore: deps.firestore, now });
+
   // One CUSTOMER chain for every /bookings route (admins act via /admin).
   const customer = Router();
   customer.use(
@@ -58,7 +61,11 @@ export function registerApiRoutes(app: Express, deps: ApiDependencies) {
     requireProfile(deps.firestore),
     requireRole("CUSTOMER"),
   );
-  customer.use(booking.customerRouter, payments.customerRouter);
+  customer.use(
+    booking.customerRouter,
+    payments.customerRouter,
+    reports.customerRouter,
+  );
 
   // One auth chain for every /admin route, so the token is verified once per request.
   const admin = Router();
@@ -73,6 +80,7 @@ export function registerApiRoutes(app: Express, deps: ApiDependencies) {
     catalog.adminRouter,
     booking.adminRouter,
     payments.adminRouter,
+    reports.adminRouter,
   );
 
   // Midtrans retries from a few fixed IPs, so the webhook sits before the per-IP limiter;

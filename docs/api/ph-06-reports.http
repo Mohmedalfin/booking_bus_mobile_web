@@ -1,0 +1,33 @@
+### PH-06 — contoh request manual (emulator). Token: lihat ph-02-auth.http.
+@api = http://localhost:4000/api/v1
+@customer = PASTE_ID_TOKEN_CUSTOMER
+@admin = PASTE_ID_TOKEN_ADMIN
+@bookingId = PASTE_BOOKING_ID
+
+### Invoice DP (PDF) milik customer
+GET {{api}}/bookings/{{bookingId}}/invoices/dp/pdf
+Authorization: Bearer {{customer}}
+
+### Invoice pelunasan (PDF) oleh admin — 404 bila DP belum lunas
+GET {{api}}/admin/bookings/{{bookingId}}/invoices/balance/pdf
+Authorization: Bearer {{admin}}
+
+### Dashboard admin
+GET {{api}}/admin/dashboard
+Authorization: Bearer {{admin}}
+
+### Rekap booking (basis tanggal submit WIB), opsional status
+GET {{api}}/admin/reports/bookings?from=2026-12-01&to=2026-12-31&status=CONFIRMED
+Authorization: Bearer {{admin}}
+
+### Ekspor rekap booking ke Excel
+GET {{api}}/admin/reports/bookings/export?from=2026-12-01&to=2026-12-31&format=xlsx
+Authorization: Bearer {{admin}}
+
+### Rekap penerimaan (receipt terverifikasi − refund confirmed)
+GET {{api}}/admin/reports/receipts?from=2026-12-01&to=2026-12-31
+Authorization: Bearer {{admin}}
+
+### Ekspor rekap penerimaan ke PDF
+GET {{api}}/admin/reports/receipts/export?from=2026-12-01&to=2026-12-31&format=pdf
+Authorization: Bearer {{admin}}

@@ -8,6 +8,12 @@
       { "fieldPath": "paymentSummary.status", "order": "ASCENDING" }, { "fieldPath": "submittedAt", "order": "DESCENDING" } ] },
     { "collectionGroup": "bookings", "queryScope": "COLLECTION", "fields": [
       { "fieldPath": "busId", "order": "ASCENDING" }, { "fieldPath": "trip.start", "order": "DESCENDING" } ] },
+    { "collectionGroup": "bookings", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "submittedWibDate", "order": "ASCENDING" } ] },
+    { "collectionGroup": "bookings", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "holdExpiresAt", "order": "ASCENDING" } ] },
+    { "collectionGroup": "refunds", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "refundedWibDate", "order": "ASCENDING" } ] },
     { "collectionGroup": "fleetSlots", "queryScope": "COLLECTION", "fields": [
       { "fieldPath": "busId", "order": "ASCENDING" }, { "fieldPath": "state", "order": "ASCENDING" },
       { "fieldPath": "occupiedStart", "order": "ASCENDING" }, { "fieldPath": "occupiedEnd", "order": "ASCENDING" } ] },

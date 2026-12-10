@@ -42,6 +42,9 @@ export const toWibDate = (instant: Date): string =>
   wibIso(instant).slice(0, 10);
 export const toWibMonth = (instant: Date): string =>
   wibIso(instant).slice(0, 7);
+/** "YYYY-MM-DD HH:mm" in WIB, for documents and exports (always labelled WIB). */
+export const formatWibDateTime = (instant: Date): string =>
+  wibIso(instant).slice(0, 16).replace("T", " ");
 
 /**
  * BR-PRC-02/09 CALENDAR_WIB: WIB dates touched by [start, end). The end is

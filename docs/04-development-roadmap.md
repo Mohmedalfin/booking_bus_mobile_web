@@ -733,3 +733,26 @@ checkout DP → Snap sandbox → bayar BCA VA di simulator → `refresh-status` 
 DP_PAID, invoice DP PAID, BALANCE 770.000 OPEN) → checkout pelunasan → bayar → `BALANCE_PAID` (PAID, sisa 0): **PASS**.
 Juga teramati benar: submit kedua pada bus/periode sama → `SCHEDULE_CONFLICT`; akun lain → 404 (ownership).
 Jalur webhook asli: booking `MB-261210-VKF0GC`, Notification URL → quick tunnel cloudflared → `/api/v1/webhooks/midtrans`; setelah bayar di simulator booking CONFIRMED/DP_PAID tanpa `refresh-status` (signature + Status API lolos): **PASS**. PH-05: backend PASS, sandbox E2E PASS, integrasi client NOT_RUN.
+
+### PH-06 — Invoice PDF, rekap & ekspor PDF/Excel, dashboard admin (backend) — 10 Desember 2026
+
+**Scope:** M09 sesuai `docs/features/shared/ph-06-reports.md`. Invoice PDF owner/admin (status, bukan kuitansi bila
+belum lunas, receipt terpisah), dashboard admin, rekap booking dan penerimaan (JSON + ekspor PDF/XLSX dari satu
+model), snapshot read-only konsisten, batas eksplisit `REPORT_TOO_LARGE` (422, baru), audit `report.export`,
+netralisasi formula Excel, PII minimum. Dependency baru (disetujui): `pdfkit`, `exceljs`, dev `@types/pdfkit`.
+File on-demand tanpa Storage. Index baru 3 (total 25), belum di-deploy ke cloud.
+
+| Bukti (container, Node 24.12.0) | Hasil |
+| --- | --- |
+| `npm run lint`, `typecheck`, `build`, `format:check` | PASS |
+| `npm test` (tanpa emulator) | PASS 110/110 (PH-06 +16: format Rupiah, formula, model invoice, PDF valid/pagination, XLSX roundtrip) |
+| Suite emulator `--only auth,firestore`, gateway palsu + webhook bersignature | PASS 152/152 (PH-06 +17), diulang 4/4 |
+| Render visual PDF invoice & laporan (PNG, diperiksa manual) | PASS |
+
+AC-M09 (emulator): delta dashboard sesuai fixture (lunas, DP saja, menunggu DP, batal, nominal salah), rekap booking
+jumlah = total per status dan filter status, rekap penerimaan = receipt − refund dengan teralokasi/belum teralokasi
+terpisah, validasi periode 422, dataset melebihi batas 422, XLSX (jumlah baris, total, header, nama ber-formula
+dinetralkan, filename), PDF + audit, admin-only, invoice PDF owner/admin 200, customer lain 404, pelunasan sebelum
+DP 404: PASS. **Status: backend PASS, integrasi client NOT_RUN.** Belum: identitas penerbit invoice (data PO),
+deploy index cloud (approval), ekspor besar via job, P1 grafik/utilisasi. Seluruh backend P0 (PH-02–PH-06) selesai;
+tahap berikutnya integrasi Admin Web + Flutter terhadap kontrak yang sama.
