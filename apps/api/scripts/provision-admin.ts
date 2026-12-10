@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { pathToFileURL } from "node:url";
+import { isMainModule } from "./is-main.js";
 import type { Auth } from "firebase-admin/auth";
 import { Timestamp, type Firestore } from "firebase-admin/firestore";
 import { loadEnv } from "../src/config/env.js";
@@ -123,7 +123,7 @@ export function assertProvisionAllowed(
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (isMainModule(import.meta.url)) {
   const email = parseEmailArg(process.argv.slice(2));
   const env = loadEnv();
   assertProvisionAllowed(env, process.env.CONFIRM_PROVISION_ADMIN);
