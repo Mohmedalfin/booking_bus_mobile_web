@@ -558,6 +558,8 @@ untuk `firestore.indexes.json`:
 | `paymentReceipts` | `bookingId` ↑, `paidAt` ↓ | Riwayat pembayaran booking |
 | `reconciliationCases` | `status` ↑, `createdAt` ↓ | Antrian exception admin |
 | `users` | `role` ↑, `nameLower` ↑ | AD-06 cari customer |
+| `users` | `role` ↑, `emailLower` ↑ | AD-06 cari prefix email (PH-02) |
+| `users` | `role` ↑, `phone` ↑ | AD-06 cari HP persis (PH-02) |
 | `buses` | `isPublished` ↑, `operationalStatus` ↑, `code` ↑ | Katalog armada |
 | `packages` | `categoryId` ↑, `isPublished` ↑, `name` ↑ | Katalog paket |
 | `auditLogs` | `resourceType` ↑, `resourceId` ↑, `at` ↓ | Histori resource |

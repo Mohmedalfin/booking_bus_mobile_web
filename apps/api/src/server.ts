@@ -2,12 +2,15 @@ import { createApp } from "./app.js";
 import { loadEnv } from "./config/env.js";
 import { createDatabase } from "./db/client.js";
 import { logger } from "./common/logger.js";
+import { registerApiRoutes } from "./routes.js";
 
 const env = loadEnv();
 const db = createDatabase(env);
 const app = createApp({
   origins: env.CORS_ORIGINS,
   checkDatabase: db.checkReady,
+  registerRoutes: (server) =>
+    registerApiRoutes(server, { firestore: db.firestore, auth: db.auth }),
 });
 const server = app.listen(env.PORT, () => {
   logger.info({ port: env.PORT }, "API listening");
