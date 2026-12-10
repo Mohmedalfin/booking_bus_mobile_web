@@ -732,4 +732,4 @@ Rekomendasi D7, biaya gateway ditanggung PO, dan VA+QRIS (kartu ditunda) dipakai
 checkout DP → Snap sandbox → bayar BCA VA di simulator → `refresh-status` = `DP_CONFIRMED` (booking CONFIRMED,
 DP_PAID, invoice DP PAID, BALANCE 770.000 OPEN) → checkout pelunasan → bayar → `BALANCE_PAID` (PAID, sisa 0): **PASS**.
 Juga teramati benar: submit kedua pada bus/periode sama → `SCHEDULE_CONFLICT`; akun lain → 404 (ownership).
-Jalur webhook asli (notifikasi Midtrans lewat tunnel + signature) **NOT_RUN**.
+Jalur webhook asli: booking `MB-261210-VKF0GC`, Notification URL → quick tunnel cloudflared → `/api/v1/webhooks/midtrans`; setelah bayar di simulator booking CONFIRMED/DP_PAID tanpa `refresh-status` (signature + Status API lolos): **PASS**. PH-05: backend PASS, sandbox E2E PASS, integrasi client NOT_RUN.

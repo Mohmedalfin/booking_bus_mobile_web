@@ -4,7 +4,7 @@
 | --------- | ---------- |
 | Fase      | PH-05 (backend-first) |
 | Modul     | M07 Payments |
-| Status    | **Diimplementasikan 10 Des 2026 — backend PASS (emulator + fake gateway), sandbox E2E NOT_RUN, integrasi client NOT_RUN** |
+| Status    | **Diimplementasikan 10 Des 2026 — backend PASS (emulator + fake gateway), sandbox E2E PASS (refresh-status + webhook asli, 10 Des 2026), integrasi client NOT_RUN** |
 | Referensi | BR-PAY-01–19, BR-CAN-02, BR-ST-02/09; D7; DEC-06/09; arsitektur §5.2, §8; `database-design.md` §5.12–5.16 |
 | Environment | Midtrans **sandbox saja**. `env.ts` menolak key non-sandbox; production butuh approval terpisah (DEC-09) |
 
