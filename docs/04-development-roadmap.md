@@ -605,3 +605,34 @@ Laptop perlu `npm ci` ulang setelah pull.
 
 - `docs/features/foundation/database-design.md` ditulis ulang dari draft SQL 0.2.0 menjadi rancangan Firestore 0.3.1-draft.2: 20 collection P0 + 3 collection GPS P1 (belum aktif), data dictionary, guard `scheduleGuards/{busId}`, operasi transaksi, index komposit dan keputusan D1–D8.
 - Status: rancangan dan keputusan D1–D11 DISETUJUI developer (10 Des 2026). Belum ada collection, index, Rules, kode atau data yang dibuat. DEC-05/06/11 tetap blocker nilai policy; GPS P1 tidak aktif.
+
+### PH-01 — Implementasi fondasi data Firestore — 10 Desember 2026
+
+**Scope:** plan `01-implementation-plan.md` disetujui developer. Helper uang/WIB/interval, `AppError` + handler,
+collection & ID deterministik, schema Zod 20 collection P0, helper transaksi (retry terbatas, unique key,
+idempotency), primitive guard jadwal per bus, `firestore.indexes.json` (15 index P0), seed emulator TEST.
+Tanpa endpoint bisnis, auth, Midtrans, UI, GPS, dependency baru, atau perubahan Firebase cloud.
+
+| Perintah (container Linux, Node 24.12.0, firebase-tools 15.38.1) | Hasil |
+| --- | --- |
+| `npm ci`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm run format:check` | PASS |
+| `npm test` (unit + HTTP, tanpa emulator) | PASS 56/56 |
+| Suite emulator `npm run test:emulator -w @mahendra/api` via `emulators:exec --only firestore` | PASS 14/14, diulang 5/5 setelah timeout suite 60 s (sebelumnya 1 dari 3 run timeout 5 s, hasil tidak salah) |
+| Smoke emulator lama (`firebase-smoke.ts`) | PASS 6/6 |
+| CLI seed ke emulator / ke target cloud | PASS / ditolak (exit 1, tanpa tulis) |
+| API hasil build `/api/v1/health/live` | 200 |
+
+| AC | Status | Bukti |
+| --- | --- | --- |
+| DB-AC-01, DB-AC-03 | PASS (emulator) | Seed dua kali identik; menolak project non-demo |
+| DB-AC-04 | PASS | Schema menolak uang float/negatif/overflow, enum asing, field liar; unique key paralel → 1 `DUPLICATE_KEY` |
+| DB-AC-05 | PASS (emulator) | Overlap ditolak; interval bersentuhan & bus berbeda diterima; lintas bulan |
+| DB-AC-06 | PASS emulator; **cloud NOT_RUN** | 10 HOLD paralel saat jadwal kosong → 1 sukses, 9 `SCHEDULE_CONFLICT`, guard v2 |
+| DB-AC-07 | PASS (emulator) | Maintenance vs HOLD paralel → 1 menang; HOLD kedaluwarsa tidak memblokir; rollback total |
+| DB-AC-08 | PASS (emulator) | Idempotency replay/409, 5 retry paralel → 1 efek; 3 event receipt sama → 1 receipt |
+| DB-AC-09 | PASS | 5 fixture BR §7.2, offset ekuivalen, akhir bulan/tahun, `monthKeys` |
+| DB-AC-10 | NOT_RUN | Uji Rules emulator ditunda ke PH-02 (R1) |
+| BE-AC-05/06/08 | PASS | 409/422/503 stabil, Zod → 422, error tak dikenal tersembunyi, uang string |
+
+**Blockers / next:** uji concurrency di Firestore cloud dev (AC-03) butuh approval terpisah dan dijalankan di
+laptop; index belum di-deploy ke cloud. DEC-05/06/11 tetap pending. PH-01 siap review developer.

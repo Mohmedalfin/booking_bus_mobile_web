@@ -1,11 +1,62 @@
 import { randomUUID } from "node:crypto";
-import express, { type ErrorRequestHandler } from "express";
+import express, { type ErrorRequestHandler, type Express } from "express";
 import cors from "cors";
 import helmet from "helmet";
+import { ZodError } from "zod";
+import { AppError } from "./common/errors.js";
+
+/** Maps any thrown value to the stable error envelope without leaking internals. */
+export function toErrorResponse(error: unknown): {
+  status: number;
+  body: { code: string; message: string; details?: unknown };
+} {
+  if (error instanceof AppError) {
+    return {
+      status: error.status,
+      body: {
+        code: error.code,
+        message: error.message,
+        ...(error.details === undefined ? {} : { details: error.details }),
+      },
+    };
+  }
+  if (error instanceof ZodError) {
+    return {
+      status: 422,
+      body: {
+        code: "VALIDATION_ERROR",
+        message: "Input tidak valid",
+        details: error.issues.map((issue) => ({
+          path: issue.path.join("."),
+          message: issue.message,
+        })),
+      },
+    };
+  }
+  const candidate = error as { type?: string } | null;
+  if (error instanceof SyntaxError && "body" in error) {
+    return {
+      status: 400,
+      body: { code: "INVALID_JSON", message: "JSON tidak valid" },
+    };
+  }
+  if (candidate?.type === "entity.too.large") {
+    return {
+      status: 413,
+      body: { code: "PAYLOAD_TOO_LARGE", message: "Request terlalu besar" },
+    };
+  }
+  return {
+    status: 500,
+    body: { code: "INTERNAL_ERROR", message: "Terjadi kesalahan server" },
+  };
+}
 
 export function createApp(options: {
   origins: string[];
   checkDatabase: () => Promise<void>;
+  /** Mounts module routers before the 404 handler (used from PH-02 onwards). */
+  registerRoutes?: (app: Express) => void;
 }) {
   const app = express();
   app.disable("x-powered-by");
@@ -40,6 +91,7 @@ export function createApp(options: {
       });
     }
   });
+  options.registerRoutes?.(app);
   app.use((_req, res) => {
     res.status(404).json({
       error: { code: "NOT_FOUND", message: "Endpoint tidak ditemukan" },
@@ -47,23 +99,10 @@ export function createApp(options: {
     });
   });
   const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
-    const malformed = error instanceof SyntaxError && "body" in error;
-    const tooLarge = error?.type === "entity.too.large";
-    res.status(malformed ? 400 : tooLarge ? 413 : 500).json({
-      error: {
-        code: malformed
-          ? "INVALID_JSON"
-          : tooLarge
-            ? "PAYLOAD_TOO_LARGE"
-            : "INTERNAL_ERROR",
-        message: malformed
-          ? "JSON tidak valid"
-          : tooLarge
-            ? "Request terlalu besar"
-            : "Terjadi kesalahan server",
-      },
-      meta: { requestId: res.locals.requestId },
-    });
+    const { status, body } = toErrorResponse(error);
+    res
+      .status(status)
+      .json({ error: body, meta: { requestId: res.locals.requestId } });
   };
   app.use(errorHandler);
   return app;
