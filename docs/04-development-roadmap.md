@@ -726,3 +726,10 @@ waktu, notifikasi terlambat), late payment, race cancel vs DP (3 putaran), resol
 **Status: backend PASS, sandbox E2E NOT_RUN, integrasi client NOT_RUN.** Belum: uji sandbox nyata lewat tunnel di
 laptop developer (key hanya di `.env` lokal), refund/chargeback & cancel setelah DP (DEC-06), scheduler job.
 Rekomendasi D7, biaya gateway ditanggung PO, dan VA+QRIS (kartu ditunda) dipakai karena belum ada keputusan eksplisit.
+
+**PH-05 — uji Midtrans sandbox nyata (laptop developer, 10 Des 2026).** API lokal mode emulator (Auth/Firestore
+`demo-mahendra-booking`, seed TEST) + key sandbox di `.env` lokal. Booking `MB-261210-5VBB92` (total 1.100.000):
+checkout DP → Snap sandbox → bayar BCA VA di simulator → `refresh-status` = `DP_CONFIRMED` (booking CONFIRMED,
+DP_PAID, invoice DP PAID, BALANCE 770.000 OPEN) → checkout pelunasan → bayar → `BALANCE_PAID` (PAID, sisa 0): **PASS**.
+Juga teramati benar: submit kedua pada bus/periode sama → `SCHEDULE_CONFLICT`; akun lain → 404 (ownership).
+Jalur webhook asli (notifikasi Midtrans lewat tunnel + signature) **NOT_RUN**.
