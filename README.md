@@ -2,7 +2,8 @@
 
 Target perancangan aktif: **Firebase Authentication + Cloud Firestore sebagai database
 utama + Express API + Midtrans Snap sandbox**, dengan Flutter customer dan React admin.
-Lihat [PRD 0.3.1](docs/01-product-requirements.md),
+Lihat 
+[PRD 0.3.1](docs/01-product-requirements.md),
 [business rules](docs/02-business-rules.md) dan
 [arsitektur](docs/03-system-architecture.md).
 
