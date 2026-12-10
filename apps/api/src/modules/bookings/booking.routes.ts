@@ -1,11 +1,5 @@
 import { Router } from "express";
-import type { Auth } from "firebase-admin/auth";
 import type { Firestore } from "firebase-admin/firestore";
-import {
-  authenticate,
-  requireProfile,
-  requireRole,
-} from "../auth/auth.middleware.js";
 import { createScheduleController } from "../scheduling/schedule.controller.js";
 import { createScheduleService } from "../scheduling/schedule.service.js";
 import { createBookingController } from "./booking.controller.js";
@@ -14,7 +8,6 @@ import { createBookingService } from "./booking.service.js";
 /** M05 booking + M06 scheduling routers (customer, public availability, admin). */
 export function createBookingRouters(deps: {
   firestore: Firestore;
-  auth: Auth;
   now: () => Date;
 }) {
   const bookings = createBookingController(
@@ -28,14 +21,8 @@ export function createBookingRouters(deps: {
   const publicRouter = Router();
   publicRouter.get("/buses/:busId/availability", schedule.availability);
 
-  // Customer booking routes: only CUSTOMER profiles book (admins act via /admin).
+  // Customer booking routes; routes.ts mounts them behind the CUSTOMER auth chain.
   const customerRouter = Router();
-  customerRouter.use(
-    "/bookings",
-    authenticate(deps.auth),
-    requireProfile(deps.firestore),
-    requireRole("CUSTOMER"),
-  );
   customerRouter.post("/bookings/quote", bookings.quote);
   customerRouter.post("/bookings", bookings.submit);
   customerRouter.get("/bookings", bookings.listOwn);

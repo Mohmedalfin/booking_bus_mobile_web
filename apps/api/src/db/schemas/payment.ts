@@ -51,6 +51,7 @@ export const paymentAttemptSchema = z.strictObject({
   status: z.enum(["RESERVED", "PENDING", "SUCCEEDED", "FAILED", "EXPIRED"]),
   providerTransactionId: z.string().max(200).nullable(),
   snapToken: z.string().max(500).nullable(),
+  redirectUrl: z.url().max(1000).nullable(),
   providerExpiresAt: timestampSchema.nullable(),
   lastProviderStatus: z.string().max(50).nullable(),
   lastVerifiedAt: timestampSchema.nullable(),

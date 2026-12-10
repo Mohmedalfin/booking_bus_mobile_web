@@ -1,0 +1,49 @@
+### PH-05 — contoh request manual (emulator + Midtrans sandbox). Token: lihat ph-02-auth.http.
+### Key Midtrans hanya di apps/api/.env lokal; jangan tempel key di file ini.
+@api = http://localhost:4000/api/v1
+@customer = PASTE_ID_TOKEN_CUSTOMER
+@admin = PASTE_ID_TOKEN_ADMIN
+@bookingId = PASTE_BOOKING_ID
+
+### Checkout DP (Idempotency-Key unik per niat bayar)
+POST {{api}}/bookings/{{bookingId}}/invoices/dp/checkout
+Authorization: Bearer {{customer}}
+Idempotency-Key: contoh-checkout-0001
+
+### Cek status setelah kembali dari Snap (redirect bukan bukti bayar)
+POST {{api}}/bookings/{{bookingId}}/invoices/dp/refresh-status
+Authorization: Bearer {{customer}}
+
+### Riwayat pembayaran booking
+GET {{api}}/bookings/{{bookingId}}/payments
+Authorization: Bearer {{customer}}
+
+### Checkout pelunasan (setelah DP CONFIRMED)
+POST {{api}}/bookings/{{bookingId}}/invoices/balance/checkout
+Authorization: Bearer {{customer}}
+Idempotency-Key: contoh-checkout-0002
+
+### Admin: kasus rekonsiliasi terbuka
+GET {{api}}/admin/reconciliation-cases?status=OPEN&limit=20
+Authorization: Bearer {{admin}}
+
+### Admin: selesaikan kasus (tidak memindahkan uang)
+POST {{api}}/admin/reconciliation-cases/PASTE_CASE_ID/resolve
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "expectedVersion": 1, "resolution": "Dicek di dashboard Midtrans; refund menunggu DEC-06" }
+
+### Admin: verifikasi ulang satu attempt dari Midtrans
+POST {{api}}/admin/payments/attempts/PASTE_ORDER_ID/refresh
+Authorization: Bearer {{admin}}
+
+### Admin/scheduler: verifikasi ulang attempt PENDING
+POST {{api}}/admin/jobs/reconcile-payments
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "limit": 50 }
+
+### Webhook dikirim oleh Midtrans ke URL publik (tunnel) → /api/v1/webhooks/midtrans.
+### Uji manual: gunakan "Send test notification" di dashboard sandbox, bukan signature buatan sendiri.

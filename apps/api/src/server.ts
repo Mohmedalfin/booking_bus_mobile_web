@@ -2,15 +2,32 @@ import { createApp } from "./app.js";
 import { loadEnv } from "./config/env.js";
 import { createDatabase } from "./db/client.js";
 import { logger } from "./common/logger.js";
+import { createMidtransGateway } from "./integrations/midtrans/midtrans.client.js";
 import { registerApiRoutes } from "./routes.js";
 
 const env = loadEnv();
 const db = createDatabase(env);
+// env.ts guarantees the server key, signature key and merchant ID are set together.
+const payments = {
+  gateway: env.MIDTRANS_SERVER_KEY
+    ? createMidtransGateway({ serverKey: env.MIDTRANS_SERVER_KEY })
+    : null,
+  merchantId: env.MIDTRANS_MERCHANT_ID ?? null,
+  signatureKey: env.MIDTRANS_SIGNATURE_SECRET_KEY ?? null,
+  clientKey: env.MIDTRANS_CLIENT_KEY ?? null,
+  finishUrl: env.PAYMENT_FINISH_REDIRECT_URL ?? null,
+};
+if (!payments.gateway)
+  logger.warn("Midtrans belum dikonfigurasi; endpoint pembayaran menjawab 503");
 const app = createApp({
   origins: env.CORS_ORIGINS,
   checkDatabase: db.checkReady,
   registerRoutes: (server) =>
-    registerApiRoutes(server, { firestore: db.firestore, auth: db.auth }),
+    registerApiRoutes(server, {
+      firestore: db.firestore,
+      auth: db.auth,
+      payments,
+    }),
 });
 const server = app.listen(env.PORT, () => {
   logger.info({ port: env.PORT }, "API listening");
