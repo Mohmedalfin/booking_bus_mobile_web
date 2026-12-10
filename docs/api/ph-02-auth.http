@@ -1,0 +1,38 @@
+### PH-02 — contoh request manual (VS Code REST Client / IntelliJ HTTP Client)
+# Jalankan API terhadap emulator (npm run dev -w @mahendra/api dengan .env emulator).
+# Ambil ID token akun uji dari Auth emulator (request pertama), salin ke @token.
+@api = http://localhost:4000/api/v1
+@auth = http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1
+@token = PASTE_ID_TOKEN_EMULATOR
+
+### Buat akun uji di Auth emulator (bukan cloud)
+POST {{auth}}/accounts:signUp?key=fake-api-key
+Content-Type: application/json
+
+{ "email": "customer1@test.local", "password": "test-password-123", "returnSecureToken": true }
+
+### Bootstrap profil customer (201 baru, 200 jika sudah ada)
+POST {{api}}/auth/bootstrap
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Budi Santoso", "phone": "0812-3456-7890", "institution": "SMA 1" }
+
+### Profil sendiri
+GET {{api}}/me
+Authorization: Bearer {{token}}
+
+### Ubah profil (expectedVersion = version terakhir)
+PATCH {{api}}/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "expectedVersion": 1, "address": "Jl. Mawar 1" }
+
+### Admin: daftar/cari customer (token akun yang sudah di-provision ADMIN)
+GET {{api}}/admin/customers?q=budi&limit=20
+Authorization: Bearer {{token}}
+
+### Admin: detail customer
+GET {{api}}/admin/customers/UID_CUSTOMER
+Authorization: Bearer {{token}}

@@ -15,7 +15,7 @@ try {
     $cli = Join-Path $projectRoot 'node_modules\firebase-tools\lib\bin\firebase.js'
     if (-not (Test-Path $cli)) { throw 'Jalankan npm.cmd ci terlebih dahulu.' }
     if ($Action -eq 'data-test') {
-        & node $cli emulators:exec --project demo-mahendra-booking --only firestore 'npm run test:emulator -w @mahendra/api'
+        & node $cli emulators:exec --project demo-mahendra-booking --only auth,firestore 'npm run test:emulator -w @mahendra/api'
     } elseif ($Action -eq 'test') {
         & node $cli emulators:exec --project demo-mahendra-booking --only auth,firestore 'node --import tsx apps/api/scripts/firebase-smoke.ts'
     } else {

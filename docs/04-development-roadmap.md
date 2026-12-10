@@ -636,3 +636,32 @@ Tanpa endpoint bisnis, auth, Midtrans, UI, GPS, dependency baru, atau perubahan 
 
 **Blockers / next:** uji concurrency di Firestore cloud dev (AC-03) butuh approval terpisah dan dijalankan di
 laptop; index belum di-deploy ke cloud. DEC-05/06/11 tetap pending. PH-01 siap review developer.
+
+### Keputusan urutan kerja backend-first — 10 Desember 2026
+
+Developer memutuskan seluruh backend P0 (PH-02 s/d PH-06) dikerjakan lebih dahulu, kemudian integrasi Admin Web
+dan Flutter terhadap kontrak API yang sama. `AGENTS.md` langkah 4 disesuaikan. Mitigasi: kontrak endpoint/DTO/error
+per modul terdokumentasi, uji API memakai token asli Auth emulator, koleksi request `.http` untuk uji manual, dan
+review kebutuhan layar CU/AD per modul. AC yang butuh client (R2-23 login perangkat, checkout Snap, AC-06, AC-09)
+tetap NOT_RUN sampai fase integrasi; status fase backend dilaporkan "backend PASS, integrasi client NOT_RUN".
+
+### PH-02 — Auth, profil & security (backend) — 10 Desember 2026
+
+**Scope:** M01/M02/M11 sesuai `docs/features/shared/ph-02-auth-profile-security.md`, keputusan P1–P6 disetujui.
+Endpoint `POST /api/v1/auth/bootstrap`, `GET/PATCH /api/v1/me`, `GET /api/v1/admin/customers[/:uid]`;
+middleware `authenticate` (checkRevoked), `requireProfile`, `requireRole`; audit transaksional; rate limit;
+script `provision-admin.ts`; 2 index komposit `users`. Dependency baru (dipin): `express-rate-limit` 8.7.5,
+dev `@firebase/rules-unit-testing` 6.0.0 + peer `firebase` 13.4.0.
+
+| Bukti (container, Node 24.12.0) | Hasil |
+| --- | --- |
+| `npm run lint`, `typecheck`, `build`, `format:check` | PASS |
+| `npm test` (tanpa emulator) | PASS 56/56 |
+| Suite emulator `emulators:exec --only auth,firestore` | PASS 58/58 (PH-01 14 + PH-02 44), diulang 3/3 |
+| Server `dist` + emulator via HTTP: tanpa token 401, sebelum bootstrap 403, bootstrap 201, `/me` 200, customer ke admin 403; token tidak muncul di log | PASS |
+| Smoke `firebase-smoke.ts` | PASS 6/6 |
+
+AC-M01-01/02/03/05, AC-M02-01/02/03, AC-M11-01/02/04, provisioning dan DB-AC-10 (emulator, deny-all termasuk
+client ber-claim admin): PASS di emulator. **Status: backend PASS, integrasi client NOT_RUN** (R2-23 login
+perangkat, reset password dan tampilan error di client). Tidak ada deploy Rules/index ke cloud dan tidak ada
+penulisan ke Firestore cloud. Pending: P1 verifikasi email ditanyakan ke PO.
