@@ -1,5 +1,5 @@
-import { pathToFileURL } from "node:url";
 import { Timestamp, type Firestore } from "firebase-admin/firestore";
+import { isMainModule } from "./is-main.js";
 import { loadEnv } from "../src/config/env.js";
 import { createDatabase } from "../src/db/client.js";
 import {
@@ -236,12 +236,17 @@ export async function seedEmulatorData(
   };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (isMainModule(import.meta.url)) {
   const env = loadEnv();
   if (env.FIREBASE_MODE !== "emulator")
     throw new Error("Seed hanya untuk FIREBASE_MODE=emulator");
   const database = createDatabase(env);
   try {
+    await database.checkReady().catch(() => {
+      throw new Error(
+        `Firestore emulator tidak terjangkau di ${env.FIRESTORE_EMULATOR_HOST}; jalankan "npm run firebase:emulators" dulu`,
+      );
+    });
     console.log(
       "Seed emulator selesai:",
       await seedEmulatorData(database.firestore, env.FIREBASE_PROJECT_ID),
