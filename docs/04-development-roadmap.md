@@ -600,3 +600,8 @@ Laptop perlu `npm ci` ulang setelah pull.
 - API `src/modules/` dipecah per modul PRD (auth, customers, fleet, catalog, bookings, scheduling, payments, reports, security), masing-masing README berisi modul M dan fase; README jobs/integrations dibersihkan dari konteks advisory lock PostgreSQL.
 - Admin `src/features/` per menu AD dan mobile `lib/features/` per menu CU serta `lib/core/api/`, hanya README; belum ada kode bisnis, endpoint, dependency atau schema baru.
 - Port web mobile di README/dokumen disamakan ke 5174 (restriksi referrer key web). Arsitektur §3 diperbarui.
+
+### PH-01 — Draft rancangan collection Firestore — 10 Desember 2026
+
+- `docs/features/foundation/database-design.md` ditulis ulang dari draft SQL 0.2.0 menjadi rancangan Firestore 0.3.1-draft.2: 20 collection P0 + 3 collection GPS P1 (belum aktif), data dictionary, guard `scheduleGuards/{busId}`, operasi transaksi, index komposit dan keputusan D1–D8.
+- Status: rancangan dan keputusan D1–D11 DISETUJUI developer (10 Des 2026). Belum ada collection, index, Rules, kode atau data yang dibuat. DEC-05/06/11 tetap blocker nilai policy; GPS P1 tidak aktif.

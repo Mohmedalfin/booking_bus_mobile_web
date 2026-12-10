@@ -6,7 +6,7 @@
 | ----------- | ---------------------------------------------------------------------------------- |
 | Document ID | MB-FS-FOUNDATION-01                                                                |
 | Versi       | 0.3.1 — menggantikan desain SQL 0.2.0                                              |
-| Status      | Konsep disinkronkan; skenario fisik dan implementation plan BELUM DIBUAT/DISETUJUI |
+| Status      | Konsep disinkronkan; rancangan fisik DISETUJUI di `database-design.md`; implementation plan BELUM DIBUAT |
 | Fase        | PH-01                                                                              |
 | Tanggal     | 9 Desember 2026                                                                    |
 | Referensi   | Business Rules 02 dan Architecture 03 v0.3.1                                       |
