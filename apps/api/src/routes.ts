@@ -7,6 +7,7 @@ import {
   requireRole,
 } from "./modules/auth/auth.middleware.js";
 import { createAuthRouter } from "./modules/auth/auth.routes.js";
+import { createBookingRouters } from "./modules/bookings/booking.routes.js";
 import { createCatalogRouters } from "./modules/catalog/catalog.routes.js";
 import { createCustomersRouter } from "./modules/customers/customers.routes.js";
 import { createFleetRouters } from "./modules/fleet/fleet.routes.js";
@@ -30,6 +31,11 @@ export function registerApiRoutes(app: Express, deps: ApiDependencies) {
   const limiters = createRateLimiters(deps.rateLimit ?? DEFAULT_RATE_LIMIT);
   const fleet = createFleetRouters({ firestore: deps.firestore, now });
   const catalog = createCatalogRouters({ firestore: deps.firestore, now });
+  const booking = createBookingRouters({
+    firestore: deps.firestore,
+    auth: deps.auth,
+    now,
+  });
 
   // One auth chain for every /admin route, so the token is verified once per request.
   const admin = Router();
@@ -42,6 +48,7 @@ export function registerApiRoutes(app: Express, deps: ApiDependencies) {
     createCustomersRouter(deps),
     fleet.adminRouter,
     catalog.adminRouter,
+    booking.adminRouter,
   );
 
   app.use("/api/v1", limiters.global);
@@ -50,5 +57,11 @@ export function registerApiRoutes(app: Express, deps: ApiDependencies) {
     createAuthRouter({ ...deps, now, bootstrapLimiter: limiters.bootstrap }),
   );
   app.use("/api/v1/admin", admin);
-  app.use("/api/v1", fleet.publicRouter, catalog.publicRouter);
+  app.use("/api/v1", booking.customerRouter);
+  app.use(
+    "/api/v1",
+    fleet.publicRouter,
+    catalog.publicRouter,
+    booking.publicRouter,
+  );
 }
