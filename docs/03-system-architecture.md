@@ -222,7 +222,7 @@ REFRACTOR adapter/env/health/auth foundation dan test ke Firebase — **selesai*
 fondasi (audit Auth Run 2, roadmap §7).
 RETIRE Prisma schema/client/dependency, `DATABASE_URL` dan Compose DB — **selesai**
 (roadmap §7 "Pensiun PostgreSQL/Prisma"); tidak ada database SQL yang pernah dibuat.
-Draft SQL `database-design.md` ditandai SUPERSEDED dan hanya menjadi referensi domain.
+Rancangan collection Firestore ada di `features/foundation/database-design.md` (disetujui D1–D11).
 Tidak ada deploy Rules/index atau migrasi data yang dijalankan dalam revisi ini.
 Fondasi fisik database baru dimulai setelah review konsep/policy/blocker.
 
