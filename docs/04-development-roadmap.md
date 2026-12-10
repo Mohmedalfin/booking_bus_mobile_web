@@ -702,3 +702,27 @@ publik, kalender admin bulanan, maintenance. Tanpa dependency dan index baru (in
 AC-M05-02/03/05/06/08/09 dan AC-M06-01/02/03/04 (emulator): PASS. **Status: backend PASS, integrasi client
 NOT_RUN.** Belum: uji concurrency cloud (AC-03, perlu approval), race expiry/cancel vs callback (PH-05),
 scheduler job expiry (keputusan deploy). Keputusan implementasi B1–B6 menunggu konfirmasi review.
+
+### PH-05 — Pembayaran DP & pelunasan Midtrans sandbox (backend) — 10 Desember 2026
+
+**Scope:** M07 sesuai `docs/features/shared/ph-05-payments.md`. Checkout Snap 3 langkah (reserve attempt +
+merchantRef → Snap di luar transaksi → simpan token setelah recheck), webhook bersignature dengan inbox/dedup dan
+Status API sebagai sumber kebenaran, konfirmasi DP atomik (booking CONFIRMED + slot ALLOCATED + invoice BALANCE +
+guard), pelunasan → PAID, reconciliation (`AMOUNT_MISMATCH`, `DUPLICATE_CHARGE`, `LATE_PAYMENT`,
+`PAID_AFTER_CANCEL`, `UNKNOWN_REFERENCE`), refresh status customer/admin, job reconcile. Tanpa dependency baru
+(`fetch` bawaan Node); index PH-01 mencukupi. Schema: `paymentAttempts.redirectUrl` (nullable). Error baru
+`PAYMENT_IN_PROGRESS` (409). Auth chain CUSTOMER `/bookings` dipindah ke `routes.ts` (dipakai booking + payments).
+
+| Bukti (container, Node 24.12.0) | Hasil |
+| --- | --- |
+| `npm run lint`, `typecheck`, `build`, `format:check` | PASS |
+| `npm test` (tanpa emulator) | PASS 94/94 (PH-05 +25: mapping status, signature, parsing, ledger, kontrak HTTP Snap/Status) |
+| Suite emulator `--only auth,firestore`, gateway palsu + key uji | PASS 135/135 (PH-05 +25), diulang 3/3 |
+| Server `dist`: tanpa key → webhook 503 + warning; key palsu → signature salah 401; route customer/admin tanpa token 401; key tidak muncul di log | PASS |
+
+AC-M07 (emulator): checkout/reuse/paralel, hold lewat, Snap timeout/reject, webhook palsu/merchant lain, dedup &
+out-of-order, Status API down → 503 lalu retry, DP → CONFIRMED → BALANCE → PAID, nominal salah, D7 (settle tepat
+waktu, notifikasi terlambat), late payment, race cancel vs DP (3 putaran), resolve kasus: PASS.
+**Status: backend PASS, sandbox E2E NOT_RUN, integrasi client NOT_RUN.** Belum: uji sandbox nyata lewat tunnel di
+laptop developer (key hanya di `.env` lokal), refund/chargeback & cancel setelah DP (DEC-06), scheduler job.
+Rekomendasi D7, biaya gateway ditanggung PO, dan VA+QRIS (kartu ditunda) dipakai karena belum ada keputusan eksplisit.

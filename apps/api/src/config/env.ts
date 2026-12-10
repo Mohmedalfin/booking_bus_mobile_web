@@ -8,6 +8,10 @@ const flag = z
   .enum(["true", "false"])
   .default("false")
   .transform((v) => v === "true");
+// Empty strings in .env mean "not set".
+const optionalSecret = <T extends z.ZodType>(inner: T) =>
+  z.preprocess((v) => (v === "" ? undefined : v), inner.optional());
+
 const schema = z
   .object({
     NODE_ENV: z
@@ -22,10 +26,34 @@ const schema = z
       .string()
       .min(1)
       .transform((v) => v.split(",").map((s) => s.trim())),
+    // DEC-09: sandbox only. Keys are optional so the API can run without payments;
+    // payment routes then answer 503 PROVIDER_UNAVAILABLE instead of faking success.
+    MIDTRANS_ENV: z.literal("sandbox").default("sandbox"),
+    MIDTRANS_MERCHANT_ID: optionalSecret(z.string().regex(/^[A-Z0-9]{4,20}$/)),
+    MIDTRANS_SERVER_KEY: optionalSecret(
+      z.string().startsWith("SB-Mid-server-", "Server Key harus key sandbox"),
+    ),
+    MIDTRANS_CLIENT_KEY: optionalSecret(
+      z.string().startsWith("SB-Mid-client-", "Client Key harus key sandbox"),
+    ),
+    MIDTRANS_SIGNATURE_SECRET_KEY: optionalSecret(z.string().min(10)),
+    PAYMENT_FINISH_REDIRECT_URL: optionalSecret(z.url()),
     FEATURE_NOTIFICATIONS: flag,
     FEATURE_GPS: flag,
   })
   .superRefine((env, ctx) => {
+    const midtrans = [
+      env.MIDTRANS_SERVER_KEY,
+      env.MIDTRANS_SIGNATURE_SECRET_KEY,
+      env.MIDTRANS_MERCHANT_ID,
+    ];
+    if (midtrans.some(Boolean) && !midtrans.every(Boolean)) {
+      ctx.addIssue({
+        code: "custom",
+        message:
+          "MIDTRANS_SERVER_KEY, MIDTRANS_SIGNATURE_SECRET_KEY dan MIDTRANS_MERCHANT_ID harus diisi bersama",
+      });
+    }
     if (env.FIREBASE_MODE === "emulator") {
       if (
         env.NODE_ENV === "production" ||

@@ -5,6 +5,7 @@ import { COLLECTIONS } from "../../src/db/collections.js";
 import { userSchema } from "../../src/db/schemas/index.js";
 import { registerApiRoutes } from "../../src/routes.js";
 import type { RateLimitSettings } from "../../src/modules/security/rate-limit.js";
+import type { PaymentsConfig } from "../../src/modules/payments/payments.service.js";
 import { PROJECT_ID, type TestDatabase } from "./helpers.js";
 
 const AUTH_EMULATOR = "http://127.0.0.1:9099";
@@ -20,6 +21,7 @@ export function createTestApp(
   db: TestDatabase,
   rateLimit: RateLimitSettings = RELAXED_LIMITS,
   now?: () => Date,
+  payments?: PaymentsConfig,
 ) {
   return createApp({
     origins: ["http://localhost:5173"],
@@ -30,6 +32,7 @@ export function createTestApp(
         auth: db.auth,
         rateLimit,
         now,
+        payments,
       }),
   });
 }
