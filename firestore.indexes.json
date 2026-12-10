@@ -30,6 +30,17 @@
     { "collectionGroup": "users", "queryScope": "COLLECTION", "fields": [
       { "fieldPath": "role", "order": "ASCENDING" }, { "fieldPath": "phone", "order": "ASCENDING" } ] },
     { "collectionGroup": "buses", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "operationalStatus", "order": "ASCENDING" }, { "fieldPath": "code", "order": "ASCENDING" } ] },
+    { "collectionGroup": "categories", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "sortOrder", "order": "ASCENDING" }, { "fieldPath": "name", "order": "ASCENDING" } ] },
+    { "collectionGroup": "categories", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "isPublished", "order": "ASCENDING" }, { "fieldPath": "sortOrder", "order": "ASCENDING" },
+      { "fieldPath": "name", "order": "ASCENDING" } ] },
+    { "collectionGroup": "packages", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "categoryId", "order": "ASCENDING" }, { "fieldPath": "name", "order": "ASCENDING" } ] },
+    { "collectionGroup": "packages", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "isPublished", "order": "ASCENDING" }, { "fieldPath": "name", "order": "ASCENDING" } ] },
+    { "collectionGroup": "buses", "queryScope": "COLLECTION", "fields": [
       { "fieldPath": "isPublished", "order": "ASCENDING" }, { "fieldPath": "operationalStatus", "order": "ASCENDING" },
       { "fieldPath": "code", "order": "ASCENDING" } ] },
     { "collectionGroup": "packages", "queryScope": "COLLECTION", "fields": [

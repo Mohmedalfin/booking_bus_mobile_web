@@ -59,6 +59,10 @@ const buses = [
     capacity: 31,
   },
 ];
+// Same derivation as the tariff service: package label = cheapest active tariff.
+const seedDailyRate = (bus: { capacity: number }) =>
+  bus.capacity >= 45 ? 500_000 : 400_000;
+
 const categories = [
   {
     id: "seed-cat-study-tour",
@@ -178,7 +182,7 @@ export async function seedEmulatorData(
         routeScope: "TEST — cakupan rute contoh",
         inclusions: ["Driver", "BBM", "Kru standar"],
         photo: null,
-        startingDailyRate: 500_000,
+        startingDailyRate: Math.min(...buses.map(seedDailyRate)),
         isPublished: true,
         ...meta,
       }),
@@ -189,7 +193,7 @@ export async function seedEmulatorData(
       const body = {
         packageId: pkg.id,
         busId: bus.id,
-        dailyRate: bus.capacity >= 45 ? 500_000 : 400_000,
+        dailyRate: seedDailyRate(bus),
         fees: [
           {
             feeId: "toll",

@@ -3,7 +3,7 @@ import {
   type Firestore,
   type Transaction,
 } from "firebase-admin/firestore";
-import { COLLECTIONS } from "../../db/collections.js";
+import { canonicalJson, COLLECTIONS } from "../../db/collections.js";
 import { auditLogSchema } from "../../db/schemas/index.js";
 
 export interface AuditEntry {
@@ -44,7 +44,7 @@ export function writeAudit(
   return ref;
 }
 
-/** Only the fields that changed, so audit rows never copy whole profiles. */
+/** Only the fields that changed (deep compare), so audit rows never copy whole documents. */
 export function diffFields(
   before: Record<string, unknown>,
   after: Record<string, unknown>,
@@ -52,7 +52,7 @@ export function diffFields(
   const changedBefore: Record<string, unknown> = {};
   const changedAfter: Record<string, unknown> = {};
   for (const key of Object.keys(after)) {
-    if (before[key] !== after[key]) {
+    if (canonicalJson(before[key]) !== canonicalJson(after[key])) {
       changedBefore[key] = before[key] ?? null;
       changedAfter[key] = after[key] ?? null;
     }

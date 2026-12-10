@@ -664,4 +664,23 @@ dev `@firebase/rules-unit-testing` 6.0.0 + peer `firebase` 13.4.0.
 AC-M01-01/02/03/05, AC-M02-01/02/03, AC-M11-01/02/04, provisioning dan DB-AC-10 (emulator, deny-all termasuk
 client ber-claim admin): PASS di emulator. **Status: backend PASS, integrasi client NOT_RUN** (R2-23 login
 perangkat, reset password dan tampilan error di client). Tidak ada deploy Rules/index ke cloud dan tidak ada
-penulisan ke Firestore cloud. Pending: P1 verifikasi email ditanyakan ke PO.
+penulisan ke Firestore cloud. P1: developer memutuskan verifikasi email tidak diwajibkan (10 Des 2026).
+
+### PH-03 — Armada, katalog, tarif & policy (backend) — 10 Desember 2026
+
+**Scope:** M03/M04 + versi policy booking sesuai `docs/features/shared/ph-03-fleet-catalog.md`, atas instruksi
+developer. Endpoint publik `/categories`, `/packages[/:id]`, `/buses[/:id]`; admin `/admin/buses`,
+`/admin/categories`, `/admin/packages`, tarif `PUT /admin/packages/:id/tariffs/:busId` (+ histori versi),
+`/admin/booking-policy`. Mesin harga `calculateTripPrice` (BR-PRC-01/09/11). Router admin disatukan (token
+diverifikasi sekali per request). 5 index komposit baru (total 22). Tanpa dependency baru.
+
+| Bukti (container, Node 24.12.0) | Hasil |
+| --- | --- |
+| `npm run lint`, `typecheck`, `build`, `format:check` | PASS |
+| `npm test` (tanpa emulator) | PASS 65/65 (termasuk 9 uji mesin harga, fixture BR §7.2) |
+| Suite emulator `--only auth,firestore` (file dijalankan serial) | PASS 85/85 (PH-03 +27), diulang 4/4 |
+| Server `dist` + seed emulator via HTTP: katalog publik 200, detail paket 3 opsi bus, admin tanpa token 401 | PASS |
+
+AC-M03-01/03/04/05, AC-M04-01/02/03/04, fixture harga BR §7.2 dan AC-02 (akses negatif master): PASS di emulator.
+**Status: backend PASS, integrasi client NOT_RUN.** Belum: upload foto (keputusan storage), deploy index ke
+cloud, nilai policy PO (DEC-05/06). Keputusan implementasi K1–K5 menunggu konfirmasi review.

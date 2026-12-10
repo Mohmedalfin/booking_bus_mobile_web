@@ -41,3 +41,10 @@ export function idrFromApi(value: string): number {
   }
   return assertIdr(Number(value));
 }
+
+/** API request amount: decimal string → exact integer rupiah (422 via Zod on failure). */
+export const apiIdrSchema = z
+  .string()
+  .regex(apiAmountPattern, "Nominal harus string angka bulat rupiah")
+  .transform(Number)
+  .pipe(idrSchema);
