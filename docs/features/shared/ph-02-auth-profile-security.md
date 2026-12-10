@@ -120,7 +120,7 @@ di client, tampilan error di layar.
 
 | # | Keputusan | Rekomendasi |
 | --- | --- | --- |
-| P1 | Wajib verifikasi email sebelum bootstrap/booking? PRD tidak menyebut | Tidak diwajibkan di PH-02; ditanyakan ke PO, bisa diaktifkan nanti di middleware |
+| P1 | Wajib verifikasi email sebelum bootstrap/booking? PRD tidak menyebut | **Final (developer, 10 Des 2026): tidak diwajibkan** |
 | P2 | Cek revocation di setiap request (`checkRevoked: true`) | **Ya.** Tambah satu lookup Auth per request, tapi akun yang dinonaktifkan/dicabut langsung tertolak |
 | P3 | Pakai custom claims untuk role? | **Tidak.** Role hanya di `users/{uid}`; menghindari claim basi dan sinkronisasi ganda |
 | P4 | Rate limit (429) | Tambah dependency runtime `express-rate-limit` (versi dipin) untuk `/auth/bootstrap` dan batas global, **atau** tunda ke fase hardening. Rekomendasi: tambahkan sekarang |

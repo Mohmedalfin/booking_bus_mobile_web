@@ -560,6 +560,11 @@ untuk `firestore.indexes.json`:
 | `users` | `role` ↑, `nameLower` ↑ | AD-06 cari customer |
 | `users` | `role` ↑, `emailLower` ↑ | AD-06 cari prefix email (PH-02) |
 | `users` | `role` ↑, `phone` ↑ | AD-06 cari HP persis (PH-02) |
+| `buses` | `operationalStatus` ↑, `code` ↑ | AD-04 filter status (PH-03) |
+| `categories` | `sortOrder` ↑, `name` ↑ | AD-05 daftar kategori (PH-03) |
+| `categories` | `isPublished` ↑, `sortOrder` ↑, `name` ↑ | CU-02/04 kategori publik (PH-03) |
+| `packages` | `categoryId` ↑, `name` ↑ | AD-05 filter kategori (PH-03) |
+| `packages` | `isPublished` ↑, `name` ↑ | CU-04 paket publik (PH-03) |
 | `buses` | `isPublished` ↑, `operationalStatus` ↑, `code` ↑ | Katalog armada |
 | `packages` | `categoryId` ↑, `isPublished` ↑, `name` ↑ | Katalog paket |
 | `auditLogs` | `resourceType` ↑, `resourceId` ↑, `at` ↓ | Histori resource |

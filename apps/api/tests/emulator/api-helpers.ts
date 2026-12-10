@@ -19,6 +19,7 @@ const RELAXED_LIMITS: RateLimitSettings = {
 export function createTestApp(
   db: TestDatabase,
   rateLimit: RateLimitSettings = RELAXED_LIMITS,
+  now?: () => Date,
 ) {
   return createApp({
     origins: ["http://localhost:5173"],
@@ -28,6 +29,7 @@ export function createTestApp(
         firestore: db.firestore,
         auth: db.auth,
         rateLimit,
+        now,
       }),
   });
 }

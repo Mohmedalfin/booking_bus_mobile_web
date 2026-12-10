@@ -13,5 +13,7 @@ export default defineConfig({
     // Contended transactions back off and retry; on the emulator one round can take
     // several seconds, which is expected and not a correctness signal.
     testTimeout: withEmulator ? 60_000 : 5_000,
+    // Emulator suites share one database (e.g. the policy pointer); run files serially.
+    fileParallelism: !withEmulator,
   },
 });

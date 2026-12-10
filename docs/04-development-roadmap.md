@@ -664,4 +664,41 @@ dev `@firebase/rules-unit-testing` 6.0.0 + peer `firebase` 13.4.0.
 AC-M01-01/02/03/05, AC-M02-01/02/03, AC-M11-01/02/04, provisioning dan DB-AC-10 (emulator, deny-all termasuk
 client ber-claim admin): PASS di emulator. **Status: backend PASS, integrasi client NOT_RUN** (R2-23 login
 perangkat, reset password dan tampilan error di client). Tidak ada deploy Rules/index ke cloud dan tidak ada
-penulisan ke Firestore cloud. Pending: P1 verifikasi email ditanyakan ke PO.
+penulisan ke Firestore cloud. P1: developer memutuskan verifikasi email tidak diwajibkan (10 Des 2026).
+
+### PH-03 — Armada, katalog, tarif & policy (backend) — 10 Desember 2026
+
+**Scope:** M03/M04 + versi policy booking sesuai `docs/features/shared/ph-03-fleet-catalog.md`, atas instruksi
+developer. Endpoint publik `/categories`, `/packages[/:id]`, `/buses[/:id]`; admin `/admin/buses`,
+`/admin/categories`, `/admin/packages`, tarif `PUT /admin/packages/:id/tariffs/:busId` (+ histori versi),
+`/admin/booking-policy`. Mesin harga `calculateTripPrice` (BR-PRC-01/09/11). Router admin disatukan (token
+diverifikasi sekali per request). 5 index komposit baru (total 22). Tanpa dependency baru.
+
+| Bukti (container, Node 24.12.0) | Hasil |
+| --- | --- |
+| `npm run lint`, `typecheck`, `build`, `format:check` | PASS |
+| `npm test` (tanpa emulator) | PASS 65/65 (termasuk 9 uji mesin harga, fixture BR §7.2) |
+| Suite emulator `--only auth,firestore` (file dijalankan serial) | PASS 85/85 (PH-03 +27), diulang 4/4 |
+| Server `dist` + seed emulator via HTTP: katalog publik 200, detail paket 3 opsi bus, admin tanpa token 401 | PASS |
+
+AC-M03-01/03/04/05, AC-M04-01/02/03/04, fixture harga BR §7.2 dan AC-02 (akses negatif master): PASS di emulator.
+**Status: backend PASS, integrasi client NOT_RUN.** Belum: upload foto (keputusan storage), deploy index ke
+cloud, nilai policy PO (DEC-05/06). Keputusan implementasi K1–K5 diterima developer (10 Des 2026).
+
+### PH-04 — Booking, hold, jadwal & kalender (backend) — 10 Desember 2026
+
+**Scope:** M05/M06 sesuai `docs/features/shared/ph-04-booking-scheduling.md` (konsep disetujui developer).
+Quote stateless, submit atomik (booking AWAITING_DP + slot HOLD + invoice DP + histori + audit + idempotency +
+guard bus), expiry oleh writer berikutnya dan job, cancel sebelum DP, start/complete perjalanan, availability
+publik, kalender admin bulanan, maintenance. Tanpa dependency dan index baru (index PH-01 mencukupi).
+
+| Bukti (container, Node 24.12.0) | Hasil |
+| --- | --- |
+| `npm run lint`, `typecheck`, `build`, `format:check` | PASS |
+| `npm test` (tanpa emulator) | PASS 69/69 (termasuk 4 uji DP) |
+| Suite emulator `--only auth,firestore` | PASS 110/110 (PH-04 +25), diulang 3/3 |
+| Server `dist` + seed via HTTP: availability 200 dengan policy seed, `/bookings` dan `/admin/schedule` tanpa token 401 | PASS |
+
+AC-M05-02/03/05/06/08/09 dan AC-M06-01/02/03/04 (emulator): PASS. **Status: backend PASS, integrasi client
+NOT_RUN.** Belum: uji concurrency cloud (AC-03, perlu approval), race expiry/cancel vs callback (PH-05),
+scheduler job expiry (keputusan deploy). Keputusan implementasi B1–B6 menunggu konfirmasi review.

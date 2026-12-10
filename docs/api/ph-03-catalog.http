@@ -1,0 +1,60 @@
+### PH-03 — contoh request manual (emulator). Token: lihat ph-02-auth.http; akun harus ADMIN
+# (npm run provision:admin -w @mahendra/api -- --email <email>) untuk route /admin.
+@api = http://localhost:4000/api/v1
+@token = PASTE_ID_TOKEN_ADMIN_EMULATOR
+
+### Katalog publik (tanpa login)
+GET {{api}}/categories
+
+###
+GET {{api}}/packages?q=yogya
+
+###
+GET {{api}}/packages/seed-pkg-jogja
+
+###
+GET {{api}}/buses
+
+### Admin: tambah bus
+POST {{api}}/admin/buses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "code": "BUS-10", "name": "Mahendra 10", "type": "Big Bus", "capacity": 45, "facilities": ["AC", "Toilet"], "isPublished": true }
+
+### Admin: ubah status bus (expectedVersion = version terakhir)
+PATCH {{api}}/admin/buses/BUS_ID
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "expectedVersion": 1, "operationalStatus": "INACTIVE" }
+
+### Admin: kategori
+POST {{api}}/admin/categories
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "City Tour", "slug": "city-tour", "isPublished": true, "sortOrder": 3 }
+
+### Admin: paket
+POST {{api}}/admin/packages
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "categoryId": "CATEGORY_ID", "name": "City Tour Semarang", "slug": "city-tour-semarang", "description": "…", "routeScope": "Dalam kota Semarang", "inclusions": ["Driver", "BBM"], "isPublished": true }
+
+### Admin: tarif paket–bus (expectedVersion null untuk tarif baru)
+PUT {{api}}/admin/packages/PACKAGE_ID/tariffs/BUS_ID
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "expectedVersion": null, "dailyRate": "500000", "isActive": true,
+  "fees": [ { "feeId": "toll", "name": "Tol", "amount": "100000", "basis": "PER_TRIP", "mandatory": true } ] }
+
+### Admin: histori tarif
+GET {{api}}/admin/packages/PACKAGE_ID/tariffs/BUS_ID/versions
+Authorization: Bearer {{token}}
+
+### Admin: policy booking aktif (nilai dari PO — DEC-05/06)
+GET {{api}}/admin/booking-policy
+Authorization: Bearer {{token}}

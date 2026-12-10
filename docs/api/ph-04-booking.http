@@ -1,0 +1,55 @@
+### PH-04 — contoh request manual (emulator). Token customer/admin: lihat ph-02-auth.http.
+@api = http://localhost:4000/api/v1
+@customer = PASTE_ID_TOKEN_CUSTOMER
+@admin = PASTE_ID_TOKEN_ADMIN
+
+### Cek ketersediaan (publik)
+GET {{api}}/buses/seed-bus-01/availability?start=2027-01-20T06:00:00%2B07:00&end=2027-01-21T22:00:00%2B07:00&participants=40
+
+### Quote
+POST {{api}}/bookings/quote
+Authorization: Bearer {{customer}}
+Content-Type: application/json
+
+{ "packageId": "seed-pkg-jogja", "busId": "seed-bus-01", "tripStart": "2027-01-20T06:00:00+07:00",
+  "tripEnd": "2027-01-21T22:00:00+07:00", "participants": 40, "selectedFeeIds": [] }
+
+### Submit (salin data.expected dari quote; Idempotency-Key unik per percobaan)
+POST {{api}}/bookings
+Authorization: Bearer {{customer}}
+Idempotency-Key: contoh-key-0001
+Content-Type: application/json
+
+{ "packageId": "seed-pkg-jogja", "busId": "seed-bus-01", "tripStart": "2027-01-20T06:00:00+07:00",
+  "tripEnd": "2027-01-21T22:00:00+07:00", "participants": 40, "selectedFeeIds": [],
+  "pickup": "SMA 1 Semarang", "destination": "Yogyakarta",
+  "expected": { "total": "TOTAL_DARI_QUOTE", "tariffVersion": 1, "policyVersionId": "test-policy-v1" } }
+
+### Booking saya
+GET {{api}}/bookings
+Authorization: Bearer {{customer}}
+
+### Batalkan (sebelum DP)
+POST {{api}}/bookings/BOOKING_ID/cancel
+Authorization: Bearer {{customer}}
+Content-Type: application/json
+
+{ "expectedVersion": 1, "reason": "Jadwal berubah" }
+
+### Admin: kalender bulanan
+GET {{api}}/admin/schedule?month=2027-01
+Authorization: Bearer {{admin}}
+
+### Admin: maintenance
+POST {{api}}/admin/buses/seed-bus-02/maintenance
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "start": "2027-01-25T00:00:00+07:00", "end": "2027-01-26T00:00:00+07:00", "reason": "Servis berkala" }
+
+### Admin: jalankan expiry hold
+POST {{api}}/admin/jobs/expire-holds
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "limit": 100 }
