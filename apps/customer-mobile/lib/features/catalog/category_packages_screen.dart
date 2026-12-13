@@ -62,7 +62,8 @@ class _CategoryPackagesScreenState extends State<CategoryPackagesScreen> {
                     padding: EdgeInsets.all(24),
                     child: Center(child: Text('Paket tidak ditemukan.')),
                   ),
-                for (final p in shown) _PackageCard(package: p),
+                for (final p in shown)
+                  _PackageCard(package: p, categoryName: widget.category.name),
               ],
             ),
           );
@@ -73,96 +74,130 @@ class _CategoryPackagesScreenState extends State<CategoryPackagesScreen> {
 }
 
 class _PackageCard extends StatelessWidget {
-  const _PackageCard({required this.package});
+  const _PackageCard({required this.package, required this.categoryName});
   final TravelPackage package;
+  final String categoryName;
+
+  void _open(BuildContext context) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => PackageDetailScreen(packageId: package.id),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
+    final description = package.description;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Card(
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => PackageDetailScreen(packageId: package.id),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CatalogPhoto(
+              photoKey: package.photoKey,
+              width: double.infinity,
+              height: 150,
+              radius: 0,
             ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                CatalogPhoto(
-                  photoKey: package.photoKey,
-                  width: 112,
-                  height: 84,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    package.name,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
                     children: [
-                      Text(
-                        package.name,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
+                      _Chip(icon: Icons.school_outlined, label: categoryName),
+                      if (package.startingDailyRate != null)
+                        _Chip(
+                          icon: Icons.payments_outlined,
+                          label:
+                              'Mulai ${formatRupiah(package.startingDailyRate!)} /hari',
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.place_outlined,
-                            size: 14,
-                            color: AppColors.muted,
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              package.routeScope,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppColors.muted,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (package.startingDailyRate != null) ...[
-                        const SizedBox(height: 4),
-                        Text.rich(
-                          TextSpan(
-                            children: [
-                              TextSpan(
-                                text: formatRupiah(package.startingDailyRate!),
-                                style: const TextStyle(
-                                  color: AppColors.gold,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const TextSpan(
-                                text: ' mulai dari /hari',
-                                style: TextStyle(
-                                  color: AppColors.muted,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
                     ],
                   ),
-                ),
-                const Icon(Icons.chevron_right, color: AppColors.muted),
-              ],
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      const Icon(Icons.place, size: 16, color: AppColors.gold),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          package.routeScope,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (description != null && description.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: Semantics(
+                      container: true,
+                      button: true,
+                      label: 'Pilih Paket ${package.name}',
+                      onTap: () => _open(context),
+                      child: ExcludeSemantics(
+                        child: FilledButton(
+                          onPressed: () => _open(context),
+                          child: const Text('Pilih Paket'),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
   }
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    decoration: BoxDecoration(
+      color: const Color(0xFF2B2410),
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: AppColors.gold),
+        const SizedBox(width: 6),
+        Text(label, style: const TextStyle(fontSize: 12)),
+      ],
+    ),
+  );
 }

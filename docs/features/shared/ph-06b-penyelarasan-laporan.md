@@ -131,3 +131,11 @@ Disetujui developer ("lanjut eksekusi") dengan opsi yang diusulkan: rekening seb
 - Klien admin: penyimpanan rekening utama meneruskan `extraAccounts/qris/cash` agar tidak terhapus; layar pengelolaan metode ganda NOT_RUN (belum dibuat).
 - Uji: widget customer 20, admin 17, paket `dart test` 17 PASS; black box TC-01–45 PASS (suite G TC-42/43 baru: metode pembayaran dan Booking Berhasil).
 - Aset `qris-demo.png` adalah QR ilustrasi, bukan QRIS PO.
+
+## 11. 06B-9 — penyelarasan tampilan dengan mock-up developer (13 Des 2026)
+
+- Daftar paket berbentuk kartu (foto atas, chip kategori dan tarif, lokasi, deskripsi, tombol "Pilih Paket"); Pilih Bus berfoto potret di kiri dengan tombol "Pilih Bus" di bawah info; "Form Booking" dengan kartu Detail Pemilihan dan kartu Data Pemesan (kontak dari profil, read-only).
+- **Harga belum diubah**: kartu dan Pilih Bus menampilkan tarif bus "mulai ... /hari" (model sekarang: tarif harian × hari + biaya, BR-PRC-01/10).
+- **Pending keputusan developer (DEC baru):** harga paket per orang × peserta di luar harga bus. Bertentangan dengan BR-PRC-01/08/10; membutuhkan perubahan BR, schema paket (`pricePerParticipant`), mesin harga, admin, seed dan tes. Belum dikerjakan.
+- Uji: widget customer 20 PASS; black box TC-01–45 PASS.
+
