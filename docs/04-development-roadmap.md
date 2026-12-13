@@ -756,3 +756,11 @@ dinetralkan, filename), PDF + audit, admin-only, invoice PDF owner/admin 200, cu
 DP 404: PASS. **Status: backend PASS, integrasi client NOT_RUN.** Belum: identitas penerbit invoice (data PO),
 deploy index cloud (approval), ekspor besar via job, P1 grafik/utilisasi. Seluruh backend P0 (PH-02–PH-06) selesai;
 tahap berikutnya integrasi Admin Web + Flutter terhadap kontrak yang sama.
+
+### PH-06B — Penyelarasan dengan laporan jurnal — rencana disetujui 13 Desember 2026
+
+Developer memutuskan sistem mengikuti laporan jurnal (DEC-15): pembayaran manual ON dan Midtrans OFF default,
+jadwal `busDays`, web admin Flutter Web. Rencana, desain, dan gate ada di
+`docs/features/shared/ph-06b-penyelarasan-laporan.md`. Urutan: 06B-1 busDays → 06B-2 pembayaran manual →
+06B-3 App Check/penjadwal (butuh izin cloud) → 06B-4 klien → 06B-5 black box. **Status: rencana disetujui,
+implementasi belum dimulai.**

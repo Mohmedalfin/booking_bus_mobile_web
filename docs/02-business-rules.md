@@ -249,9 +249,28 @@ retry aman mengulang reads/keputusan, bukan efek eksternal.
 BR-PAY-15: dana nyata mismatch/overpay/duplicate charge disimpan dan direkonsiliasi,
 tidak otomatis dianggap membayar invoice yang dituju.
 BR-PAY-16: admin melihat monitoring/exception; tidak dapat menekan tombol untuk
-mengubah gateway attempt menjadi sukses.
-BR-PAY-17: upload bukti transfer/manual payment OFF pada baseline gateway ini.
-Mengaktifkannya perlu approval fitur/policy baru, storage privat, verifikasi dan audit.
+mengubah gateway attempt menjadi sukses. Verifikasi bukti transfer manual (BR-PAY-17+)
+adalah jalur terpisah dan tidak menyentuh attempt gateway.
+BR-PAY-17 (DEC-15, 13 Des 2026): pembayaran manual ON sebagai jalur utama: customer
+mengunggah bukti transfer per invoice (DP/pelunasan), admin menyetujui atau menolak.
+Gateway Midtrans OFF secara default lewat flag konfigurasi; kode dan uji sandbox
+dipertahankan. Hanya satu jalur aktif per environment agar dana tidak ganda.
+BR-PAY-20: bukti disimpan di storage privat; hanya JPG/PNG/PDF maksimal 5 MB, tipe dan
+ukuran diperiksa server (bukan hanya ekstensi). Unduh admin memakai URL bertenggat/
+terautentikasi; customer hanya melihat bukti miliknya.
+BR-PAY-21: satu invoice memiliki paling banyak satu bukti PENDING_REVIEW. Status bukti:
+PENDING_REVIEW, APPROVED, REJECTED. Ditolak wajib catatan; customer boleh unggah ulang
+selama invoice masih sah dibayar. Bukti APPROVED/REJECTED tidak berubah lagi.
+BR-PAY-22: persetujuan hanya jika nominal bukti sama persis dengan nominal invoice
+terbuka; selisih ditolak dengan catatan (tidak ada alokasi parsial manual). Persetujuan
+membuat receipt bersumber MANUAL_TRANSFER, mengalokasikan ke invoice, dan menerapkan
+efek yang sama dengan BR-PAY-10 dalam satu transaksi, dengan audit siapa dan kapan.
+BR-PAY-23: selama ada bukti PENDING_REVIEW pada invoice DP, hold tidak dilepas oleh
+expiry sampai batas tinjau (policy `proofReviewGraceMinutes`, nilai produksi ditetapkan
+PO) terlewati; setelah itu booking kedaluwarsa dan bukti yang disetujui terlambat
+diperlakukan sebagai BR-PAY-12 (rekonsiliasi, tidak merebut unit).
+BR-PAY-24: approve/reject memakai expectedVersion dan idempoten; dua admin tidak bisa
+memutuskan bukti yang sama dua kali. Admin tidak dapat membuat receipt tanpa bukti.
 BR-PAY-18: ledger konseptual memisahkan:
 receivedVerified = jumlah receipt sukses unik; refundVerified = refund confirmed unik;
 netReceipts = receivedVerified - refundVerified; appliedNet = alokasi - reversal sah;
