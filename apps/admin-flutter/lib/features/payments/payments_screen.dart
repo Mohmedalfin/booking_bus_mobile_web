@@ -35,6 +35,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: SegmentedButton<String>(
+                  showSelectedIcon: false,
                   segments: const [
                     ButtonSegment(
                       value: 'PENDING_REVIEW',

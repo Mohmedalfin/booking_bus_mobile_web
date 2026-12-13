@@ -45,7 +45,7 @@
     "id": "TC-08",
     "title": "Ajukan pesanan → AWAITING_DP, bus ditahan",
     "status": "PASS",
-    "note": "kode MB-261213-QB9J43"
+    "note": "kode MB-261213-H91HHX"
   },
   {
     "id": "TC-09",
@@ -93,7 +93,7 @@
     "id": "TC-16",
     "title": "Verifikasi bayar: bukti customer tampil lengkap dengan pratinjau gambar",
     "status": "PASS",
-    "note": "MB-261213-QB9J43; pratinjau gambar tampil"
+    "note": "MB-261213-H91HHX; pratinjau gambar tampil"
   },
   {
     "id": "TC-17",
@@ -118,5 +118,59 @@
     "title": "Customer melihat pesanan terkonfirmasi & DP terbayar setelah disetujui admin",
     "status": "PASS",
     "note": "Terbayar Rp150.000 · sisa Rp350.000"
+  },
+  {
+    "id": "TC-21",
+    "title": "Admin menolak bukti dengan catatan; pesanan tetap menunggu DP",
+    "status": "PASS",
+    "note": "MB-261213-BR4NNS ditolak dengan catatan"
+  },
+  {
+    "id": "TC-22",
+    "title": "Customer melihat bukti ditolak + catatan, lalu dapat unggah ulang",
+    "status": "PASS",
+    "note": "catatan admin tampil; bukti kedua menunggu verifikasi"
+  },
+  {
+    "id": "TC-23",
+    "title": "Admin menyetujui bukti kedua → pesanan 2 terkonfirmasi",
+    "status": "PASS",
+    "note": "dashboard: Terkonfirmasi 2"
+  },
+  {
+    "id": "TC-24",
+    "title": "Pelunasan: customer unggah bukti, admin setujui → Terbayar penuh",
+    "status": "PASS",
+    "note": "Terbayar Rp500.000 · sisa Rp0"
+  },
+  {
+    "id": "TC-25",
+    "title": "Customer membatalkan pesanan → status Dibatalkan",
+    "status": "PASS",
+    "note": "MB-261213-27X71K dibatalkan; alasan kosong ditahan dengan pesan validasi"
+  },
+  {
+    "id": "TC-26",
+    "title": "Setelah dibatalkan, bus & tanggal yang sama dapat dipesan customer lain",
+    "status": "PASS",
+    "note": "Mahendra 02, 26 Des 2026 berhasil dipesan customer B"
+  },
+  {
+    "id": "TC-27",
+    "title": "Mulai perjalanan ditolak bila pelunasan belum diterima (pesanan 2)",
+    "status": "PASS",
+    "note": "pesan: Pelunasan belum diterima; perjalanan belum dapat dimulai"
+  },
+  {
+    "id": "TC-28",
+    "title": "Mulai perjalanan pada pesanan lunas → Berjalan",
+    "status": "PASS",
+    "note": "dashboard: Berjalan 1"
+  },
+  {
+    "id": "TC-29",
+    "title": "Selesaikan perjalanan → Selesai; customer melihat status Selesai",
+    "status": "PASS",
+    "note": "dashboard: Selesai 1; customer melihat pesanan selesai"
   }
 ]

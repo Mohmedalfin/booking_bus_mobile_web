@@ -15,12 +15,14 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _index = 0;
+  // IndexedStack mempertahankan state tab; naikkan epoch agar daftar pesanan dimuat ulang tiap tab dibuka.
+  int _bookingsEpoch = 0;
 
   @override
   Widget build(BuildContext context) {
     final pages = [
       const CatalogScreen(),
-      const MyBookingsScreen(),
+      MyBookingsScreen(key: ValueKey(_bookingsEpoch)),
       ProfileScreen(profile: widget.profile),
     ];
     return Scaffold(
@@ -29,7 +31,10 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
+        onDestinationSelected: (i) => setState(() {
+          if (i == 1 && _index != 1) _bookingsEpoch++;
+          _index = i;
+        }),
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.directions_bus_outlined),

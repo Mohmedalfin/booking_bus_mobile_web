@@ -12,7 +12,7 @@ String messageFor(Object error) {
     'PROOF_NOT_PENDING' => 'Bukti ini sudah ditinjau.',
     'PROOF_AMOUNT_MISMATCH' =>
       'Nominal harus sama persis dengan invoice. Jika berbeda, tolak bukti dengan catatan.',
-    'INVALID_TRANSITION' => 'Status pesanan tidak mengizinkan aksi ini.',
+    'INVALID_TRANSITION' => _transitionMessage(error.details),
     'SCHEDULE_CONFLICT' =>
       'Jadwal bentrok dengan pesanan atau maintenance lain.',
     'VALIDATION_ERROR' ||
@@ -25,5 +25,18 @@ String messageFor(Object error) {
     'NOT_FOUND' => 'Data tidak ditemukan.',
     'RATE_LIMITED' => 'Terlalu banyak permintaan. Tunggu sebentar.',
     _ => 'Terjadi kesalahan. Coba lagi.',
+  };
+}
+
+/// Server menyertakan `details.reason` pada penolakan transisi; tampilkan alasannya.
+String _transitionMessage(Object? details) {
+  final reason = details is Map ? details['reason'] : null;
+  return switch (reason) {
+    'BALANCE_UNPAID' =>
+      'Pelunasan belum diterima; perjalanan belum dapat dimulai.',
+    'TOO_EARLY' => 'Belum waktunya berangkat.',
+    'BUS_ON_TRIP' => 'Bus masih dalam perjalanan lain.',
+    'SLOT_NOT_ALLOCATED' => 'Alokasi bus tidak sah. Periksa kalender armada.',
+    _ => 'Status pesanan tidak mengizinkan aksi ini.',
   };
 }

@@ -25,35 +25,17 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
   int _generation = 0;
 
   Future<void> _cancel(Booking booking) async {
-    final reason = TextEditingController();
-    final confirmed = await showDialog<bool>(
+    final reason = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Batalkan pesanan?'),
-        content: TextField(
-          controller: reason,
-          decoration: const InputDecoration(labelText: 'Alasan pembatalan'),
-          maxLength: 500,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Kembali'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Batalkan'),
-          ),
-        ],
-      ),
+      builder: (context) => const _CancelDialog(),
     );
-    final text = reason.text.trim();
-    reason.dispose();
-    if (confirmed != true || text.isEmpty || !mounted) return;
+    if (reason == null || !mounted) return;
     try {
-      await AppScope.of(
-        context,
-      ).api.cancel(booking.id, expectedVersion: booking.version, reason: text);
+      await AppScope.of(context).api.cancel(
+        booking.id,
+        expectedVersion: booking.version,
+        reason: reason,
+      );
       if (mounted) setState(() => _generation++);
     } catch (e) {
       if (mounted) showError(context, e);
@@ -148,6 +130,57 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Alasan wajib diisi; dialog tetap terbuka dengan pesan bila kosong. Controller dimiliki State
+/// agar dibuang setelah animasi penutupan selesai.
+class _CancelDialog extends StatefulWidget {
+  const _CancelDialog();
+
+  @override
+  State<_CancelDialog> createState() => _CancelDialogState();
+}
+
+class _CancelDialogState extends State<_CancelDialog> {
+  final _reason = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final text = _reason.text.trim();
+    if (text.isEmpty) {
+      setState(() => _error = 'Alasan pembatalan wajib diisi');
+      return;
+    }
+    Navigator.pop(context, text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Batalkan pesanan?'),
+      content: TextField(
+        controller: _reason,
+        decoration: InputDecoration(
+          labelText: 'Alasan pembatalan',
+          errorText: _error,
+        ),
+        maxLength: 500,
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Kembali'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Batalkan')),
+      ],
     );
   }
 }

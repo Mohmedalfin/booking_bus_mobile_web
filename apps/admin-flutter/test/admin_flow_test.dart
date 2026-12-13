@@ -31,9 +31,8 @@ void main() {
 
   testWidgets('akun non-admin ditolak oleh gerbang peran', (tester) async {
     final api = fakeApi(
-      (r) => r.url.path.endsWith('/me')
-          ? ok(profileJson(role: 'CUSTOMER'))
-          : null,
+      (r) =>
+          r.url.path.endsWith('/me') ? ok(profileJson(role: 'CUSTOMER')) : null,
     );
     await tester.pumpWidget(
       testApp(

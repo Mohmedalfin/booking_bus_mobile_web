@@ -95,9 +95,7 @@ void main() {
 
   testWidgets('akun admin tidak masuk ke aplikasi customer', (tester) async {
     final api = fakeApi(
-      (r) => r.url.path.endsWith('/me')
-          ? ok(profileJson(role: 'ADMIN'))
-          : null,
+      (r) => r.url.path.endsWith('/me') ? ok(profileJson(role: 'ADMIN')) : null,
     );
     await tester.pumpWidget(
       testApp(
@@ -165,6 +163,36 @@ void main() {
         expect(find.text('Pending'), findsOneWidget);
         expect(find.text('Unggah bukti DP'), findsOneWidget);
         expect(find.text('Batalkan pesanan'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'pembatalan wajib alasan: kosong menahan dialog, terisi mengirim cancel',
+      (tester) async {
+        final bodies = <String>[];
+        final api = fakeApi((r) {
+          if (r.url.path.endsWith('/bookings/b1/cancel')) {
+            bodies.add(r.body);
+            return ok(bookingJson(status: 'CANCELLED'));
+          }
+          if (r.url.path.endsWith('/bookings/b1')) return ok(bookingJson());
+          if (r.url.path.endsWith('/bookings/b1/proofs')) {
+            return ok({'items': <Object>[]});
+          }
+          return null;
+        });
+        await openDetail(tester, api);
+        await tester.tap(find.text('Batalkan pesanan'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Batalkan'));
+        await tester.pumpAndSettle();
+        expect(find.text('Alasan pembatalan wajib diisi'), findsOneWidget);
+        expect(bodies, isEmpty);
+        await tester.enterText(find.byType(TextField), 'Jadwal berubah');
+        await tester.tap(find.text('Batalkan'));
+        await tester.pumpAndSettle();
+        expect(bodies, hasLength(1));
+        expect(bodies.single, contains('Jadwal berubah'));
       },
     );
 
