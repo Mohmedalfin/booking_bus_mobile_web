@@ -353,6 +353,25 @@ export async function seedDemoData(firestore: Firestore, projectId: string) {
       bankName: "Bank Contoh",
       accountNumber: "0123 4567 890",
       accountHolder: "PO Mahendra Jaya Gemilang",
+      extraAccounts: [
+        {
+          bankName: "Bank Contoh Dua",
+          accountNumber: "0987 6543 210",
+          accountHolder: "PO Mahendra Jaya Gemilang",
+        },
+        {
+          bankName: "Bank Contoh Tiga",
+          accountNumber: "5566 7788 99",
+          accountHolder: "PO Mahendra Jaya Gemilang",
+        },
+      ],
+      qris: {
+        imageKey: "asset:qris-demo.png",
+        label: "QRIS PO Mahendra (DEMO)",
+      },
+      cash: {
+        note: "Bayar langsung di kantor PO; konfirmasi diproses admin (DEMO)",
+      },
       note: "DEMO — bukan rekening PO",
       updatedBy: ACTOR,
       updatedAt: at,

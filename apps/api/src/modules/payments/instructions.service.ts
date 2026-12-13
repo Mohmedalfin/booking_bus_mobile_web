@@ -2,7 +2,13 @@ import { Timestamp, type Firestore } from "firebase-admin/firestore";
 import { z } from "zod";
 import { AppError } from "../../common/errors.js";
 import { COLLECTIONS, SETTINGS_DOCS } from "../../db/collections.js";
-import { paymentInstructionsSchema } from "../../db/schemas/index.js";
+import {
+  MAX_EXTRA_PAYMENT_ACCOUNTS,
+  paymentAccountSchema,
+  paymentCashSchema,
+  paymentInstructionsSchema,
+  paymentQrisSchema,
+} from "../../db/schemas/index.js";
 import { runDomainTransaction } from "../../db/transaction.js";
 import type { Actor } from "../fleet/fleet.service.js";
 import { writeAudit } from "../security/audit.js";
@@ -26,6 +32,14 @@ export const putInstructionsSchema = z.strictObject({
       "Nomor rekening hanya angka, spasi atau tanda hubung",
     ),
   accountHolder: z.string().trim().min(1).max(100),
+  /** PUT menggantikan seluruh dokumen: field yang dihilangkan dikosongkan. */
+  extraAccounts: z
+    .array(paymentAccountSchema)
+    .max(MAX_EXTRA_PAYMENT_ACCOUNTS)
+    .optional()
+    .default([]),
+  qris: paymentQrisSchema.nullable().optional().default(null),
+  cash: paymentCashSchema.nullable().optional().default(null),
   note: nullableNote.optional().default(null),
 });
 export type PutInstructionsInput = z.infer<typeof putInstructionsSchema>;
@@ -36,6 +50,17 @@ export const toInstructionsDto = (d: InstructionsDoc, admin: boolean) => ({
   bankName: d.bankName,
   accountNumber: d.accountNumber,
   accountHolder: d.accountHolder,
+  /** Semua rekening, utama lebih dulu; pilihan "Transfer Bank" di halaman pembayaran. */
+  accounts: [
+    {
+      bankName: d.bankName,
+      accountNumber: d.accountNumber,
+      accountHolder: d.accountHolder,
+    },
+    ...d.extraAccounts,
+  ],
+  qris: d.qris,
+  cash: d.cash,
   note: d.note,
   version: d.version,
   ...(admin ? { updatedAt: d.updatedAt.toDate().toISOString() } : {}),
@@ -74,6 +99,9 @@ export function createInstructionsService(
           bankName: input.bankName,
           accountNumber: input.accountNumber,
           accountHolder: input.accountHolder,
+          extraAccounts: input.extraAccounts,
+          qris: input.qris,
+          cash: input.cash,
           note: input.note,
           updatedBy: actor.uid,
           updatedAt: Timestamp.fromDate(at),

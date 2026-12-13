@@ -119,3 +119,11 @@ Disetujui developer ("lanjut eksekusi") dengan opsi yang diusulkan: rekening seb
 - Foto: aset bundel `asset:<nama>.jpg` (sumber pihak ketiga; ganti dengan foto armada berlisensi sebelum produksi). Storage nyata ditunda.
 - Bukti: suite A–F pada seed uji (TC-01–35) dan suite G pada seed demo (TC-36–44) seluruhnya PASS.
 - NOT_RUN: build Android, unduh invoice (share_plus) di black box, 06B-3 (App Check + Scheduler), staging/Midtrans sandbox nyata.
+
+## 10. 06B-8 — metode pembayaran ganda (backend, 13 Des 2026)
+
+- Sumber: laporan BAB IV (Gambar 4.7–4.9). QRIS dan Virtual Account di laporan berarti **tujuan bayar yang ditampilkan**; pembayaran tetap manual (unggah bukti + verifikasi admin, DEC-15).
+- `settings/paymentInstructions` diperluas kompatibel: rekening utama tetap (`bankName/accountNumber/accountHolder`), ditambah `extraAccounts` (maks 4), `qris {imageKey,label}`, `cash {note}` (informasi saja, tanpa pencatatan tunai). Respons API menambah `accounts[]`, `qris`, `cash`.
+- Harga tetap tarif harian × hari + biaya (BR-PRC-01); "harga per orang" pada mockup laporan tidak diikuti.
+- Nomor rekening dan QRIS pada seed demo hanya ilustrasi.
+- Verifikasi: `payment-instructions.test.ts` + suite emulator 172/172 PASS. Klien (customer/admin) NOT_RUN: halaman Ringkasan, Pembayaran, Booking Berhasil dan layar admin metode menyusul.

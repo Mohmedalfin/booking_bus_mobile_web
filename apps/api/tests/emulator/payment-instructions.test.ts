@@ -85,7 +85,19 @@ describe("payment instructions", () => {
     const read = await request(app)
       .get("/api/v1/payment-instructions")
       .set(customer);
-    expect(read.body.data).toEqual({ ...valid, version: 1 });
+    expect(read.body.data).toEqual({
+      ...valid,
+      accounts: [
+        {
+          bankName: valid.bankName,
+          accountNumber: valid.accountNumber,
+          accountHolder: valid.accountHolder,
+        },
+      ],
+      qris: null,
+      cash: null,
+      version: 1,
+    });
     const audit = await db.firestore
       .collection(COLLECTIONS.auditLogs)
       .where("action", "==", "paymentInstructions.update")
@@ -115,5 +127,58 @@ describe("payment instructions", () => {
       note: null,
       version: 2,
     });
+  });
+
+  it("metode ganda: rekening tambahan, QRIS dan Cash tampil sebagai daftar; batas dan validasi", async () => {
+    const full = {
+      ...valid,
+      extraAccounts: [
+        {
+          bankName: "Bank Dua",
+          accountNumber: "9876 5432 10",
+          accountHolder: "PO Mahendra Uji",
+        },
+      ],
+      qris: { imageKey: "asset:qris-demo.png", label: "QRIS PO Mahendra" },
+      cash: { note: "Bayar langsung di kantor, konfirmasi lewat admin" },
+    };
+    const saved = await request(app)
+      .put(url)
+      .set(admin)
+      .send({ expectedVersion: 2, ...full });
+    expect(saved.status).toBe(200);
+    const read = await request(app)
+      .get("/api/v1/payment-instructions")
+      .set(customer);
+    expect(
+      read.body.data.accounts.map((a: { bankName: string }) => a.bankName),
+    ).toEqual(["Bank Uji", "Bank Dua"]);
+    expect(read.body.data.qris).toEqual(full.qris);
+    expect(read.body.data.cash).toEqual(full.cash);
+    const tooMany = await request(app)
+      .put(url)
+      .set(admin)
+      .send({
+        expectedVersion: 3,
+        ...valid,
+        extraAccounts: Array.from({ length: 5 }, () => full.extraAccounts[0]),
+      });
+    expect(tooMany.status).toBe(422);
+    const badQris = await request(app)
+      .put(url)
+      .set(admin)
+      .send({
+        expectedVersion: 3,
+        ...valid,
+        qris: { imageKey: "", label: "x" },
+      });
+    expect(badQris.status).toBe(422);
+    // PUT menggantikan penuh: tanpa field tambahan, daftar kembali satu rekening.
+    const reset = await request(app)
+      .put(url)
+      .set(admin)
+      .send({ expectedVersion: 3, ...valid });
+    expect(reset.body.data.accounts).toHaveLength(1);
+    expect(reset.body.data.qris).toBeNull();
   });
 });
