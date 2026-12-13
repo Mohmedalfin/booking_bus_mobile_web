@@ -29,6 +29,7 @@
 | 06B-4 | Klien: Flutter mobile dan Flutter Web admin terhadap API yang sama | uji klien |
 | 06B-5 | Black box 20 test case pada klien, bukti/tangkapan layar asli untuk laporan | PASS/FAIL per kasus |
 | 06B-6 | Rekening tujuan transfer (API + layar), layar admin katalog/tarif/kebijakan | backend emulator PASS; klien tes + black box (TC-30–35) |
+| 06B-7 | UI customer tema gelap-emas (kategori → paket → bus), lupa kata sandi, ubah profil, unduh invoice; seed demo realistis | widget test 19 PASS; black box TC-01–44 PASS (suite G pada `seed:demo`) |
 
 Setiap langkah: uji nyata, commit, push. Tidak ada klaim "100%" tanpa hasil uji yang tercatat.
 
@@ -110,3 +111,11 @@ Disetujui developer ("lanjut eksekusi") dengan opsi yang diusulkan: rekening seb
   Belum ada: unggah foto paket, edit slug/kategori paket, nonaktifkan/hapus tarif selain `isActive`.
 - **Bukti:** emulator API 171/171; tes widget admin dan customer; black box TC-30–35
   (`evidence/ph-06b-5/`).
+
+## 9. 06B-7 — UI customer sesuai mock-up dan data demo (13 Des 2026)
+
+- Alur: Beranda (kategori) → daftar paket → detail paket (biaya) → pilih bus → form → detail booking (banner "Booking terkirim", rekening, unduh invoice via share). Pesanan memiliki filter status; profil dapat diubah; lupa kata sandi memberi respons seragam.
+- Data demo: `npm run seed:demo` (emulator saja, `demo-*`): 6 bus, 4 kategori, 12 paket, 46 tarif, kebijakan DP 30%. Angka bersifat DEMO, bukan kebijakan PO.
+- Foto: aset bundel `asset:<nama>.jpg` (sumber pihak ketiga; ganti dengan foto armada berlisensi sebelum produksi). Storage nyata ditunda.
+- Bukti: suite A–F pada seed uji (TC-01–35) dan suite G pada seed demo (TC-36–44) seluruhnya PASS.
+- NOT_RUN: build Android, unduh invoice (share_plus) di black box, 06B-3 (App Check + Scheduler), staging/Midtrans sandbox nyata.

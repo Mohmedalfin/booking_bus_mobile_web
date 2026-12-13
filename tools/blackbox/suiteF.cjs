@@ -8,7 +8,7 @@ const text = (p) => p.evaluate(() => [...document.querySelectorAll('flt-semantic
 const customerLogin = async (p, email) => {
   await fill(p, 'Email', email); await fill(p, 'Kata sandi', state.pass);
   await btn(p, 'Masuk', { exact: true }).click();
-  await expectText(p, /Pilih paket perjalanan/);
+  await expectText(p, /Kategori Perjalanan/);
 };
 (async () => {
   const b = await chromium.launch();
@@ -94,10 +94,14 @@ const customerLogin = async (p, email) => {
     await B.waitForSelector('flt-semantics-placeholder', { state: 'attached', timeout: 60000 });
     await B.waitForTimeout(3000);
     const ph = await B.$('flt-semantics-placeholder'); if (ph) await ph.evaluate(e => e.click());
+    await expectText(B, /Wisata Uji/, 15000);
+    await B.getByRole('button', { name: 'Wisata Uji', exact: true }).click();
     await expectText(B, /Wisata Uji Bandungan/, 15000);
     await B.getByRole('button', { name: /Wisata Uji Bandungan/ }).first().click();
-    await expectText(B, /Pilih armada/);
-    await B.getByRole('button', { name: 'Pesan', exact: true }).first().click();
+    await expectText(B, /Biaya/);
+    await B.getByRole('button', { name: 'Pilih Bus', exact: true }).click();
+    await expectText(B, /Paket dipilih/);
+    await B.getByRole('button', { name: 'Pilih Bus', exact: true }).first().click();
     await expectText(B, /Pesan bus/);
     await fillForm(B, 28, 20);
     await B.getByRole('button', { name: 'Cek ketersediaan & hitung harga' }).click();

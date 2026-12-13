@@ -16,7 +16,7 @@ async function expectText(p, re, ms = 8000) {
   await r.tc('TC-20', 'Customer melihat pesanan terkonfirmasi & DP terbayar setelah disetujui admin', async () => {
     await fill(A, 'Email', state.emailA); await fill(A, 'Kata sandi', state.pass);
     await btn(A, 'Masuk', { exact: true }).click();
-    await expectText(A, /Pilih paket perjalanan/);
+    await expectText(A, /Kategori Perjalanan/);
     await A.getByRole('tab', { name: 'Pesanan' }).click();
     await btn(A, new RegExp(state.ref1)).first().click();
     const t = await expectText(A, /Terbayar Rp150\.000/);

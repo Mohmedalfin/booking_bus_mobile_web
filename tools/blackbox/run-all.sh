@@ -8,3 +8,6 @@ echo "menunggu kompilasi klien..."; for i in $(seq 1 90); do curl -s -o /dev/nul
 for s in A B C D F; do node suite$s.cjs | grep -E "^TC|Error"; done
 BB_CLOCK_OFFSET_MINUTES=15840 ./api.sh
 node suiteE.cjs | grep -E "^TC|Error"
+# Suite G: UI customer terhadap data demo realistis (seed:demo), API jam nyata.
+SEED_SCRIPT=seed-demo ./reset.sh | grep -E "Seed|ready"
+node suiteG.cjs | grep -E "^TC|Error"

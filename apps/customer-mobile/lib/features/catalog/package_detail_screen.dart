@@ -134,18 +134,21 @@ class PackageDetailScreen extends StatelessWidget {
                 ),
                 child: SafeArea(
                   top: false,
-                  child: FilledButton(
-                    onPressed: detail.busOptions.isEmpty
-                        ? null
-                        : () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => BusPickerScreen(detail: detail),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: detail.busOptions.isEmpty
+                          ? null
+                          : () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => BusPickerScreen(detail: detail),
+                              ),
                             ),
-                          ),
-                    child: Text(
-                      detail.busOptions.isEmpty
-                          ? 'Belum ada armada'
-                          : 'Pilih Bus',
+                      child: Text(
+                        detail.busOptions.isEmpty
+                            ? 'Belum ada armada'
+                            : 'Pilih Bus',
+                      ),
                     ),
                   ),
                 ),

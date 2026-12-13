@@ -79,7 +79,7 @@ ThemeData buildAppTheme() {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(48),
+        minimumSize: const Size(64, 48),
         shape: RoundedRectangleBorder(borderRadius: radius),
         textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
         disabledBackgroundColor: AppColors.surfaceHigh,
@@ -88,7 +88,7 @@ ThemeData buildAppTheme() {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size.fromHeight(48),
+        minimumSize: const Size(64, 48),
         foregroundColor: AppColors.gold,
         side: const BorderSide(color: AppColors.gold, width: 1.5),
         shape: RoundedRectangleBorder(borderRadius: radius),

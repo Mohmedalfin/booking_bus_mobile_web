@@ -74,68 +74,78 @@ class _BusCard extends StatelessWidget {
                 CatalogPhoto(photoKey: bus.photoKey, width: 140, height: 104),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        bus.name,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Kapasitas: ${bus.capacity} Seat',
-                        style: const TextStyle(
-                          color: AppColors.muted,
-                          fontSize: 13,
-                        ),
-                      ),
-                      Text(
-                        [bus.type, ...bus.facilities.take(3)].join(' · '),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.muted,
-                          fontSize: 13,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text.rich(
-                        TextSpan(
-                          children: [
+                  child: Semantics(
+                    container: true,
+                    label:
+                        '${bus.name}, kapasitas ${bus.capacity} seat, ${formatRupiah(option.dailyRate)} per hari',
+                    child: ExcludeSemantics(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            bus.name,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Kapasitas: ${bus.capacity} Seat',
+                            style: const TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 13,
+                            ),
+                          ),
+                          Text(
+                            [bus.type, ...bus.facilities.take(3)].join(' · '),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text.rich(
                             TextSpan(
-                              text: formatRupiah(option.dailyRate),
-                              style: const TextStyle(
-                                color: AppColors.gold,
-                                fontWeight: FontWeight.w700,
-                              ),
+                              children: [
+                                TextSpan(
+                                  text: formatRupiah(option.dailyRate),
+                                  style: const TextStyle(
+                                    color: AppColors.gold,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const TextSpan(
+                                  text: ' /hari',
+                                  style: TextStyle(
+                                    color: AppColors.muted,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const TextSpan(
-                              text: ' /hari',
-                              style: TextStyle(
-                                color: AppColors.muted,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 12),
-            FilledButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      BookingFormScreen(package: package, option: option),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        BookingFormScreen(package: package, option: option),
+                  ),
                 ),
+                child: const Text('Pilih Bus'),
               ),
-              child: const Text('Pilih Bus'),
             ),
           ],
         ),

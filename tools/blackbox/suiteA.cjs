@@ -12,19 +12,26 @@ async function expectText(p, re, ms = 8000) {
 }
 async function register(p, email, name) {
   await btn(p, 'Belum punya akun? Daftar').click();
-  await fill(p, 'Email', email); await fill(p, 'Kata sandi', state.pass);
+  await fill(p, 'Email', email); await fill(p, 'Kata sandi', state.pass); await fill(p, 'Ulangi kata sandi', state.pass);
   await btn(p, 'Daftar', { exact: true }).click();
   await expectText(p, /Lengkapi profil/);
   await fill(p, 'Nama lengkap', name); await fill(p, 'Nomor HP', '081234567890');
   await btn(p, 'Simpan').click();
-  await expectText(p, /Pilih paket perjalanan/);
+  await expectText(p, /Kategori Perjalanan/);
 }
 // urutan armada di layar detail: Mahendra 03, 01, 02
 const BUS_ORDER = ['Mahendra 03', 'Mahendra 01', 'Mahendra 02'];
-const busPesan = (p, re) => p.getByRole('button', { name: 'Pesan', exact: true }).nth(BUS_ORDER.findIndex(n => re.test(n)));
+// layar pilih bus: tombol "Pilih Bus" per kartu armada (tombol layar detail tertutup rute di atasnya)
+const busPesan = (p, re) => p.getByRole('button', { name: 'Pilih Bus', exact: true }).nth(BUS_ORDER.findIndex(n => re.test(n)));
+// beranda -> tile kategori -> kartu paket -> detail -> Pilih Bus -> kartu armada -> form
 async function openForm(p, pkg, busRe) {
+  const category = /^Ziarah/.test(pkg) ? 'Ziarah' : 'Study Tour';
+  await p.getByRole('button', { name: category, exact: true }).click();
+  await expectText(p, new RegExp(pkg));
   await btn(p, new RegExp(pkg)).first().click();
-  await expectText(p, /Pilih armada/);
+  await expectText(p, /Biaya/);
+  await btn(p, 'Pilih Bus', { exact: true }).click();
+  await expectText(p, /Paket dipilih/);
   await busPesan(p, busRe).click();
   await expectText(p, /Pesan bus/);
 }
@@ -47,14 +54,16 @@ if (require.main === module) (async () => {
 
   await r.tc('TC-01', 'Registrasi customer + lengkapi profil, katalog tampil', async () => {
     await register(A, state.emailA, 'Budi Uji');
-    await expectText(A, /Study Tour Yogyakarta/);
+    await expectText(A, /Study Tour/);
+    await expectText(A, /Ziarah/);
   }, A, true);
 
   await r.tc('TC-02', 'Registrasi email yang sudah terdaftar ditolak', async () => {
     await A.getByRole('tab', { name: 'Profil' }).click(); await expectText(A, /Keluar/);
-    await btn(A, 'Keluar').first().click(); await expectText(A, /Masuk/);
+    await btn(A, 'Keluar').first().click(); await expectText(A, /Keluar dari akun\?/);
+    await A.getByRole('button', { name: 'Keluar', exact: true }).last().click(); await expectText(A, /Masuk/);
     await btn(A, 'Belum punya akun? Daftar').click();
-    await fill(A, 'Email', state.emailA); await fill(A, 'Kata sandi', state.pass);
+    await fill(A, 'Email', state.emailA); await fill(A, 'Kata sandi', state.pass); await fill(A, 'Ulangi kata sandi', state.pass);
     await btn(A, 'Daftar', { exact: true }).click();
     await expectText(A, /Email sudah terdaftar/);
     return 'pesan: Email sudah terdaftar';
@@ -70,17 +79,19 @@ if (require.main === module) (async () => {
   await r.tc('TC-04', 'Login valid membuka beranda', async () => {
     await fill(A, 'Kata sandi', state.pass);
     await btn(A, 'Masuk', { exact: true }).click();
-    await expectText(A, /Pilih paket perjalanan/);
+    await expectText(A, /Kategori Perjalanan/);
   }, A, true);
 
-  await r.tc('TC-05', 'Filter kategori & detail paket menampilkan armada', async () => {
-    await A.getByRole('checkbox', { name: 'Ziarah' }).click();
-    await expectText(A, /Ziarah Wali Songo/);
-    if (/Study Tour Yogyakarta/.test(await text(A).then(t => t.replace(/Study Tour \|/g, '')) ) && false) throw new Error();
-    await A.getByRole('checkbox', { name: 'Semua' }).click();
+  await r.tc('TC-05', 'Tile kategori → paket → detail → pilih bus menampilkan armada', async () => {
+    await A.getByRole('button', { name: 'Ziarah', exact: true }).click();
+    let t = await expectText(A, /Ziarah Wali Songo/);
+    if (/Study Tour Yogyakarta/.test(t)) throw new Error('paket kategori lain ikut tampil');
+    await A.getByRole('button', { name: 'Back' }).click();
+    await A.getByRole('button', { name: 'Study Tour', exact: true }).click();
     await btn(A, /Study Tour Yogyakarta/).first().click();
-    await expectText(A, /Pilih armada/);
-    const t = await text(A);
+    await expectText(A, /Biaya/);
+    await btn(A, 'Pilih Bus', { exact: true }).click();
+    t = await expectText(A, /Paket dipilih/);
     for (const n of ['Mahendra 01', 'Mahendra 02', 'Mahendra 03']) if (!t.includes(n)) throw new Error('armada hilang ' + n);
   }, A, true);
 
