@@ -31,8 +31,8 @@ class ApiException implements Exception {
 
 typedef TokenProvider = Future<String?> Function();
 
-class Page<T> {
-  const Page(this.items, this.nextCursor);
+class ListPage<T> {
+  const ListPage(this.items, this.nextCursor);
   final List<T> items;
   final String? nextCursor;
 }
@@ -235,7 +235,7 @@ class ApiEnvelope {
   Map<String, dynamic> get map => data! as Map<String, dynamic>;
   String? get nextCursor => meta['nextCursor'] as String?;
 
-  Page<T> page<T>(T Function(Map<String, dynamic>) parse) => Page([
+  ListPage<T> page<T>(T Function(Map<String, dynamic>) parse) => ListPage([
     for (final item in (map['items'] as List<dynamic>))
       parse(item as Map<String, dynamic>),
   ], nextCursor);

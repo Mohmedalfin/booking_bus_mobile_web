@@ -20,6 +20,18 @@ Untuk Android, nyalakan emulator, lalu jalankan `flutter devices` dan
 `flutter run -d <device-id>`. Path SDK pada contoh adalah instalasi lokal laptop;
 gunakan perintah `flutter` jika PATH sudah menunjuk SDK yang benar.
 
+## Konfigurasi API
+
+`flutter run --dart-define=API_BASE_URL=http://10.0.2.2:4000/api/v1` (default emulator Android; web/desktop:
+`http://127.0.0.1:4000/api/v1`). Mode emulator Firebase: `--dart-define=USE_FIREBASE_EMULATOR=true`.
+Klien memakai paket bersama `packages/mahendra_api` dan tidak menetapkan harga, status, atau peran.
+
+## Fitur (06B-4 tahap mobile)
+
+Masuk/daftar + lengkapi profil, katalog paket, pilih armada, cek ketersediaan + kutipan server, ajukan pesanan
+(Idempotency-Key), riwayat dan detail, unggah bukti transfer (JPG/PNG/PDF ≤ 5 MB), pembatalan, profil.
+Uji: `flutter test` (10, API palsu via MockClient); `flutter analyze`.
+
 ## Struktur
 
 - `lib/main.dart`: entry point dan layar awal saat ini.

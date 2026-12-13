@@ -45,7 +45,7 @@ class CustomerApi {
     auth: false,
   )).page(Category.fromJson).items;
 
-  Future<Page<TravelPackage>> packages({
+  Future<ListPage<TravelPackage>> packages({
     String? categoryId,
     String? cursor,
   }) async => (await _client.get(
@@ -105,7 +105,7 @@ class CustomerApi {
     )).map,
   );
 
-  Future<Page<Booking>> bookings({String? cursor}) async => (await _client.get(
+  Future<ListPage<Booking>> bookings({String? cursor}) async => (await _client.get(
     '/bookings',
     query: {'cursor': cursor},
   )).page(Booking.fromJson);
