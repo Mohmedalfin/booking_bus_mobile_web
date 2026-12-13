@@ -5,6 +5,7 @@ import {
 } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
 import type { Environment } from "../config/env.js";
 
 export function createDatabase(env: Environment) {
@@ -27,6 +28,10 @@ export function createDatabase(env: Environment) {
   return {
     firestore,
     auth,
+    /** Private proof bucket; null when PROOF_STORAGE_BUCKET is not configured. */
+    proofBucket: env.PROOF_STORAGE_BUCKET
+      ? getStorage(app).bucket(env.PROOF_STORAGE_BUCKET)
+      : null,
     async checkReady() {
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {

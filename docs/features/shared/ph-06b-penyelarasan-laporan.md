@@ -3,7 +3,7 @@
 | Atribut   | Keterangan |
 | --------- | ---------- |
 | Fase      | PH-06B (setelah backend P0 PH-02–06, sebelum PH-07/08) |
-| Status    | **Disetujui developer 13 Des 2026. 06B-1 (busDays) selesai: backend PASS. 06B-2 s/d 06B-5 belum dikerjakan** |
+| Status    | **Disetujui developer 13 Des 2026. 06B-1 (busDays) dan 06B-2 (pembayaran manual) selesai: backend PASS, integrasi client NOT_RUN. 06B-3 s/d 06B-5 belum** |
 | Alasan    | Laporan PP "Implementasi dan Pengembangan Sistem Informasi Booking Bus Pariwisata Multi-Platform" akan dipublikasi sebagai jurnal; sistem dan klaim laporan harus sama dan terbukti teruji |
 | Referensi | Laporan F-01–F-10, NF-01–05, Tabel 4.1 (20 test case); DEC-15; BR-PAY-16/17/20–24; BR-SCH-01/03/08/09; arsitektur §5 |
 
@@ -24,7 +24,7 @@
 | Langkah | Isi | Status akhir yang dilaporkan |
 | ------- | --- | ---------------------------- |
 | 06B-1 | `busDays`: jadwal per hari menggantikan `fleetSlots` (guard per bus tetap) | **backend PASS (emulator 154/154)** |
-| 06B-2 | Pembayaran manual + flag Midtrans OFF + `displayStatus` 4 tingkat | backend PASS (emulator + Storage emulator) |
+| 06B-2 | Pembayaran manual + flag Midtrans OFF + `displayStatus` 4 tingkat | **backend PASS** (emulator Auth+Firestore; byte store in-memory, lihat `ph-06b-2-manual-payment.md`) |
 | 06B-3 | App Check (verifikasi server) dan penjadwal expiry | BLOCKED sampai izin Console/deploy |
 | 06B-4 | Klien: Flutter mobile dan Flutter Web admin terhadap API yang sama | uji klien |
 | 06B-5 | Black box 20 test case pada klien, bukti/tangkapan layar asli untuk laporan | PASS/FAIL per kasus |
@@ -69,7 +69,7 @@ status PENDING_REVIEW → admin melihat daftar tinjauan → APPROVE atau REJECT(
 - Flag: `PAYMENT_METHOD=manual|gateway` (default `manual`); jalur yang non-aktif menjawab 404/409 stabil.
 - `displayStatus` pada DTO booking: Pending / DP Dibayar / Lunas / Selesai / Dibatalkan (BR-ST-11);
   status internal tidak berubah.
-- Dependency baru yang diusulkan: parser multipart (`busboy`) dan emulator Storage untuk uji.
+- Dependency baru: parser multipart `busboy` (+ `@types/busboy`). Uji memakai byte store in-memory; uji emulator Storage NOT_RUN.
 - Uji wajib: unggah valid/tipe salah/terlalu besar, IDOR, double approve/race dua admin, nominal beda,
   reject lalu unggah ulang, hold dijaga saat PENDING_REVIEW dan lepas setelah grace, approve terlambat
   (rekonsiliasi), cancel vs approve, audit, privasi file.

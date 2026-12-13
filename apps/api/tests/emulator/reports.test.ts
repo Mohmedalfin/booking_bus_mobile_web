@@ -49,6 +49,7 @@ function wibAt(days: number, hour: number) {
 beforeAll(async () => {
   db = openTestDatabase();
   app = createTestApp(db, undefined, now, {
+    method: "gateway",
     gateway,
     merchantId: "GTEST0001",
     signatureKey: SIGNATURE_KEY,

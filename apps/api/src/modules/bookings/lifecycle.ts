@@ -88,6 +88,7 @@ export function closeInvoice(
       ...invoice,
       status,
       activeAttemptId: null,
+      activeProofId: null,
       closedAt: stamp,
       updatedAt: stamp,
       version: invoice.version + 1,

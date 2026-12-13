@@ -1,3 +1,4 @@
+import type { ProofsConfig } from "../../src/modules/payments/proofs.service.js";
 import { randomUUID } from "node:crypto";
 import { Timestamp } from "firebase-admin/firestore";
 import { createApp } from "../../src/app.js";
@@ -22,6 +23,7 @@ export function createTestApp(
   rateLimit: RateLimitSettings = RELAXED_LIMITS,
   now?: () => Date,
   payments?: PaymentsConfig,
+  proofs?: ProofsConfig,
 ) {
   return createApp({
     origins: ["http://localhost:5173"],
@@ -33,6 +35,7 @@ export function createTestApp(
         rateLimit,
         now,
         payments,
+        proofs,
       }),
   });
 }

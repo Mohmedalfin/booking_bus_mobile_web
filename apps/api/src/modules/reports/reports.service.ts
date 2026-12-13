@@ -335,7 +335,7 @@ export function createReportsService(
             type: "Penerimaan",
             booking: codes.get(r.bookingId) ?? "-",
             invoice: kindOf(r.invoiceId),
-            reference: r.attemptId,
+            reference: r.attemptId ?? r.proofId ?? "",
             amount: r.amount,
             applied: r.allocation?.amount ?? 0,
             unapplied: r.amount - (r.allocation?.amount ?? 0),

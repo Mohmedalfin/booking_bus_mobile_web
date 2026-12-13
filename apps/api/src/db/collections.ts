@@ -19,6 +19,7 @@ export const COLLECTIONS = {
   paymentAttempts: "paymentAttempts",
   paymentEvents: "paymentEvents",
   paymentReceipts: "paymentReceipts",
+  paymentProofs: "paymentProofs",
   refunds: "refunds",
   reconciliationCases: "reconciliationCases",
   idempotencyKeys: "idempotencyKeys",
@@ -83,6 +84,9 @@ export const receiptDocId = (
     providerTransactionId,
     "providerTransactionId",
   )}`;
+
+export const manualReceiptDocId = (proofId: string) =>
+  `manual_${assertIdSegment(proofId, "proofId")}`;
 
 export const uniqueKeyDocId = (kind: UniqueKeyKind, value: string) =>
   `${kind}_${assertIdSegment(value, kind)}`;

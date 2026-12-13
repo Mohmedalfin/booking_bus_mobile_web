@@ -763,7 +763,7 @@ Developer memutuskan sistem mengikuti laporan jurnal (DEC-15): pembayaran manual
 jadwal `busDays`, web admin Flutter Web. Rencana, desain, dan gate ada di
 `docs/features/shared/ph-06b-penyelarasan-laporan.md`. Urutan: 06B-1 busDays → 06B-2 pembayaran manual →
 06B-3 App Check/penjadwal (butuh izin cloud) → 06B-4 klien → 06B-5 black box. **Status: rencana disetujui;
-06B-1 selesai (lihat bawah), 06B-2 s/d 06B-5 belum.**
+06B-1 dan 06B-2 selesai (lihat bawah), 06B-3 s/d 06B-5 belum.**
 
 **PH-06B-1 — jadwal `busDays` (13 Des 2026).** Koleksi `busDays/{busId}_{YYYY-MM-DD}` + `maintenance` menggantikan
 `fleetSlots`; `scheduleGuards` dipertahankan (kontensi per bus dan `activeTrip`). Booking menyimpan `occupied` dan
@@ -779,3 +779,19 @@ dihapus (total 22), tidak ada index baru. Batas teknis 60 hari per penempatan.
 | Suite emulator `--only auth,firestore` | PASS 154/154, diulang 3/3 (10 submit paralel → 1 menang; maintenance vs HOLD; hold kedaluwarsa ditimpa; lintas bulan; batas 60 hari; semua modul booking/payment/laporan) |
 
 Konsekuensi bisnis: satu bus hanya untuk satu booking per tanggal WIB (sesuai laporan). Belum: uji cloud, 06B-2 dst.
+
+**PH-06B-2 — pembayaran manual (13 Des 2026).** Detail: `docs/features/shared/ph-06b-2-manual-payment.md`. Env
+`PAYMENT_METHOD=manual|gateway` (default `manual`; jalur gateway menjawab 409 `PAYMENT_METHOD_DISABLED`). Customer
+unggah bukti (JPG/PNG/PDF ≤ 5 MB, tipe dari magic bytes) ke bucket privat lewat API; admin approve/reject. Approve memakai
+aturan keputusan yang sama dengan receipt gateway (receipt `MANUAL_TRANSFER`, rekonsiliasi untuk terlambat/batal/duplikat).
+Nominal harus sama persis dengan invoice. Hold diperpanjang hanya sampai `MANUAL_PROOF_GRACE_MINUTES` (default 0 sampai PO
+menetapkan). `displayStatus` ditambahkan ke DTO booking. Index baru: `paymentProofs(status, submittedAt desc)` (total 23, belum
+di-deploy). `storage.rules` deny-all dan emulator Storage di `firebase.json` belum dipakai/di-deploy.
+
+| Bukti (container, Node 24.12.0) | Hasil |
+| --- | --- |
+| lint, typecheck, build, format:check | PASS |
+| `npm test` (tanpa emulator) | PASS 115/115 |
+| Suite emulator `--only auth,firestore` | PASS 166/166, diulang 3/3 (termasuk `manual-payments` 12 skenario; uji PH-05 gateway dengan `method: "gateway"`) |
+| Uji emulator Storage nyata, cloud, klien | NOT_RUN |
+

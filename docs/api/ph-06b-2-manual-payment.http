@@ -1,0 +1,48 @@
+### PH-06B-2 — pembayaran manual (emulator). Token: lihat ph-02-auth.http.
+@api = http://localhost:4000/api/v1
+@customer = PASTE_ID_TOKEN_CUSTOMER
+@admin = PASTE_ID_TOKEN_ADMIN
+@bookingId = PASTE_BOOKING_ID
+@proofId = PASTE_PROOF_ID
+
+### Customer unggah bukti DP (multipart)
+POST {{api}}/bookings/{{bookingId}}/invoices/dp/proofs
+Authorization: Bearer {{customer}}
+Content-Type: multipart/form-data; boundary=X
+
+--X
+Content-Disposition: form-data; name="amount"
+
+330000
+--X
+Content-Disposition: form-data; name="file"; filename="bukti.jpg"
+Content-Type: image/jpeg
+
+< ./bukti.jpg
+--X--
+
+### Customer: daftar bukti miliknya (termasuk catatan penolakan)
+GET {{api}}/bookings/{{bookingId}}/proofs
+Authorization: Bearer {{customer}}
+
+### Admin: antrean tinjauan
+GET {{api}}/admin/payment-proofs?status=PENDING_REVIEW
+Authorization: Bearer {{admin}}
+
+### Admin: lihat file (attachment, no-store)
+GET {{api}}/admin/payment-proofs/{{proofId}}/file
+Authorization: Bearer {{admin}}
+
+### Admin: setujui (nominal harus sama dengan invoice)
+POST {{api}}/admin/payment-proofs/{{proofId}}/approve
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "expectedVersion": 1, "verifiedAmount": "330000" }
+
+### Admin: tolak (catatan wajib)
+POST {{api}}/admin/payment-proofs/{{proofId}}/reject
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "expectedVersion": 1, "note": "Nominal tidak sesuai mutasi" }

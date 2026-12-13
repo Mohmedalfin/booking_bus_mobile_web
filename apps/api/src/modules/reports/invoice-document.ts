@@ -153,7 +153,7 @@ export function buildInvoiceDocument(input: {
       .sort((a, b) => a.paidAt.toMillis() - b.paidAt.toMillis())
       .map((r) => ({
         paidAt: formatWibDateTime(r.paidAt.toDate()),
-        orderId: r.attemptId,
+        orderId: r.attemptId ?? r.proofId ?? r.invoiceId,
         amount: r.allocation!.amount,
       })),
     notes,

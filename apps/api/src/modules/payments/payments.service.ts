@@ -70,6 +70,8 @@ import type {
 
 /** Server-only Midtrans settings; null gateway = payments not configured (503). */
 export interface PaymentsConfig {
+  /** BR-PAY-17: which flow is live. Gateway routes answer 409 while "manual". */
+  method: "manual" | "gateway";
   gateway: PaymentGateway | null;
   merchantId: string | null;
   signatureKey: string | null;
@@ -122,6 +124,11 @@ export function createPaymentsService(
   const events = firestore.collection(COLLECTIONS.paymentEvents);
 
   function requireGateway() {
+    if (config.method !== "gateway")
+      throw new AppError(
+        "PAYMENT_METHOD_DISABLED",
+        "Pembayaran gateway tidak aktif",
+      );
     if (!config.gateway) {
       throw new AppError(
         "PROVIDER_UNAVAILABLE",
@@ -501,6 +508,7 @@ export function createPaymentsService(
             bookingId: bookingRef.id,
             customerUid: booking.customerUid,
             source: "GATEWAY",
+            proofId: null,
             amount,
             currency: "IDR",
             paidAt: Timestamp.fromDate(paidAt),
@@ -582,6 +590,7 @@ export function createPaymentsService(
             paidAt: Timestamp.fromDate(paidAt),
             closedAt: stamp,
             activeAttemptId: null,
+            activeProofId: null,
           },
           at,
         );

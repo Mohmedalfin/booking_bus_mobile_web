@@ -53,6 +53,7 @@ let clock = new Date();
 const now = () => clock;
 const gateway = new FakeGateway();
 const config: PaymentsConfig = {
+  method: "gateway",
   gateway,
   merchantId: MERCHANT_ID,
   signatureKey: SIGNATURE_KEY,
@@ -410,7 +411,10 @@ describe("AC-M07 checkout (BR-PAY-02/03)", () => {
   });
 
   it("answers 503 when Midtrans is not configured", async () => {
-    const bare = createTestApp(db, undefined, now);
+    const bare = createTestApp(db, undefined, now, {
+      ...config,
+      gateway: null,
+    });
     const b = await newBooking();
     const response = await request(bare)
       .post(`/api/v1/bookings/${b.id}/invoices/dp/checkout`)

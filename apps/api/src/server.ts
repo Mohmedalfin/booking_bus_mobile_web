@@ -3,12 +3,14 @@ import { loadEnv } from "./config/env.js";
 import { createDatabase } from "./db/client.js";
 import { logger } from "./common/logger.js";
 import { createMidtransGateway } from "./integrations/midtrans/midtrans.client.js";
+import { createBucketProofStorage } from "./integrations/storage/proof-storage.js";
 import { registerApiRoutes } from "./routes.js";
 
 const env = loadEnv();
 const db = createDatabase(env);
 // env.ts guarantees the server key, signature key and merchant ID are set together.
 const payments = {
+  method: env.PAYMENT_METHOD,
   gateway: env.MIDTRANS_SERVER_KEY
     ? createMidtransGateway({ serverKey: env.MIDTRANS_SERVER_KEY })
     : null,
@@ -17,8 +19,14 @@ const payments = {
   clientKey: env.MIDTRANS_CLIENT_KEY ?? null,
   finishUrl: env.PAYMENT_FINISH_REDIRECT_URL ?? null,
 };
-if (!payments.gateway)
+if (payments.method === "gateway" && !payments.gateway)
   logger.warn("Midtrans belum dikonfigurasi; endpoint pembayaran menjawab 503");
+const proofs = {
+  storage: db.proofBucket ? createBucketProofStorage(db.proofBucket) : null,
+  graceMinutes: env.MANUAL_PROOF_GRACE_MINUTES,
+};
+if (payments.method === "manual" && !proofs.storage)
+  logger.warn("PROOF_STORAGE_BUCKET belum diisi; unggah bukti menjawab 503");
 const app = createApp({
   origins: env.CORS_ORIGINS,
   checkDatabase: db.checkReady,
@@ -27,6 +35,7 @@ const app = createApp({
       firestore: db.firestore,
       auth: db.auth,
       payments,
+      proofs,
     }),
 });
 const server = app.listen(env.PORT, () => {

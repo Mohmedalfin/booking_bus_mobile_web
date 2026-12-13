@@ -5,6 +5,8 @@ import {
   createPaymentsService,
   type PaymentsConfig,
 } from "./payments.service.js";
+import { createProofsController } from "./proofs.controller.js";
+import { createProofsService, type ProofsConfig } from "./proofs.service.js";
 
 /**
  * M07 routers. The customer router relies on the `/bookings` auth chain mounted by the
@@ -14,9 +16,14 @@ export function createPaymentsRouters(deps: {
   firestore: Firestore;
   now: () => Date;
   payments: PaymentsConfig;
+  proofs: ProofsConfig;
 }) {
   const payments = createPaymentsController(
     createPaymentsService(deps.firestore, deps.now, deps.payments),
+  );
+
+  const proofs = createProofsController(
+    createProofsService(deps.firestore, deps.now, deps.payments, deps.proofs),
   );
 
   const webhookRouter = Router();
@@ -33,7 +40,17 @@ export function createPaymentsRouters(deps: {
     payments.refreshInvoice,
   );
 
+  customerRouter.post(
+    "/bookings/:bookingId/invoices/:kind/proofs",
+    proofs.upload,
+  );
+  customerRouter.get("/bookings/:bookingId/proofs", proofs.listOwn);
+
   const adminRouter = Router();
+  adminRouter.get("/payment-proofs", proofs.list);
+  adminRouter.get("/payment-proofs/:proofId/file", proofs.file);
+  adminRouter.post("/payment-proofs/:proofId/approve", proofs.approve);
+  adminRouter.post("/payment-proofs/:proofId/reject", proofs.reject);
   adminRouter.get("/bookings/:bookingId/payments", payments.getPayments);
   adminRouter.post(
     "/bookings/:bookingId/invoices/:kind/refresh-status",
