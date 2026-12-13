@@ -14,13 +14,6 @@
       { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "holdExpiresAt", "order": "ASCENDING" } ] },
     { "collectionGroup": "refunds", "queryScope": "COLLECTION", "fields": [
       { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "refundedWibDate", "order": "ASCENDING" } ] },
-    { "collectionGroup": "fleetSlots", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "busId", "order": "ASCENDING" }, { "fieldPath": "state", "order": "ASCENDING" },
-      { "fieldPath": "occupiedStart", "order": "ASCENDING" }, { "fieldPath": "occupiedEnd", "order": "ASCENDING" } ] },
-    { "collectionGroup": "fleetSlots", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "monthKeys", "arrayConfig": "CONTAINS" }, { "fieldPath": "busId", "order": "ASCENDING" } ] },
-    { "collectionGroup": "fleetSlots", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "state", "order": "ASCENDING" }, { "fieldPath": "holdExpiresAt", "order": "ASCENDING" } ] },
     { "collectionGroup": "invoices", "queryScope": "COLLECTION", "fields": [
       { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "dueAt", "order": "ASCENDING" } ] },
     { "collectionGroup": "paymentAttempts", "queryScope": "COLLECTION", "fields": [

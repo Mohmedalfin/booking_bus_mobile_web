@@ -339,18 +339,25 @@ describe("AC-M05-02/05 atomic submit", () => {
     const booking = (
       await db.firestore.collection(COLLECTIONS.bookings).doc(data.id).get()
     ).data();
-    const slot = (
-      await db.firestore
-        .collection(COLLECTIONS.fleetSlots)
-        .doc(booking?.slotId)
-        .get()
-    ).data();
-    expect(slot).toMatchObject({ state: "HOLD", bookingId: data.id, busId });
+    // Every WIB date of the occupied interval is a HOLD busDays document (laporan).
+    const dayDocs = await Promise.all(
+      (booking?.busDayIds as string[]).map((id) =>
+        db.firestore.collection(COLLECTIONS.busDays).doc(id).get(),
+      ),
+    );
+    expect(dayDocs.length).toBeGreaterThan(0);
+    for (const day of dayDocs) {
+      expect(day.data()).toMatchObject({
+        state: "HOLD",
+        bookingId: data.id,
+        busId,
+      });
+    }
     // Occupied interval = trip + 60 min buffers (BR-SCH-01).
-    expect(slot?.occupiedStart.toMillis()).toBe(
+    expect(booking?.occupied.start.toMillis()).toBe(
       new Date(data.trip.start).getTime() - HOUR,
     );
-    expect(slot?.occupiedEnd.toMillis()).toBe(
+    expect(booking?.occupied.end.toMillis()).toBe(
       new Date(data.trip.end).getTime() + HOUR,
     );
     expect(await guardVersion(db, busId)).toBe(2);
@@ -430,11 +437,11 @@ describe("AC-M05-02/05 atomic submit", () => {
     const stale = await post({ ...base, expected: quote.expected });
     expect(stale.status).toBe(409);
     expect(stale.body.error.code).toBe("RESOURCE_CHANGED");
-    const slots = await db.firestore
-      .collection(COLLECTIONS.fleetSlots)
+    const days = await db.firestore
+      .collection(COLLECTIONS.busDays)
       .where("busId", "==", busId)
       .get();
-    expect(slots.empty).toBe(true);
+    expect(days.empty).toBe(true);
   });
 });
 
@@ -465,11 +472,13 @@ describe("AC-M06-03 concurrency on one bus", () => {
         .every((r) => r.body.error.code === "SCHEDULE_CONFLICT"),
     ).toBe(true);
     const holds = await db.firestore
-      .collection(COLLECTIONS.fleetSlots)
+      .collection(COLLECTIONS.busDays)
       .where("busId", "==", busId)
       .where("state", "==", "HOLD")
       .get();
-    expect(holds.size).toBe(1);
+    // All held days belong to the single winning booking.
+    expect(holds.size).toBeGreaterThan(0);
+    expect(new Set(holds.docs.map((d) => d.get("bookingId"))).size).toBe(1);
   });
 
   it("submit racing a maintenance block: exactly one wins", async () => {
@@ -499,13 +508,15 @@ describe("AC-M06-03 concurrency on one bus", () => {
     expect([booking.status, maintenance.status].sort()).toEqual([201, 409]);
   });
 
-  it("respects buffers but lets back-to-back trips outside the buffers through", async () => {
+  it("occupies whole WIB dates, with policy buffers counted into the dates", async () => {
     const busId = await newBus();
     await submitOk(tripInput(busId, 10, 6, 10, 12));
-    // 12:00 + 60 min buffer meets 14:00 − 60 min buffer exactly: touching, not overlapping.
-    expect((await submit(tripInput(busId, 10, 14, 10, 20))).status).toBe(201);
-    const inside = await submit(tripInput(busId, 10, 13, 10, 20));
-    expect(inside.status).toBe(409);
+    // One bus per WIB date (busDays): different hours on the same date still conflict.
+    expect((await submit(tripInput(busId, 10, 14, 10, 20))).status).toBe(409);
+    // 00:00 minus the 60 min buffer reaches back into the 10th → conflict.
+    expect((await submit(tripInput(busId, 11, 0, 11, 8))).status).toBe(409);
+    // 02:00 minus the buffer stays on the 11th → free.
+    expect((await submit(tripInput(busId, 11, 2, 11, 8))).status).toBe(201);
   });
 });
 
@@ -540,14 +551,12 @@ describe("AC-M06-02 hold expiry (server clock)", () => {
         ["AWAITING_DP", "CUSTOMER"],
         ["EXPIRED", "SYSTEM"],
       ]);
-      const slot = await db.firestore
-        .collection(COLLECTIONS.fleetSlots)
+      // Expiry frees the bus: the booking's busDays are deleted (laporan).
+      const days = await db.firestore
+        .collection(COLLECTIONS.busDays)
         .where("bookingId", "==", first.id)
         .get();
-      expect(slot.docs[0].data()).toMatchObject({
-        state: "RELEASED",
-        releaseReason: "EXPIRED",
-      });
+      expect(days.empty).toBe(true);
     } finally {
       clock = realClock;
     }
@@ -782,10 +791,12 @@ describe("AC-M05-08 trip start and completion", () => {
         hasOpenReconciliation: false,
       },
     });
-    await db.firestore
-      .collection(COLLECTIONS.fleetSlots)
-      .doc(doc.get("slotId"))
-      .update({ state: "ALLOCATED", holdExpiresAt: null });
+    for (const dayId of doc.get("busDayIds") as string[]) {
+      await db.firestore
+        .collection(COLLECTIONS.busDays)
+        .doc(dayId)
+        .update({ state: "ALLOCATED", holdExpiresAt: null });
+    }
     return {
       busId,
       id: booking.id as string,
@@ -972,7 +983,7 @@ describe("AC-M06-01/04 availability, calendar and maintenance", () => {
 
     const release = await request(app)
       .post(
-        `/api/v1/admin/buses/${busId}/maintenance/${block.body.data.slotId}/release`,
+        `/api/v1/admin/buses/${busId}/maintenance/${block.body.data.maintenanceId}/release`,
       )
       .set(admin)
       .send({ reason: "Selesai" });
@@ -980,7 +991,7 @@ describe("AC-M06-01/04 availability, calendar and maintenance", () => {
     expect((await submit(tripInput(busId, 16, 6, 16, 18))).status).toBe(201);
   });
 
-  it("a slot spanning two WIB months appears in both monthly calendars", async () => {
+  it("a trip spanning two WIB months appears in both monthly calendars", async () => {
     const busId = await newBus();
     // Find the next WIB month boundary at least 2 days ahead.
     let day = 3;

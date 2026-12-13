@@ -71,11 +71,16 @@ export function createScheduleController(service: ScheduleService) {
 
   const releaseMaintenance: RequestHandler = async (req, res) => {
     const busId = docId.parse(req.params.busId);
-    const slotId = docId.parse(req.params.slotId);
+    const maintenanceId = docId.parse(req.params.maintenanceId);
     const { reason } = releaseBody.parse(req.body);
     sendData(
       res,
-      await service.releaseMaintenance(busId, slotId, reason, actorOf(res)),
+      await service.releaseMaintenance(
+        busId,
+        maintenanceId,
+        reason,
+        actorOf(res),
+      ),
     );
   };
 

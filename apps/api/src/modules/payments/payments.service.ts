@@ -19,7 +19,7 @@ import {
 } from "../../db/collections.js";
 import {
   bookingSchema,
-  fleetSlotSchema,
+  busDaySchema,
   invoiceSchema,
   paymentAttemptSchema,
   paymentEventSchema,
@@ -47,12 +47,12 @@ import {
 import {
   closeInvoice,
   readBookingBundle,
-  releaseSlot,
   writeTransition,
   type InvoiceDoc,
 } from "../bookings/lifecycle.js";
 import {
   bumpScheduleGuard,
+  deleteOwnedDays,
   readScheduleGuard,
 } from "../scheduling/schedule-guard.js";
 import { writeAudit } from "../security/audit.js";
@@ -427,13 +427,13 @@ export function createPaymentsService(
         else if (booking.status === "EXPIRED" || invoice.status === "EXPIRED")
           reason = "LATE_PAYMENT";
         else if (isDp) {
-          const slot = bundle!.slot;
-          // D7: valid only when the provider settled before the hold deadline and the
-          // hold still belongs to this booking.
+          const days = bundle!.days;
+          // D7: valid only when the provider settled before the hold deadline and every
+          // held day still belongs to this booking.
           if (
             booking.status !== "AWAITING_DP" ||
-            slot.state !== "HOLD" ||
-            slot.bookingId !== bookingRef.id ||
+            days.length !== booking.busDayIds.length ||
+            days.some((day) => day.data.state !== "HOLD") ||
             paidAt.getTime() >= booking.holdExpiresAt.toMillis()
           )
             reason = "LATE_PAYMENT";
@@ -534,8 +534,9 @@ export function createPaymentsService(
               reason: "Batas pembayaran DP terlewati",
               patch: { paymentSummary: summary },
             });
-            if (bundle.slot.state === "HOLD")
-              releaseSlot(tx, bundle.slotRef, bundle.slot, "EXPIRED", at);
+            deleteOwnedDays(tx, bundle.days, { bookingId: bookingRef.id }, [
+              "HOLD",
+            ]);
             closeInvoice(tx, invoiceRef, invoice, "EXPIRED", at);
             bumpScheduleGuard(tx, guard, at, input.correlationId);
           } else {
@@ -596,16 +597,18 @@ export function createPaymentsService(
             reason: "DP terverifikasi Midtrans",
             patch: { paymentSummary: summary },
           });
-          tx.set(
-            bundle.slotRef,
-            fleetSlotSchema.parse({
-              ...bundle.slot,
-              state: "ALLOCATED",
-              holdExpiresAt: null,
-              updatedAt: stamp,
-              version: bundle.slot.version + 1,
-            }),
-          );
+          for (const day of bundle.days) {
+            tx.set(
+              day.ref,
+              busDaySchema.parse({
+                ...day.data,
+                state: "ALLOCATED",
+                holdExpiresAt: null,
+                updatedAt: stamp,
+                version: day.data.version + 1,
+              }),
+            );
+          }
           const balance = booking.pricingSnapshot.balanceAmount;
           if (!balanceExists && balance > 0) {
             tx.create(

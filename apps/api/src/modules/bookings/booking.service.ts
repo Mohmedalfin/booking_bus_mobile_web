@@ -27,8 +27,10 @@ import {
 } from "../../db/transaction.js";
 import {
   bumpScheduleGuard,
-  prepareSlotPlacement,
+  deleteOwnedDays,
+  prepareDayPlacement,
   readScheduleGuard,
+  settleDaysAfterTrip,
 } from "../scheduling/schedule-guard.js";
 import { writeAudit } from "../security/audit.js";
 import { decodeCursor, encodeCursor } from "../security/pagination.js";
@@ -43,7 +45,6 @@ import {
   isHoldLapsed,
   prepareExpiry,
   readBookingBundle,
-  releaseSlot,
   writeTransition,
 } from "./lifecycle.js";
 
@@ -100,7 +101,7 @@ export function createBookingService(firestore: Firestore, now: () => Date) {
     },
 
     /**
-     * BR-ST-01 / BR-BKG-06: booking AWAITING_DP + snapshots + HOLD slot + DP invoice +
+     * BR-ST-01 / BR-BKG-06: booking AWAITING_DP + snapshots + HOLD busDays + DP invoice +
      * history + audit + idempotency record in ONE transaction that also bumps the
      * bus guard, so two parallel submits for overlapping periods always contend.
      */
@@ -162,19 +163,18 @@ export function createBookingService(firestore: Firestore, now: () => Date) {
           }
 
           const bookingRef = bookings.doc();
-          const placement = await prepareSlotPlacement(firestore, tx, {
+          const placement = await prepareDayPlacement(firestore, tx, {
             busId: input.busId,
             occupied: evaluation.occupied,
             now: at,
             correlationId,
           });
           const expiries = [];
-          for (const stale of placement.staleHolds) {
-            if (!stale.data.bookingId) continue;
+          for (const staleBookingId of placement.staleBookingIds) {
             const expiry = await prepareExpiry(
               firestore,
               tx,
-              stale.data.bookingId,
+              staleBookingId,
               at,
             );
             if (expiry) expiries.push(expiry);
@@ -206,14 +206,14 @@ export function createBookingService(firestore: Firestore, now: () => Date) {
           // ---- write phase ----
           for (const expiry of expiries) expiry.apply(correlationId);
           const holdExpiresAt = Timestamp.fromDate(evaluation.holdExpiresAt);
-          const slotRef = placement.commit({
+          const busDayIds = placement.commit({
             kind: "BOOKING",
             state: "HOLD",
             bookingId: bookingRef.id,
+            maintenanceId: null,
             holdExpiresAt,
             reason: null,
             createdBy: customerUid,
-            trip: evaluation.trip,
           });
           const stamp = Timestamp.fromDate(at);
           const p = evaluation.pricing;
@@ -234,7 +234,11 @@ export function createBookingService(firestore: Firestore, now: () => Date) {
             destination: input.destination,
             notes: input.notes,
             busId: input.busId,
-            slotId: slotRef.id,
+            occupied: {
+              start: Timestamp.fromDate(evaluation.occupied.start),
+              end: Timestamp.fromDate(evaluation.occupied.end),
+            },
+            busDayIds,
             holdExpiresAt,
             balanceDueAt: Timestamp.fromDate(evaluation.balanceDueAt),
             contactSnapshot: {
@@ -358,7 +362,7 @@ export function createBookingService(firestore: Firestore, now: () => Date) {
                 busId: input.busId,
                 total: p.total,
                 dpAmount: p.dpAmount,
-                slotId: slotRef.id,
+                busDays: busDayIds.length,
               },
               correlationId,
             },
@@ -436,8 +440,7 @@ export function createBookingService(firestore: Firestore, now: () => Date) {
             },
           },
         });
-        if (bundle.slot.state === "HOLD")
-          releaseSlot(tx, bundle.slotRef, bundle.slot, "CANCELLED", at);
+        deleteOwnedDays(tx, bundle.days, { bookingId }, ["HOLD"]);
         if (bundle.invoice)
           closeInvoice(tx, bundle.invoiceRef, bundle.invoice, "VOID", at);
         bumpScheduleGuard(tx, guard, at, actor.correlationId);
@@ -472,17 +475,14 @@ export function createBookingService(firestore: Firestore, now: () => Date) {
 
     /** BR-SCH-05 job: persists lapsed holds; safe to run concurrently with any writer. */
     async sweepExpiredHolds(limit: number, correlationId: string) {
-      const snapshot = await firestore
-        .collection(COLLECTIONS.fleetSlots)
-        .where("state", "==", "HOLD")
+      const snapshot = await bookings
+        .where("status", "==", "AWAITING_DP")
         .where("holdExpiresAt", "<=", Timestamp.fromDate(now()))
         .limit(limit)
         .get();
       let expired = 0;
       for (const doc of snapshot.docs) {
-        const bookingId = doc.get("bookingId") as string | null;
-        if (bookingId && (await expireBooking(bookingId, correlationId)))
-          expired += 1;
+        if (await expireBooking(doc.id, correlationId)) expired += 1;
       }
       return { scanned: snapshot.size, expired };
     },
@@ -509,9 +509,12 @@ export function createBookingService(firestore: Firestore, now: () => Date) {
           throw refuse("BALANCE_UNPAID", "Pelunasan belum diterima");
         const bundle = await readBookingBundle(firestore, tx, ref, booking);
         const guard = await readScheduleGuard(firestore, tx, booking.busId);
-        if (bundle.slot.state !== "ALLOCATED")
+        if (
+          bundle.days.length !== booking.busDayIds.length ||
+          bundle.days.some((day) => day.data.state !== "ALLOCATED")
+        )
           throw refuse("SLOT_NOT_ALLOCATED", "Alokasi bus tidak sah");
-        if (at.getTime() < bundle.slot.occupiedStart.toMillis())
+        if (at.getTime() < booking.occupied.start.toMillis())
           throw refuse("TOO_EARLY", "Belum waktunya berangkat");
         if (guard.data.activeTrip)
           throw refuse("BUS_ON_TRIP", "Bus masih dalam perjalanan lain");
@@ -530,9 +533,8 @@ export function createBookingService(firestore: Firestore, now: () => Date) {
         bumpScheduleGuard(tx, guard, at, actor.correlationId, {
           activeTrip: {
             bookingId,
-            slotId: booking.slotId,
             startedAt: Timestamp.fromDate(at),
-            plannedOccupiedEnd: bundle.slot.occupiedEnd,
+            plannedOccupiedEnd: booking.occupied.end,
           },
         });
         writeAudit(
@@ -554,7 +556,7 @@ export function createBookingService(firestore: Firestore, now: () => Date) {
       });
     },
 
-    /** BR-ST-07: IN_PROGRESS → COMPLETED; frees the bus (guard.activeTrip) and closes the slot. */
+    /** BR-ST-07: IN_PROGRESS → COMPLETED; frees the bus (guard.activeTrip) and settles the busDays. */
     async completeTrip(
       bookingId: string,
       expectedVersion: number,
@@ -589,12 +591,7 @@ export function createBookingService(firestore: Firestore, now: () => Date) {
           at,
           patch: { actualEnd: Timestamp.fromDate(at) },
         });
-        const stamp = Timestamp.fromDate(at);
-        tx.update(bundle.slotRef, {
-          state: "COMPLETED",
-          updatedAt: stamp,
-          version: bundle.slot.version + 1,
-        });
+        settleDaysAfterTrip(tx, bundle.days, bookingId, at);
         bumpScheduleGuard(tx, guard, at, actor.correlationId, {
           activeTrip:
             guard.data.activeTrip?.bookingId === bookingId

@@ -13,7 +13,8 @@ export const COLLECTIONS = {
   settings: "settings",
   bookings: "bookings",
   scheduleGuards: "scheduleGuards",
-  fleetSlots: "fleetSlots",
+  busDays: "busDays",
+  maintenance: "maintenance",
   invoices: "invoices",
   paymentAttempts: "paymentAttempts",
   paymentEvents: "paymentEvents",
@@ -59,6 +60,10 @@ const sha256 = (value: string) =>
 
 export const tariffDocId = (packageId: string, busId: string) =>
   `${assertIdSegment(packageId, "packageId")}_${assertIdSegment(busId, "busId")}`;
+
+/** busDays/{busId}_{YYYY-MM-DD}: one document per bus per WIB date (laporan jurnal). */
+export const busDayDocId = (busId: string, date: string) =>
+  `${assertIdSegment(busId, "busId")}_${date}`;
 
 export const invoiceDocId = (bookingId: string, kind: "DP" | "BALANCE") =>
   `${assertIdSegment(bookingId, "bookingId")}_${kind}`;

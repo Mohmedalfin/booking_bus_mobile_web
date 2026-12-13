@@ -2,7 +2,8 @@ import { Timestamp } from "firebase-admin/firestore";
 import { describe, expect, it } from "vitest";
 import {
   busSchema,
-  fleetSlotSchema,
+  busDaySchema,
+  maintenanceSchema,
   paymentReceiptSchema,
   paymentSummarySchema,
   pricingSnapshotSchema,
@@ -84,46 +85,71 @@ describe("schema invariants (DB-AC-04)", () => {
       busSchema.safeParse({ ...bus, facilities: ["AC", "ac"] }).success,
     ).toBe(false);
   });
-  it("enforces fleet slot shape", () => {
-    const slot = {
+  it("enforces busDays shape", () => {
+    const day = {
       busId: "bus1",
+      date: "2026-12-12",
+      monthKey: "2026-12",
       kind: "BOOKING",
       state: "HOLD",
       bookingId: "bk1",
-      trip: {
-        start: ts("2026-12-12T01:00:00Z"),
-        end: ts("2026-12-12T10:00:00Z"),
-      },
-      occupiedStart: ts("2026-12-12T00:00:00Z"),
-      occupiedEnd: ts("2026-12-12T11:00:00Z"),
+      maintenanceId: null,
       holdExpiresAt: ts("2026-12-10T02:00:00Z"),
-      monthKeys: ["2026-12"],
       reason: null,
-      releasedAt: null,
-      releaseReason: null,
       createdBy: "uid1",
       ...meta,
     };
-    expect(fleetSlotSchema.safeParse(slot).success).toBe(true);
+    expect(busDaySchema.safeParse(day).success).toBe(true);
     expect(
-      fleetSlotSchema.safeParse({ ...slot, holdExpiresAt: null }).success,
+      busDaySchema.safeParse({ ...day, holdExpiresAt: null }).success,
+    ).toBe(false);
+    expect(busDaySchema.safeParse({ ...day, bookingId: null }).success).toBe(
+      false,
+    );
+    expect(
+      busDaySchema.safeParse({ ...day, monthKey: "2027-01" }).success,
     ).toBe(false);
     expect(
-      fleetSlotSchema.safeParse({ ...slot, bookingId: null }).success,
-    ).toBe(false);
-    expect(
-      fleetSlotSchema.safeParse({
-        ...slot,
-        occupiedStart: ts("2026-12-12T02:00:00Z"),
-      }).success,
-    ).toBe(false);
-    expect(
-      fleetSlotSchema.safeParse({
-        ...slot,
+      busDaySchema.safeParse({
+        ...day,
         kind: "MAINTENANCE",
         bookingId: null,
+        maintenanceId: null,
         state: "BLOCKED",
+        holdExpiresAt: null,
       }).success,
+    ).toBe(false);
+    expect(
+      busDaySchema.safeParse({
+        ...day,
+        kind: "MAINTENANCE",
+        bookingId: null,
+        maintenanceId: "m1",
+        state: "BLOCKED",
+        holdExpiresAt: null,
+        reason: "Servis",
+      }).success,
+    ).toBe(true);
+  });
+  it("enforces maintenance record shape", () => {
+    const record = {
+      busId: "bus1",
+      period: {
+        start: ts("2026-12-12T01:00:00Z"),
+        end: ts("2026-12-14T10:00:00Z"),
+      },
+      dayIds: ["bus1_2026-12-12"],
+      reason: "Servis",
+      status: "ACTIVE",
+      endedAt: null,
+      endedBy: null,
+      endReason: null,
+      createdBy: "uid1",
+      ...meta,
+    };
+    expect(maintenanceSchema.safeParse(record).success).toBe(true);
+    expect(
+      maintenanceSchema.safeParse({ ...record, status: "ENDED" }).success,
     ).toBe(false);
   });
   it("keeps the payment ledger identities (BR-PAY-18)", () => {

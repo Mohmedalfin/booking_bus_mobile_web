@@ -762,5 +762,20 @@ tahap berikutnya integrasi Admin Web + Flutter terhadap kontrak yang sama.
 Developer memutuskan sistem mengikuti laporan jurnal (DEC-15): pembayaran manual ON dan Midtrans OFF default,
 jadwal `busDays`, web admin Flutter Web. Rencana, desain, dan gate ada di
 `docs/features/shared/ph-06b-penyelarasan-laporan.md`. Urutan: 06B-1 busDays → 06B-2 pembayaran manual →
-06B-3 App Check/penjadwal (butuh izin cloud) → 06B-4 klien → 06B-5 black box. **Status: rencana disetujui,
-implementasi belum dimulai.**
+06B-3 App Check/penjadwal (butuh izin cloud) → 06B-4 klien → 06B-5 black box. **Status: rencana disetujui;
+06B-1 selesai (lihat bawah), 06B-2 s/d 06B-5 belum.**
+
+**PH-06B-1 — jadwal `busDays` (13 Des 2026).** Koleksi `busDays/{busId}_{YYYY-MM-DD}` + `maintenance` menggantikan
+`fleetSlots`; `scheduleGuards` dipertahankan (kontensi per bus dan `activeTrip`). Booking menyimpan `occupied` dan
+`busDayIds` (bukan `slotId`); expiry/cancel menghapus hari milik booking; selesai perjalanan menandai hari ≤ hari ini
+`COMPLETED` dan menghapus sisanya; sweep expiry kini membaca `bookings` (status, holdExpiresAt). Respons
+maintenance memakai `maintenanceId`; kalender `/admin/schedule` satu entri per bus per tanggal. 3 index `fleetSlots`
+dihapus (total 22), tidak ada index baru. Batas teknis 60 hari per penempatan.
+
+| Bukti (container, Node 24.12.0) | Hasil |
+| --- | --- |
+| `npm run lint`, `typecheck`, `build`, `format:check` | PASS |
+| `npm test` (tanpa emulator) | PASS 111/111 (skema busDays/maintenance, aturan blokir) |
+| Suite emulator `--only auth,firestore` | PASS 154/154, diulang 3/3 (10 submit paralel → 1 menang; maintenance vs HOLD; hold kedaluwarsa ditimpa; lintas bulan; batas 60 hari; semua modul booking/payment/laporan) |
+
+Konsekuensi bisnis: satu bus hanya untuk satu booking per tanggal WIB (sesuai laporan). Belum: uji cloud, 06B-2 dst.

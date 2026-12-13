@@ -12,6 +12,7 @@ import {
 } from "./common.js";
 import { dpRuleSchema } from "./policy.js";
 import { feeBasisSchema } from "./catalog.js";
+import { MAX_BUS_DAYS } from "./scheduling.js";
 
 export const bookingStatusSchema = z.enum([
   "AWAITING_DP",
@@ -137,7 +138,9 @@ export const bookingSchema = z
     destination: text(500),
     notes: optionalText(2000),
     busId: docIdSchema,
-    slotId: docIdSchema,
+    /** Occupied interval (trip + policy buffers); busDays keys are derived from it. */
+    occupied: intervalSchema,
+    busDayIds: z.array(z.string().min(1).max(220)).min(1).max(MAX_BUS_DAYS),
     holdExpiresAt: timestampSchema,
     balanceDueAt: timestampSchema.nullable(),
     contactSnapshot: z.strictObject({

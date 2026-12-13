@@ -6,7 +6,7 @@ import { COLLECTIONS } from "../../src/db/collections.js";
 import { runDomainTransaction } from "../../src/db/transaction.js";
 import {
   newScheduleGuard,
-  prepareSlotPlacement,
+  prepareDayPlacement,
 } from "../../src/modules/scheduling/schedule-guard.js";
 import type { Interval } from "../../src/common/wib-time.js";
 
@@ -63,7 +63,7 @@ export function placeHold(
   return runDomainTransaction(
     db.firestore,
     async (tx) => {
-      const placement = await prepareSlotPlacement(db.firestore, tx, {
+      const placement = await prepareDayPlacement(db.firestore, tx, {
         busId: input.busId,
         occupied: input.occupied,
         now: input.now,
@@ -73,13 +73,13 @@ export function placeHold(
         kind: "BOOKING",
         state: "HOLD",
         bookingId,
+        maintenanceId: null,
         holdExpiresAt: Timestamp.fromMillis(
           input.now.getTime() + (input.holdMinutes ?? 60) * 60_000,
         ),
         reason: null,
         createdBy: "emulator-test",
-        trip: input.occupied,
-      }).id;
+      })[0]!;
     },
     { maxAttempts: input.maxAttempts ?? 25 },
   );
@@ -92,7 +92,7 @@ export function placeMaintenance(
   return runDomainTransaction(
     db.firestore,
     async (tx) => {
-      const placement = await prepareSlotPlacement(db.firestore, tx, {
+      const placement = await prepareDayPlacement(db.firestore, tx, {
         ...input,
         correlationId: `maintenance-${randomUUID()}`,
       });
@@ -100,19 +100,19 @@ export function placeMaintenance(
         kind: "MAINTENANCE",
         state: "BLOCKED",
         bookingId: null,
+        maintenanceId: `test-maintenance-${randomUUID()}`,
         holdExpiresAt: null,
         reason: "Servis berkala (uji)",
         createdBy: "emulator-test",
-        trip: input.occupied,
-      }).id;
+      })[0]!;
     },
     { maxAttempts: 25 },
   );
 }
 
-export async function slotsOf(db: TestDatabase, busId: string) {
+export async function daysOf(db: TestDatabase, busId: string) {
   const snapshot = await db.firestore
-    .collection(COLLECTIONS.fleetSlots)
+    .collection(COLLECTIONS.busDays)
     .where("busId", "==", busId)
     .get();
   return snapshot.docs.map((doc) => doc.data());

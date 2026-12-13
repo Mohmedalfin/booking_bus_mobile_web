@@ -57,6 +57,18 @@ export function countCalendarWibDays(interval: Interval): number {
   return last - first + 1;
 }
 
+/** WIB calendar dates ("YYYY-MM-DD") touched by [start, end), in order (busDays keys). */
+export function wibDatesTouched(interval: Interval): string[] {
+  assertInterval(interval);
+  const first = wibDayIndex(interval.start.getTime());
+  const last = wibDayIndex(interval.end.getTime() - 1);
+  const dates: string[] = [];
+  for (let index = first; index <= last; index += 1) {
+    dates.push(new Date(index * DAY_MS).toISOString().slice(0, 10));
+  }
+  return dates;
+}
+
 /** WIB months touched by [start, end), used by the monthly calendar query. */
 export function wibMonthKeys(interval: Interval): string[] {
   assertInterval(interval);

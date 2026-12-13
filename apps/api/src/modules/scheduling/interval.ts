@@ -2,8 +2,6 @@ import { assertInterval, type Interval } from "../../common/wib-time.js";
 
 const MINUTE_MS = 60 * 1000;
 
-export const BLOCKING_SLOT_STATES = ["HOLD", "ALLOCATED", "BLOCKED"] as const;
-
 /** BR-SCH-01: occupied interval adds the policy buffer exactly once on each side. */
 export function occupiedInterval(
   trip: Interval,
@@ -29,13 +27,17 @@ export function occupiedInterval(
 export const overlaps = (a: Interval, b: Interval): boolean =>
   a.start.getTime() < b.end.getTime() && b.start.getTime() < a.end.getTime();
 
-/** A HOLD whose deadline has passed no longer blocks reads or new writers (BR-SCH-05). */
-export function isSlotBlocking(
-  slot: { state: string; holdExpiresAt?: Date | null },
+/**
+ * A busDays document blocks the bus when it is a live HOLD, an ALLOCATED booking day
+ * or a BLOCKED maintenance day. A HOLD past its deadline no longer blocks reads or
+ * new writers (BR-SCH-05); COMPLETED days are history.
+ */
+export function isDayBlocking(
+  day: { state: string; holdExpiresAt?: Date | null },
   now: Date,
 ): boolean {
-  if (slot.state === "HOLD") {
-    return !!slot.holdExpiresAt && slot.holdExpiresAt.getTime() > now.getTime();
+  if (day.state === "HOLD") {
+    return !!day.holdExpiresAt && day.holdExpiresAt.getTime() > now.getTime();
   }
-  return slot.state === "ALLOCATED" || slot.state === "BLOCKED";
+  return day.state === "ALLOCATED" || day.state === "BLOCKED";
 }

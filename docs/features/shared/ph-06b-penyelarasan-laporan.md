@@ -3,7 +3,7 @@
 | Atribut   | Keterangan |
 | --------- | ---------- |
 | Fase      | PH-06B (setelah backend P0 PH-02–06, sebelum PH-07/08) |
-| Status    | **Disetujui developer 13 Des 2026 — belum diimplementasikan** |
+| Status    | **Disetujui developer 13 Des 2026. 06B-1 (busDays) selesai: backend PASS. 06B-2 s/d 06B-5 belum dikerjakan** |
 | Alasan    | Laporan PP "Implementasi dan Pengembangan Sistem Informasi Booking Bus Pariwisata Multi-Platform" akan dipublikasi sebagai jurnal; sistem dan klaim laporan harus sama dan terbukti teruji |
 | Referensi | Laporan F-01–F-10, NF-01–05, Tabel 4.1 (20 test case); DEC-15; BR-PAY-16/17/20–24; BR-SCH-01/03/08/09; arsitektur §5 |
 
@@ -23,7 +23,7 @@
 
 | Langkah | Isi | Status akhir yang dilaporkan |
 | ------- | --- | ---------------------------- |
-| 06B-1 | `busDays`: jadwal per hari menggantikan `fleetSlots` (guard per bus tetap) | backend PASS (emulator) |
+| 06B-1 | `busDays`: jadwal per hari menggantikan `fleetSlots` (guard per bus tetap) | **backend PASS (emulator 154/154)** |
 | 06B-2 | Pembayaran manual + flag Midtrans OFF + `displayStatus` 4 tingkat | backend PASS (emulator + Storage emulator) |
 | 06B-3 | App Check (verifikasi server) dan penjadwal expiry | BLOCKED sampai izin Console/deploy |
 | 06B-4 | Klien: Flutter mobile dan Flutter Web admin terhadap API yang sama | uji klien |
