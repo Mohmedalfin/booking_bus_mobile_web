@@ -166,6 +166,48 @@ void main() {
       },
     );
 
+    for (final withAccount in [true, false]) {
+      testWidgets(
+        withAccount
+            ? 'layar unggah menampilkan rekening tujuan dari server'
+            : 'layar unggah memberi tahu bila rekening belum tersedia',
+        (tester) async {
+          final api = fakeApi((r) {
+            if (r.url.path.endsWith('/payment-instructions')) {
+              return withAccount
+                  ? ok({
+                      'bankName': 'Bank Uji',
+                      'accountNumber': '1234 567 890',
+                      'accountHolder': 'PO Mahendra Uji',
+                      'note': 'Cantumkan kode pesanan',
+                      'version': 1,
+                    })
+                  : okNull();
+            }
+            if (r.url.path.endsWith('/bookings/b1')) return ok(bookingJson());
+            if (r.url.path.endsWith('/bookings/b1/proofs')) {
+              return ok({'items': <Object>[]});
+            }
+            return null;
+          });
+          await openDetail(tester, api);
+          await tester.tap(find.text('Unggah bukti DP'));
+          await tester.pumpAndSettle();
+          if (withAccount) {
+            expect(find.text('Transfer ke Bank Uji'), findsOneWidget);
+            expect(find.text('1234 567 890'), findsOneWidget);
+            expect(find.text('a.n. PO Mahendra Uji'), findsOneWidget);
+            expect(find.text('Cantumkan kode pesanan'), findsOneWidget);
+          } else {
+            expect(
+              find.textContaining('Rekening tujuan belum tersedia'),
+              findsOneWidget,
+            );
+          }
+        },
+      );
+    }
+
     testWidgets(
       'pembatalan wajib alasan: kosong menahan dialog, terisi mengirim cancel',
       (tester) async {

@@ -11,3 +11,4 @@ export 'src/models/booking.dart';
 export 'src/models/catalog.dart';
 export 'src/models/payment.dart';
 export 'src/models/profile.dart';
+export 'src/models/catalog_admin.dart';

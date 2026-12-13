@@ -28,6 +28,7 @@
 | 06B-3 | App Check (verifikasi server) dan penjadwal expiry | BLOCKED sampai izin Console/deploy |
 | 06B-4 | Klien: Flutter mobile dan Flutter Web admin terhadap API yang sama | uji klien |
 | 06B-5 | Black box 20 test case pada klien, bukti/tangkapan layar asli untuk laporan | PASS/FAIL per kasus |
+| 06B-6 | Rekening tujuan transfer (API + layar), layar admin katalog/tarif/kebijakan | backend emulator PASS; klien tes + black box (TC-30–35) |
 
 Setiap langkah: uji nyata, commit, push. Tidak ada klaim "100%" tanpa hasil uji yang tercatat.
 
@@ -92,3 +93,20 @@ status PENDING_REVIEW → admin melihat daftar tinjauan → APPROVE atau REJECT(
 - Hari kalender lebih kasar daripada interval jam; tercatat sebagai batasan.
 - Midtrans OFF default: bukti sandbox PH-05 tetap berlaku untuk jalur gateway, tetapi bukan jalur utama.
 - Nilai grace tinjau produksi, TTL hold, dan buffer masih menunggu PO (tidak diisi nilai fiktif).
+
+## 8. 06B-6 — rekening tujuan dan layar admin katalog/tarif/kebijakan (13 Des 2026)
+
+Disetujui developer ("lanjut eksekusi") dengan opsi yang diusulkan: rekening sebagai pengaturan yang diedit admin.
+
+- **API baru:** `GET/PUT /admin/payment-instructions` (`expectedVersion` null saat pertama, audit
+  `paymentInstructions.update`) dan `GET /payment-instructions` (CUSTOMER). Dokumen `settings/paymentInstructions`
+  (`bankName`, `accountNumber` angka/spasi/hubung, `accountHolder`, `note`, `version`). **Tanpa nilai bawaan:** `null`
+  sampai admin mengisi; customer melihat "Rekening tujuan belum tersedia". Rules Firestore tetap deny-all.
+- **Admin (Flutter Web):** menu *Katalog* (kategori, paket, detail paket dengan tarif per bus + biaya tambahan; tarif
+  berversi lewat `expectedVersion`) dan *Pengaturan* (rekening, kebijakan aktif + "Buat versi baru" — versi lama
+  immutable; `cancellationRule` diteruskan apa adanya sampai DEC-06).
+- **Customer:** layar unggah bukti menampilkan rekening dari server.
+- **Batas:** klien tidak menghitung harga/DP; semua angka dari server. Nilai kebijakan dan rekening produksi berasal dari PO.
+  Belum ada: unggah foto paket, edit slug/kategori paket, nonaktifkan/hapus tarif selain `isActive`.
+- **Bukti:** emulator API 171/171; tes widget admin dan customer; black box TC-30–35
+  (`evidence/ph-06b-5/`).

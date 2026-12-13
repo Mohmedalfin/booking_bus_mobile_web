@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'api_client.dart';
 import 'models/booking.dart';
 import 'models/catalog.dart';
+import 'models/catalog_admin.dart';
 import 'models/payment.dart';
 import 'models/profile.dart';
 
@@ -160,6 +161,14 @@ class CustomerApi {
         },
       )).map,
     );
+  }
+
+  /// Rekening tujuan transfer; null bila admin belum mengisi.
+  Future<PaymentInstructions?> paymentInstructions() async {
+    final data = (await _client.get('/payment-instructions')).data;
+    return data == null
+        ? null
+        : PaymentInstructions.fromJson(data as Map<String, dynamic>);
   }
 
   Future<List<PaymentProof>> proofs(String bookingId) async =>

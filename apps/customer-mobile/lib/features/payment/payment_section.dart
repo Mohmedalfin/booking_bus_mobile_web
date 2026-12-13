@@ -231,9 +231,9 @@ class _UploadProofScreenState extends State<UploadProofScreen> {
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Nominal harus sama persis dengan invoice. Rekening tujuan diinformasikan oleh admin PO.',
-          ),
+          const Text('Nominal harus sama persis dengan invoice.'),
+          const SizedBox(height: 12),
+          const _BankInfo(),
           const SizedBox(height: 16),
           OutlinedButton.icon(
             onPressed: _busy ? null : _choose,
@@ -273,6 +273,83 @@ class _UploadProofScreenState extends State<UploadProofScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Rekening tujuan transfer dari server; admin PO yang mengisi (tidak ada nilai bawaan di klien).
+class _BankInfo extends StatefulWidget {
+  const _BankInfo();
+
+  @override
+  State<_BankInfo> createState() => _BankInfoState();
+}
+
+class _BankInfoState extends State<_BankInfo> {
+  Future<PaymentInstructions?>? _future;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _future ??= AppScope.of(context).api.paymentInstructions();
+  }
+
+  void _retry() {
+    final next = AppScope.of(context).api.paymentInstructions();
+    setState(() {
+      _future = next;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<PaymentInstructions?>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const LinearProgressIndicator();
+        }
+        if (snapshot.hasError) {
+          return Row(
+            children: [
+              const Expanded(
+                child: Text('Rekening tujuan belum dapat dimuat.'),
+              ),
+              TextButton(onPressed: _retry, child: const Text('Coba lagi')),
+            ],
+          );
+        }
+        final info = snapshot.data;
+        if (info == null) {
+          return const Text(
+            'Rekening tujuan belum tersedia. Hubungi admin PO sebelum mentransfer.',
+          );
+        }
+        return Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            // SelectionArea: nomor rekening dapat disalin dan tetap terbaca pembaca layar.
+            child: SelectionArea(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Transfer ke ${info.bankName}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  Text(
+                    info.accountNumber,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  Text('a.n. ${info.accountHolder}'),
+                  if (info.note != null) Text(info.note!),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

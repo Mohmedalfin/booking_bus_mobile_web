@@ -5,6 +5,8 @@ import '../../core/app_scope.dart';
 import '../bookings/bookings_screen.dart';
 import '../calendar/calendar_screen.dart';
 import '../dashboard/dashboard_screen.dart';
+import '../catalog/catalog_screen.dart';
+import '../settings/settings_screen.dart';
 import '../fleet/fleet_screen.dart';
 import '../payments/payments_screen.dart';
 import '../reconciliation/reconciliation_screen.dart';
@@ -35,8 +37,10 @@ class _AdminShellState extends State<AdminShell> {
     _Section('Pesanan', Icons.receipt_long_outlined, BookingsScreen.new),
     _Section('Kalender', Icons.calendar_month_outlined, CalendarScreen.new),
     _Section('Armada', Icons.directions_bus_outlined, FleetScreen.new),
+    _Section('Katalog', Icons.map_outlined, CatalogScreen.new),
     _Section('Rekonsiliasi', Icons.balance_outlined, ReconciliationScreen.new),
     _Section('Laporan', Icons.summarize_outlined, ReportsScreen.new),
+    _Section('Pengaturan', Icons.settings_outlined, SettingsScreen.new),
   ];
 
   @override

@@ -50,6 +50,14 @@ Reply ok(Object data, {Map<String, Object?> meta = const {}}) => (
   headers: const {'content-type': 'application/json'},
   bytes: null,
 );
+
+/// Respons sukses dengan `data: null` (mis. rekening belum diisi).
+Reply okNull() => (
+  status: 200,
+  body: {'data': null, 'meta': <String, Object?>{}},
+  headers: const {'content-type': 'application/json'},
+  bytes: null,
+);
 Reply apiError(int status, String code) => (
   status: status,
   body: {
@@ -83,11 +91,12 @@ AdminApi fakeApi(Responder responder, {List<http.Request>? log}) {
   );
 }
 
-Widget testApp({required FakeAuth auth, required AdminApi api}) => AppScope(
-  auth: auth,
-  api: api,
-  child: const MaterialApp(home: SessionGate()),
-);
+Widget testApp({required FakeAuth auth, required AdminApi api, Widget? home}) =>
+    AppScope(
+      auth: auth,
+      api: api,
+      child: MaterialApp(home: home ?? const SessionGate()),
+    );
 
 Map<String, dynamic> profileJson({String role = 'ADMIN'}) => {
   'uid': 'a1',

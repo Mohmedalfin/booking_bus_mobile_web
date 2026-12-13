@@ -1,5 +1,6 @@
 import 'api_client.dart';
 import 'models/admin.dart';
+import 'models/catalog_admin.dart';
 import 'models/booking.dart';
 import 'models/payment.dart';
 import 'models/profile.dart';
@@ -217,6 +218,163 @@ class AdminApi {
     (await _client.patch(
       '/admin/buses/$id',
       body: {'expectedVersion': expectedVersion, ...changes},
+    )).map,
+  );
+
+  // ---------- katalog (AD-05) ----------
+  Future<List<AdminCategory>> categories() async => (await _client.get(
+    '/admin/categories',
+  )).page(AdminCategory.fromJson).items;
+
+  Future<AdminCategory> createCategory({
+    required String name,
+    required String slug,
+    String? description,
+    bool isPublished = false,
+    int sortOrder = 0,
+  }) async => AdminCategory.fromJson(
+    (await _client.post(
+      '/admin/categories',
+      body: {
+        'name': name,
+        'slug': slug,
+        'description': ?description,
+        'isPublished': isPublished,
+        'sortOrder': sortOrder,
+      },
+    )).map,
+  );
+
+  Future<AdminCategory> updateCategory(
+    String id, {
+    required int expectedVersion,
+    required Map<String, Object?> changes,
+  }) async => AdminCategory.fromJson(
+    (await _client.patch(
+      '/admin/categories/$id',
+      body: {'expectedVersion': expectedVersion, ...changes},
+    )).map,
+  );
+
+  Future<List<AdminPackage>> packages() async =>
+      (await _client.get('/admin/packages')).page(AdminPackage.fromJson).items;
+
+  Future<AdminPackage> createPackage({
+    required String categoryId,
+    required String name,
+    required String slug,
+    required String description,
+    required String routeScope,
+    List<String> inclusions = const [],
+    bool isPublished = false,
+  }) async => AdminPackage.fromJson(
+    (await _client.post(
+      '/admin/packages',
+      body: {
+        'categoryId': categoryId,
+        'name': name,
+        'slug': slug,
+        'description': description,
+        'routeScope': routeScope,
+        'inclusions': inclusions,
+        'isPublished': isPublished,
+      },
+    )).map,
+  );
+
+  Future<AdminPackage> updatePackage(
+    String id, {
+    required int expectedVersion,
+    required Map<String, Object?> changes,
+  }) async => AdminPackage.fromJson(
+    (await _client.patch(
+      '/admin/packages/$id',
+      body: {'expectedVersion': expectedVersion, ...changes},
+    )).map,
+  );
+
+  // ---------- tarif ----------
+  Future<List<AdminTariff>> tariffs(String packageId) async =>
+      (await _client.get(
+        '/admin/packages/$packageId/tariffs',
+      )).page(AdminTariff.fromJson).items;
+
+  /// [expectedVersion] null = buat tarif baru untuk pasangan paket–bus.
+  Future<AdminTariff> saveTariff(
+    String packageId,
+    String busId, {
+    required int? expectedVersion,
+    required String dailyRate,
+    required List<TariffFee> fees,
+    required bool isActive,
+  }) async => AdminTariff.fromJson(
+    (await _client.put(
+      '/admin/packages/$packageId/tariffs/$busId',
+      body: {
+        'expectedVersion': expectedVersion,
+        'dailyRate': dailyRate,
+        'fees': [for (final f in fees) f.toJson()],
+        'isActive': isActive,
+      },
+    )).map,
+  );
+
+  // ---------- kebijakan booking (AD-11) ----------
+  Future<PolicyOverview> policy() async =>
+      PolicyOverview.fromJson((await _client.get('/admin/booking-policy')).map);
+
+  /// Membuat versi baru yang langsung aktif; [expectedActiveId] = id aktif yang terakhir dilihat.
+  Future<PolicyVersion> activatePolicy({
+    required String? expectedActiveId,
+    required String note,
+    required int holdMinutes,
+    required int bufferBeforeMinutes,
+    required int bufferAfterMinutes,
+    required int minLeadTimeHours,
+    required Map<String, Object?> dpRule,
+    required int balanceDueHours,
+    required Map<String, Object?> cancellationRule,
+  }) async => PolicyVersion.fromJson(
+    (await _client.post(
+      '/admin/booking-policy/versions',
+      body: {
+        'expectedActivePolicyVersionId': expectedActiveId,
+        'note': note,
+        'holdMinutes': holdMinutes,
+        'bufferBeforeMinutes': bufferBeforeMinutes,
+        'bufferAfterMinutes': bufferAfterMinutes,
+        'minLeadTimeHours': minLeadTimeHours,
+        'dpRule': dpRule,
+        'balanceDueRule': {'hoursBeforeDeparture': balanceDueHours},
+        'cancellationRule': cancellationRule,
+      },
+    )).map,
+  );
+
+  // ---------- rekening tujuan transfer ----------
+  Future<PaymentInstructions?> paymentInstructions() async {
+    final data = (await _client.get('/admin/payment-instructions')).data;
+    return data == null
+        ? null
+        : PaymentInstructions.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<PaymentInstructions> savePaymentInstructions({
+    required int? expectedVersion,
+    required String bankName,
+    required String accountNumber,
+    required String accountHolder,
+    String? note,
+  }) async => PaymentInstructions.fromJson(
+    (await _client.put(
+      '/admin/payment-instructions',
+      body: {
+        'expectedVersion': expectedVersion,
+        'bankName': bankName,
+        'accountNumber': accountNumber,
+        'accountHolder': accountHolder,
+        'note': note ?? '',
+      },
     )).map,
   );
 

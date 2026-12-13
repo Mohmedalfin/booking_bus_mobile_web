@@ -51,6 +51,10 @@ typedef Responder = ({int status, Object body})? Function(http.Request request);
   Object data, {
   Map<String, Object?> meta = const {},
 }) => (status: 200, body: {'data': data, 'meta': meta});
+
+/// Respons sukses dengan `data: null` (mis. rekening belum diisi).
+({int status, Object body}) okNull() =>
+    (status: 200, body: {'data': null, 'meta': <String, Object?>{}});
 ({int status, Object body}) apiError(int status, String code) => (
   status: status,
   body: {

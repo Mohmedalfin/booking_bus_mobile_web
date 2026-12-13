@@ -772,6 +772,11 @@ build web PASS. Black box 20 kasus pada klien nyata + API nyata + emulator Auth/
 tes bermock) yang sudah diperbaiki, bersama 4 temuan lain (daftar pesanan basi, alasan batal kosong, pesan transisi admin, chip terpotong). Batas: Flutter Web mode debug di Chromium; build Android/perangkat fisik, Storage
 nyata dan pemetaan ke Tabel 4.1 laporan **NOT_RUN**. Belum ada layar admin katalog/tarif/kebijakan.
 
+**PH-06B-6 — rekening dan layar admin katalog/tarif/kebijakan (13 Des 2026).** `settings/paymentInstructions` + API
+admin/customer (tanpa nilai bawaan), layar admin Katalog dan Pengaturan, rekening tampil di layar unggah customer.
+Emulator API 171/171; tes widget kedua klien; black box TC-30–35 PASS (total 35). Batas: nilai produksi dari PO;
+unggah foto paket dan layar rekonsiliasi lanjutan belum ada; build Android/perangkat fisik NOT_RUN.
+
 **PH-06B-1 — jadwal `busDays` (13 Des 2026).** Koleksi `busDays/{busId}_{YYYY-MM-DD}` + `maintenance` menggantikan
 `fleetSlots`; `scheduleGuards` dipertahankan (kontensi per bus dan `activeTrip`). Booking menyimpan `occupied` dan
 `busDayIds` (bukan `slotId`); expiry/cancel menghapus hari milik booking; selesai perjalanan menandai hari ≤ hari ini

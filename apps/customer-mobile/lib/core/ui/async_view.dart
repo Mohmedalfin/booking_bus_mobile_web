@@ -51,7 +51,8 @@ class _AsyncViewState<T> extends State<AsyncView<T>> {
             onRetry: _reload,
           );
         }
-        final data = snapshot.requireData;
+        // T boleh nullable (mis. rekening belum diisi); data null yang sah bukan error.
+        final data = snapshot.data as T;
         if (widget.isEmpty?.call(data) ?? false) {
           return Center(
             child: Padding(

@@ -143,4 +143,137 @@ void main() {
       expect(file.contentType, 'application/pdf');
     },
   );
+
+  group('katalog, kebijakan dan rekening', () {
+    test(
+      'saveTariff memakai PUT dengan expectedVersion null untuk tarif baru',
+      () async {
+        late http.Request seen;
+        final api = apiFor((r) async {
+          seen = r;
+          return ok({
+            'id': 'p1_b1',
+            'packageId': 'p1',
+            'busId': 'b1',
+            'dailyRate': '400000',
+            'fees': [
+              {
+                'feeId': 'tol',
+                'name': 'Tol',
+                'amount': '100000',
+                'basis': 'PER_TRIP',
+                'mandatory': true,
+              },
+            ],
+            'isActive': true,
+            'version': 1,
+          });
+        });
+        final t = await api.saveTariff(
+          'p1',
+          'b1',
+          expectedVersion: null,
+          dailyRate: '400000',
+          fees: const [
+            TariffFee(
+              feeId: 'tol',
+              name: 'Tol',
+              amount: '100000',
+              basis: 'PER_TRIP',
+              mandatory: true,
+            ),
+          ],
+          isActive: true,
+        );
+        expect(seen.method, 'PUT');
+        expect(seen.url.path, '/api/v1/admin/packages/p1/tariffs/b1');
+        final body = jsonDecode(seen.body) as Map<String, dynamic>;
+        expect(body['expectedVersion'], isNull);
+        expect(body['dailyRate'], '400000');
+        expect((body['fees'] as List).single['feeId'], 'tol');
+        expect(t.fees.single.mandatory, isTrue);
+      },
+    );
+
+    test('policy membaca aturan DP persen dan FIXED', () async {
+      final api = apiFor(
+        (r) async => ok({
+          'active': {
+            'id': 'v2',
+            'note': 'n',
+            'holdMinutes': 60,
+            'bufferBeforeMinutes': 60,
+            'bufferAfterMinutes': 60,
+            'minLeadTimeHours': 24,
+            'dpRule': {
+              'type': 'PERCENT',
+              'percent': 30,
+              'roundingUnit': '1000',
+            },
+            'balanceDueRule': {'hoursBeforeDeparture': 72},
+            'createdAt': '2026-12-13T00:00:00.000Z',
+          },
+          'history': [
+            {
+              'id': 'v1',
+              'note': 'lama',
+              'holdMinutes': 30,
+              'bufferBeforeMinutes': 0,
+              'bufferAfterMinutes': 0,
+              'minLeadTimeHours': 0,
+              'dpRule': {'type': 'FIXED', 'amount': '500000'},
+              'balanceDueRule': {'hoursBeforeDeparture': 24},
+              'createdAt': '2026-12-01T00:00:00.000Z',
+            },
+          ],
+        }),
+      );
+      final overview = await api.policy();
+      expect(overview.active!.dpType, 'PERCENT');
+      expect(overview.active!.dpValue, '30');
+      expect(overview.active!.dpRoundingUnit, '1000');
+      expect(overview.history.single.dpType, 'FIXED');
+      expect(overview.history.single.dpValue, '500000');
+    });
+
+    test(
+      'paymentInstructions null bila belum diisi; save mengirim versi',
+      () async {
+        var saved = false;
+        late http.Request seen;
+        final api = apiFor((r) async {
+          if (r.method == 'PUT') {
+            saved = true;
+            seen = r;
+            return ok({
+              'bankName': 'Bank A',
+              'accountNumber': '123456',
+              'accountHolder': 'PO',
+              'note': null,
+              'version': 1,
+            });
+          }
+          return ok(Object());
+        });
+        // ok(Object()) tidak dapat di-encode; gunakan envelope null manual
+        final nullApi = apiFor(
+          (r) async => http.Response(
+            jsonEncode({'data': null, 'meta': {}}),
+            200,
+            headers: {'content-type': 'application/json'},
+          ),
+        );
+        expect(await nullApi.paymentInstructions(), isNull);
+        final result = await api.savePaymentInstructions(
+          expectedVersion: null,
+          bankName: 'Bank A',
+          accountNumber: '123456',
+          accountHolder: 'PO',
+        );
+        expect(saved, isTrue);
+        expect(jsonDecode(seen.body)['expectedVersion'], isNull);
+        expect(result.version, 1);
+      },
+    );
+  });
 }
