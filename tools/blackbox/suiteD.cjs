@@ -17,7 +17,7 @@ const uploadProof = async (p, file) => {
 const customerLogin = async (p, email) => {
   await fill(p, 'Email', email); await fill(p, 'Kata sandi', state.pass);
   await btn(p, 'Masuk', { exact: true }).click();
-  await expectText(p, /Pilih paket perjalanan/);
+  await expectText(p, /Kategori Perjalanan/);
 };
 const adminLogin = async (P) => {
   await fill(P, /Email/, 'admin.uji@example.test'); await fill(P, /Kata sandi/, 'UjiAdmin#2026');
@@ -104,7 +104,7 @@ const adminApprove = async (P, amount) => {
 
   // pesanan 3 (Mahendra 02, 26 Des) lalu batal
   await A.getByRole('button', { name: 'Back' }).click(); await A.waitForTimeout(500);
-  await A.getByRole('tab', { name: 'Paket' }).click();
+  await A.getByRole('tab', { name: 'Beranda' }).click();
   await openForm(A, 'Study Tour Yogyakarta', /Mahendra 02/);
   await fillForm(A, 26, 45); await submit(A);
   await btn(A, 'Ajukan pesanan').click();

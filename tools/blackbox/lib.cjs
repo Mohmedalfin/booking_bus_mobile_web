@@ -13,6 +13,8 @@ async function newPage(browser, viewport, shotsDir) {
     return route.abort();
   });
   const page = await ctx.newPage();
+  // Spanduk peringatan emulator Auth menutupi bilah navigasi bawah dan mencegat klik; bukan bagian aplikasi.
+  await page.addInitScript(() => { const st = document.createElement('style'); st.textContent = '.firebase-emulator-warning{display:none!important}'; document.addEventListener('DOMContentLoaded', () => document.head.appendChild(st)); });
   page.on('pageerror', e => console.log('PAGEERR', String(e).slice(0, 160)));
   return page;
 }

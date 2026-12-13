@@ -5,6 +5,7 @@ import 'core/app_scope.dart';
 import 'core/auth/auth_service.dart';
 import 'core/config.dart';
 import 'core/firebase/firebase_bootstrap.dart';
+import 'core/theme.dart';
 import 'features/auth/session_gate.dart';
 
 Future<void> main() async {
@@ -39,11 +40,7 @@ class BookingBusApp extends StatelessWidget {
       child: MaterialApp(
         title: 'Mahendra Booking',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0B3C6E)),
-          useMaterial3: true,
-          inputDecorationTheme: const InputDecorationTheme(isDense: true),
-        ),
+        theme: buildAppTheme(),
         home: const SessionGate(),
       ),
     );

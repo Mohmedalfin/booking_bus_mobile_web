@@ -26,6 +26,7 @@ class TravelPackage {
     required this.routeScope,
     required this.inclusions,
     required this.startingDailyRate,
+    this.photoKey,
   });
   factory TravelPackage.fromJson(Map<String, dynamic> j) => TravelPackage(
     id: j['id'] as String,
@@ -38,6 +39,7 @@ class TravelPackage {
         i as String,
     ],
     startingDailyRate: j['startingDailyRate'] as String?,
+    photoKey: (j['photo'] as Map<String, dynamic>?)?['storageKey'] as String?,
   );
   final String id;
   final String categoryId;
@@ -48,6 +50,9 @@ class TravelPackage {
 
   /// "Mulai dari": biaya tambahan tidak termasuk (BR-PRC-12).
   final String? startingDailyRate;
+
+  /// Kunci foto (`asset:nama.jpg` untuk foto bawaan aplikasi); null bila belum ada.
+  final String? photoKey;
 }
 
 class Bus {
@@ -58,6 +63,7 @@ class Bus {
     required this.type,
     required this.capacity,
     required this.facilities,
+    this.photoKey,
   });
   factory Bus.fromJson(Map<String, dynamic> j) => Bus(
     id: j['id'] as String,
@@ -69,6 +75,7 @@ class Bus {
       for (final f in (j['facilities'] as List<dynamic>? ?? const []))
         f as String,
     ],
+    photoKey: _firstPhotoKey(j['photos']),
   );
   final String id;
   final String code;
@@ -76,6 +83,12 @@ class Bus {
   final String type;
   final int capacity;
   final List<String> facilities;
+  final String? photoKey;
+}
+
+String? _firstPhotoKey(Object? photos) {
+  if (photos is! List<dynamic> || photos.isEmpty) return null;
+  return (photos.first as Map<String, dynamic>)['storageKey'] as String?;
 }
 
 /// Hasil cek ketersediaan; hanya alasan, tidak pernah siapa yang memegang bus (BR-SCH-11).

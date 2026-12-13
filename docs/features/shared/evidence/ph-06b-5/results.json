@@ -45,7 +45,7 @@
     "id": "TC-08",
     "title": "Ajukan pesanan → AWAITING_DP, bus ditahan",
     "status": "PASS",
-    "note": "kode MB-261213-H91HHX"
+    "note": "kode MB-261213-025HF4"
   },
   {
     "id": "TC-09",
@@ -93,7 +93,7 @@
     "id": "TC-16",
     "title": "Verifikasi bayar: bukti customer tampil lengkap dengan pratinjau gambar",
     "status": "PASS",
-    "note": "MB-261213-H91HHX; pratinjau gambar tampil"
+    "note": "MB-261213-025HF4; pratinjau gambar tampil"
   },
   {
     "id": "TC-17",
@@ -123,7 +123,7 @@
     "id": "TC-21",
     "title": "Admin menolak bukti dengan catatan; pesanan tetap menunggu DP",
     "status": "PASS",
-    "note": "MB-261213-BR4NNS ditolak dengan catatan"
+    "note": "MB-261213-Y9NHYP ditolak dengan catatan"
   },
   {
     "id": "TC-22",
@@ -147,7 +147,7 @@
     "id": "TC-25",
     "title": "Customer membatalkan pesanan → status Dibatalkan",
     "status": "PASS",
-    "note": "MB-261213-27X71K dibatalkan; alasan kosong ditahan dengan pesan validasi"
+    "note": "MB-261213-4M0VY2 dibatalkan; alasan kosong ditahan dengan pesan validasi"
   },
   {
     "id": "TC-26",
@@ -172,5 +172,41 @@
     "title": "Selesaikan perjalanan → Selesai; customer melihat status Selesai",
     "status": "PASS",
     "note": "dashboard: Selesai 1; customer melihat pesanan selesai"
+  },
+  {
+    "id": "TC-30",
+    "title": "Rekening belum diisi: customer diberi tahu di layar unggah bukti",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "TC-31",
+    "title": "Admin mengisi rekening tujuan (validasi wajib, lalu tersimpan)",
+    "status": "PASS",
+    "note": "tersimpan: Bank Uji Nasional · 1234 5678 90"
+  },
+  {
+    "id": "TC-32",
+    "title": "Customer melihat rekening tujuan yang diisi admin",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "TC-33",
+    "title": "Admin membuat kategori dan paket baru, mengatur tarif bus, lalu menerbitkan",
+    "status": "PASS",
+    "note": "paket Wisata Uji Bandungan terbit; tarif Rp450.000/hari + Tol Rp75.000"
+  },
+  {
+    "id": "TC-34",
+    "title": "Customer melihat paket baru dan harga mengikuti tarif admin",
+    "status": "PASS",
+    "note": "total Rp525.000 = 450.000 + 75.000; DP Rp157.000"
+  },
+  {
+    "id": "TC-35",
+    "title": "Admin membuat versi kebijakan baru (DP 50%) → ringkasan customer berubah",
+    "status": "PASS",
+    "note": "DP Rp157.000 → Rp262.000"
   }
 ]

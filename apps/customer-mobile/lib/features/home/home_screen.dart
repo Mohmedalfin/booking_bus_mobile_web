@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:mahendra_api/mahendra_api.dart';
 
-import '../catalog/catalog_screen.dart';
 import '../my_bookings/my_bookings_screen.dart';
 import '../profile/profile_screen.dart';
+import 'categories_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.profile});
@@ -21,13 +21,27 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      const CatalogScreen(),
+      const CategoriesScreen(),
       MyBookingsScreen(key: ValueKey(_bookingsEpoch)),
       ProfileScreen(profile: widget.profile),
     ];
     return Scaffold(
       body: SafeArea(
-        child: IndexedStack(index: _index, children: pages),
+        child: Column(
+          children: [
+            if (_index == 0)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 14),
+                child: Text(
+                  'Mahendra Booking',
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w500),
+                ),
+              ),
+            Expanded(
+              child: IndexedStack(index: _index, children: pages),
+            ),
+          ],
+        ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
@@ -37,9 +51,9 @@ class _HomeScreenState extends State<HomeScreen> {
         }),
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.directions_bus_outlined),
-            selectedIcon: Icon(Icons.directions_bus),
-            label: 'Paket',
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'Beranda',
           ),
           NavigationDestination(
             icon: Icon(Icons.receipt_long_outlined),

@@ -42,56 +42,60 @@ const _user = SessionUser(uid: 'u1', email: 'budi@test.id');
 }
 
 void main() {
-  testWidgets('pengguna baru melengkapi profil lalu melihat katalog', (
-    tester,
-  ) async {
-    final log = <http.Request>[];
-    var provisioned = false;
-    final api = fakeApi((r) {
-      if (r.url.path.endsWith('/me')) {
-        return provisioned
-            ? ok(profileJson())
-            : apiError(403, 'PROFILE_NOT_PROVISIONED');
-      }
-      if (r.url.path.endsWith('/auth/bootstrap')) {
-        provisioned = true;
-        return ok(profileJson());
-      }
-      return _catalog(r);
-    }, log: log);
-    await tester.pumpWidget(
-      testApp(
-        auth: FakeAuth(user: _user),
-        api: api,
-      ),
-    );
-    await tester.pumpAndSettle();
+  testWidgets(
+    'pengguna baru melengkapi profil lalu melihat kategori dan paket',
+    (tester) async {
+      final log = <http.Request>[];
+      var provisioned = false;
+      final api = fakeApi((r) {
+        if (r.url.path.endsWith('/me')) {
+          return provisioned
+              ? ok(profileJson())
+              : apiError(403, 'PROFILE_NOT_PROVISIONED');
+        }
+        if (r.url.path.endsWith('/auth/bootstrap')) {
+          provisioned = true;
+          return ok(profileJson());
+        }
+        return _catalog(r);
+      }, log: log);
+      await tester.pumpWidget(
+        testApp(
+          auth: FakeAuth(user: _user),
+          api: api,
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Lengkapi profil'), findsOneWidget);
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Nama lengkap'),
-      'Budi',
-    );
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Nomor HP'),
-      '081200000000',
-    );
-    await tester.tap(find.text('Simpan'));
-    await tester.pumpAndSettle();
+      expect(find.text('Lengkapi profil'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Nama lengkap'),
+        'Budi',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Nomor HP'),
+        '081200000000',
+      );
+      await tester.tap(find.text('Simpan'));
+      await tester.pumpAndSettle();
 
-    final bootstrap = log.firstWhere(
-      (r) => r.url.path.endsWith('/auth/bootstrap'),
-    );
-    final body = jsonDecode(bootstrap.body) as Map<String, dynamic>;
-    expect(body.keys, containsAll(['name', 'phone']));
-    expect(
-      body.containsKey('role'),
-      isFalse,
-      reason: 'klien tidak menentukan peran',
-    );
-    expect(find.text('Paket Jogja'), findsOneWidget);
-    expect(find.textContaining('Rp500.000'), findsOneWidget);
-  });
+      final bootstrap = log.firstWhere(
+        (r) => r.url.path.endsWith('/auth/bootstrap'),
+      );
+      final body = jsonDecode(bootstrap.body) as Map<String, dynamic>;
+      expect(body.keys, containsAll(['name', 'phone']));
+      expect(
+        body.containsKey('role'),
+        isFalse,
+        reason: 'klien tidak menentukan peran',
+      );
+      expect(find.text('Wisata'), findsOneWidget);
+      await tester.tap(find.text('Wisata'));
+      await tester.pumpAndSettle();
+      expect(find.text('Paket Jogja'), findsOneWidget);
+      expect(find.textContaining('Rp500.000'), findsOneWidget);
+    },
+  );
 
   testWidgets('akun admin tidak masuk ke aplikasi customer', (tester) async {
     final api = fakeApi(
@@ -116,7 +120,7 @@ void main() {
         if (r.url.path.endsWith('/categories') ||
             r.url.path.endsWith('/packages')) {
           attempts++;
-          return attempts <= 2
+          return attempts <= 1
               ? apiError(503, 'DATABASE_UNAVAILABLE')
               : _catalog(r);
         }
@@ -132,7 +136,7 @@ void main() {
       expect(find.text('Coba lagi'), findsOneWidget);
       await tester.tap(find.text('Coba lagi'));
       await tester.pumpAndSettle();
-      expect(find.text('Paket Jogja'), findsOneWidget);
+      expect(find.text('Wisata'), findsOneWidget);
     },
   );
 
@@ -162,6 +166,7 @@ void main() {
         await openDetail(tester, api);
         expect(find.text('Pending'), findsOneWidget);
         expect(find.text('Unggah bukti DP'), findsOneWidget);
+        await tester.scrollUntilVisible(find.text('Batalkan pesanan'), 300);
         expect(find.text('Batalkan pesanan'), findsOneWidget);
       },
     );
@@ -224,6 +229,7 @@ void main() {
           return null;
         });
         await openDetail(tester, api);
+        await tester.scrollUntilVisible(find.text('Batalkan pesanan'), 300);
         await tester.tap(find.text('Batalkan pesanan'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Batalkan'));

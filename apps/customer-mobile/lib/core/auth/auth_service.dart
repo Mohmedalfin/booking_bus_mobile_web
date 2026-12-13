@@ -23,6 +23,9 @@ abstract interface class AuthService {
   Future<void> register({required String email, required String password});
   Future<void> signOut();
 
+  /// Kirim email reset kata sandi. Respons tidak membedakan email terdaftar atau tidak.
+  Future<void> sendPasswordReset(String email);
+
   /// Token terbaru untuk header Authorization; null bila belum masuk.
   Future<String?> idToken();
 }
@@ -58,6 +61,17 @@ class FirebaseAuthService implements AuthService {
 
   @override
   Future<void> signOut() => _auth.signOut();
+
+  @override
+  Future<void> sendPasswordReset(String email) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email);
+    } on FirebaseAuthException catch (e) {
+      // Email tak terdaftar sengaja diperlakukan sukses agar akun tidak dapat ditebak.
+      if (e.code == 'user-not-found') return;
+      throw AuthFailure(_message(e.code));
+    }
+  }
 
   @override
   Future<String?> idToken() async => _auth.currentUser?.getIdToken();

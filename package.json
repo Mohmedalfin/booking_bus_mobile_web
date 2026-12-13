@@ -4,15 +4,13 @@
   "private": true,
   "version": "0.1.0",
   "workspaces": [
-    "apps/api",
-    "apps/admin-web"
+    "apps/api"
   ],
   "engines": {
     "node": ">=24.12.0"
   },
   "scripts": {
     "dev:api": "npm run dev -w @mahendra/api",
-    "dev:admin": "npm run dev -w @mahendra/admin-web",
     "firebase:emulators": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-firebase.ps1",
     "firebase:verify": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-firebase.ps1 -Action test",
     "firebase:test-data": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-firebase.ps1 -Action data-test",
