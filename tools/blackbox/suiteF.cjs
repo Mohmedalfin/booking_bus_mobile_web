@@ -104,7 +104,7 @@ const customerLogin = async (p, email) => {
     await B.getByRole('button', { name: 'Pilih Bus', exact: true }).click();
     await expectText(B, /Paket dipilih/);
     await B.getByRole('button', { name: 'Pilih Bus', exact: true }).first().click();
-    await expectText(B, /Pesan bus/);
+    await expectText(B, /Form Booking/);
     await fillForm(B, 28, 20);
     await B.getByRole('button', { name: 'Cek ketersediaan & hitung harga' }).click();
     const t = await expectText(B, /Ringkasan Booking/);

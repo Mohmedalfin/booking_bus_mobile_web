@@ -15,32 +15,49 @@ class BusPickerScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Pilih Bus')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: const Color(0xFF1F1A0A),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFF5A4710)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Paket dipilih',
-                  style: TextStyle(
-                    color: AppColors.gold,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
-                  ),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 300),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  detail.package.name,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1F1A0A),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFF5A4710)),
                 ),
-              ],
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Paket dipilih',
+                      style: TextStyle(
+                        color: AppColors.gold,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      detail.package.name,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    if (detail.package.startingDailyRate != null)
+                      Text(
+                        'Tarif bus mulai ${formatRupiah(detail.package.startingDailyRate!)} /hari',
+                        style: const TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 12,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -60,21 +77,29 @@ class _BusCard extends StatelessWidget {
   final TravelPackage package;
   final BusOption option;
 
+  void _choose(BuildContext context) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => BookingFormScreen(package: package, option: option),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final bus = option.bus;
+    final facilities = [bus.type, ...bus.facilities.take(3)].join(' • ');
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
+        padding: const EdgeInsets.all(10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CatalogPhoto(photoKey: bus.photoKey, width: 140, height: 104),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Semantics(
+            CatalogPhoto(photoKey: bus.photoKey, width: 96, height: 132),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
                     container: true,
                     label:
                         '${bus.name}, kapasitas ${bus.capacity} seat, ${formatRupiah(option.dailyRate)} per hari',
@@ -86,10 +111,10 @@ class _BusCard extends StatelessWidget {
                             bus.name,
                             style: const TextStyle(
                               fontSize: 16,
-                              fontWeight: FontWeight.w500,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 6),
                           Text(
                             'Kapasitas: ${bus.capacity} Seat',
                             style: const TextStyle(
@@ -97,16 +122,15 @@ class _BusCard extends StatelessWidget {
                               fontSize: 13,
                             ),
                           ),
+                          const SizedBox(height: 2),
                           Text(
-                            [bus.type, ...bus.facilities.take(3)].join(' · '),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                            'Fasilitas: $facilities',
                             style: const TextStyle(
                               color: AppColors.muted,
                               fontSize: 13,
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 6),
                           Text.rich(
                             TextSpan(
                               children: [
@@ -131,20 +155,16 @@ class _BusCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        BookingFormScreen(package: package, option: option),
+                  const SizedBox(height: 10),
+                  FilledButton(
+                    onPressed: () => _choose(context),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(96, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                    ),
+                    child: const Text('Pilih Bus'),
                   ),
-                ),
-                child: const Text('Pilih Bus'),
+                ],
               ),
             ),
           ],

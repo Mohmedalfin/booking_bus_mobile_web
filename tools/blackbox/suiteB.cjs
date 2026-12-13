@@ -48,6 +48,7 @@ async function login(p, email, pass) {
     await btn(P, /DP · Rp150.000/).first().click();
     const t = await expectText(P, new RegExp(state.ref1));
     if (!/Nominal dilaporkan customer: Rp150.000/.test(t)) throw new Error('nominal tidak tampil');
+    await P.getByRole('img').first().waitFor({ timeout: 10000 }).catch(() => {});
     if (!(await P.getByRole('img').count())) throw new Error('pratinjau gambar tidak ada');
     return state.ref1 + '; pratinjau gambar tampil';
   }, P, true);

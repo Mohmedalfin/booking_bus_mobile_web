@@ -104,7 +104,7 @@ void main() {
     expect(find.text('Study Tour Bandung - Jogja'), findsOneWidget);
     expect(find.textContaining('Rp3.200.000'), findsOneWidget);
 
-    await tester.tap(find.text('Study Tour Bandung - Jogja'));
+    await tester.tap(find.text('Pilih Paket').first);
     await tester.pumpAndSettle();
     expect(find.text('Biaya'), findsOneWidget);
     expect(find.textContaining('Tol dan parkir'), findsOneWidget);

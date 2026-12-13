@@ -175,7 +175,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
   Widget build(BuildContext context) {
     final bus = widget.option.bus;
     return Scaffold(
-      appBar: AppBar(title: const Text('Pesan bus')),
+      appBar: AppBar(title: const Text('Form Booking')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Form(
@@ -205,7 +205,6 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                     const SizedBox(height: 8),
                     _InfoRow('Nama Paket', widget.package.name),
                     _InfoRow('Nama Bus', bus.name),
-                    _InfoRow('Kapasitas', '${bus.capacity} seat'),
                     _InfoRow(
                       'Harga Bus',
                       '${formatRupiah(widget.option.dailyRate)} /hari',
@@ -213,88 +212,103 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
-              const Text(
-                'Data Pemesan',
-                style: TextStyle(
-                  color: AppColors.gold,
-                  fontWeight: FontWeight.w700,
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(16),
                 ),
-              ),
-              if (_profile != null) ...[
-                const SizedBox(height: 6),
-                _InfoRow('Nama', _profile!.name),
-                if (_profile!.phone != null)
-                  _InfoRow('Nomor HP', _profile!.phone!),
-                _InfoRow('Email', _profile!.email),
-                if (_profile!.institution != null)
-                  _InfoRow('Instansi', _profile!.institution!),
-              ],
-              const SizedBox(height: 12),
-              _DateRow(
-                label: 'Berangkat',
-                day: _startDay,
-                time: _startTime,
-                onDay: () => _pickDay(start: true),
-                onTime: () => _pickTime(start: true),
-              ),
-              const SizedBox(height: 8),
-              _DateRow(
-                label: 'Kembali',
-                day: _endDay,
-                time: _endTime,
-                onDay: () => _pickDay(start: false),
-                onTime: () => _pickTime(start: false),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Waktu dalam WIB.',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _participants,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: 'Jumlah peserta (maks. ${bus.capacity})',
-                  border: const OutlineInputBorder(),
-                ),
-                validator: (v) {
-                  final n = int.tryParse((v ?? '').trim());
-                  if (n == null || n < 1) return 'Masukkan jumlah peserta';
-                  if (n > bus.capacity) {
-                    return 'Melebihi kapasitas bus (${bus.capacity})';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _pickup,
-                decoration: const InputDecoration(
-                  labelText: 'Lokasi penjemputan',
-                  border: OutlineInputBorder(),
-                ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Wajib diisi' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _destination,
-                decoration: const InputDecoration(
-                  labelText: 'Tujuan',
-                  border: OutlineInputBorder(),
-                ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Wajib diisi' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _notes,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Catatan (opsional)',
-                  border: OutlineInputBorder(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Data Pemesan',
+                      style: TextStyle(
+                        color: AppColors.gold,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (_profile != null) ...[
+                      _ReadonlyField('Nama', _profile!.name),
+                      if (_profile!.phone != null)
+                        _ReadonlyField('Nomor HP', _profile!.phone!),
+                      _ReadonlyField('Email', _profile!.email),
+                      if (_profile!.institution != null)
+                        _ReadonlyField('Instansi', _profile!.institution!),
+                    ],
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _participants,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: 'Jumlah peserta (maks. ${bus.capacity})',
+                        border: const OutlineInputBorder(),
+                      ),
+                      validator: (v) {
+                        final n = int.tryParse((v ?? '').trim());
+                        if (n == null || n < 1)
+                          return 'Masukkan jumlah peserta';
+                        if (n > bus.capacity) {
+                          return 'Melebihi kapasitas bus (${bus.capacity})';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    _DateRow(
+                      label: 'Berangkat',
+                      day: _startDay,
+                      time: _startTime,
+                      onDay: () => _pickDay(start: true),
+                      onTime: () => _pickTime(start: true),
+                    ),
+                    const SizedBox(height: 8),
+                    _DateRow(
+                      label: 'Kembali',
+                      day: _endDay,
+                      time: _endTime,
+                      onDay: () => _pickDay(start: false),
+                      onTime: () => _pickTime(start: false),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Waktu dalam WIB.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _pickup,
+                      decoration: const InputDecoration(
+                        labelText: 'Lokasi penjemputan',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (v) => (v == null || v.trim().isEmpty)
+                          ? 'Wajib diisi'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _destination,
+                      decoration: const InputDecoration(
+                        labelText: 'Tujuan',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (v) => (v == null || v.trim().isEmpty)
+                          ? 'Wajib diisi'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _notes,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        labelText: 'Catatan (opsional)',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (widget.option.fees.isNotEmpty) ...[
@@ -357,6 +371,24 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
       ),
     );
   }
+}
+
+class _ReadonlyField extends StatelessWidget {
+  const _ReadonlyField(this.label, this.value);
+  final String label;
+  final String value;
+
+  /// Data kontak diambil dari profil akun; ubah lewat menu Profil.
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextFormField(
+      key: ValueKey('$label:$value'),
+      initialValue: value,
+      readOnly: true,
+      decoration: InputDecoration(labelText: label),
+    ),
+  );
 }
 
 class _InfoRow extends StatelessWidget {

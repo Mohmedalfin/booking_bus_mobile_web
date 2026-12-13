@@ -31,8 +31,8 @@ const adminOpenProof = async (P, re) => {
 };
 const adminApprove = async (P, amount) => {
   await fill(P, /Nominal terverifikasi/, String(amount));
-  await btn(P, 'Setujui', { exact: true }).click(); await P.waitForTimeout(700);
-  await btn(P, 'Setujui', { exact: true }).last().click(); await P.waitForTimeout(2500);
+  await btn(P, 'Setujui', { exact: true }).click(); await P.waitForTimeout(1200);
+  await btn(P, 'Setujui', { exact: true }).last().click(); await P.waitForTimeout(4500);
 };
 
 (async () => {

@@ -33,7 +33,7 @@ async function openForm(p, pkg, busRe) {
   await btn(p, 'Pilih Bus', { exact: true }).click();
   await expectText(p, /Paket dipilih/);
   await busPesan(p, busRe).click();
-  await expectText(p, /Pesan bus/);
+  await expectText(p, /Form Booking/);
 }
 async function fillForm(p, day, people) {
   await pickDate(p, 0, day); await pickDate(p, 0, day);
@@ -120,7 +120,7 @@ if (require.main === module) (async () => {
 
   await r.tc('TC-06', 'Form booking kosong ditolak validasi', async () => {
     await busPesan(A, /Mahendra 03/).click();
-    await expectText(A, /Pesan bus/);
+    await expectText(A, /Form Booking/);
     await btn(A, 'Cek ketersediaan & hitung harga').click();
     await expectText(A, /(Wajib diisi|Masukkan jumlah peserta)/i);
   }, A, true);

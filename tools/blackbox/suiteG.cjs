@@ -43,7 +43,9 @@ const PACKAGES = {
     const seen = [];
     for (const [cat, pkgs] of Object.entries(PACKAGES)) {
       await category(A, cat);
-      const t = await expectText(A, new RegExp(pkgs[0].replace(/[-]/g, '.')));
+      let t = await expectText(A, new RegExp(pkgs[0].replace(/[-]/g, '.')));
+      // kartu paket besar dan dibangun malas: gulir agar semua masuk pohon semantik
+      for (let i = 0; i < 4; i++) { await A.mouse.move(210, 500); await A.mouse.wheel(0, 500); await A.waitForTimeout(400); t += ' ' + await text(A); }
       for (const p of pkgs) if (!t.includes(p)) throw new Error(`${cat}: paket hilang ${p}`);
       for (const [other, list] of Object.entries(PACKAGES)) {
         if (other === cat) continue;
@@ -78,7 +80,7 @@ const PACKAGES = {
   await r.tc('TC-41', 'Ringkasan harga Medium Bus Mahendra 1, satu hari: Rp3.600.000, DP 30% Rp1.080.000', async () => {
     await A.mouse.wheel(0, -3000); await A.waitForTimeout(600);
     await A.getByRole('button', { name: 'Pilih Bus', exact: true }).first().click();
-    const f = await expectText(A, /Pesan bus/);
+    const f = await expectText(A, /Form Booking/);
     if (!/Medium Bus Mahendra 1/.test(f)) throw new Error('bus pertama bukan Medium Bus Mahendra 1: ' + f.slice(0, 160));
     await fillForm(A, 22, 28);
     await submit(A);
