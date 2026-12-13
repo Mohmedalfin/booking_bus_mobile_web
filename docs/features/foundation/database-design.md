@@ -19,7 +19,7 @@ oleh service Express di dalam Firestore Transaction (Admin SDK), bukan oleh data
 | --- | --- |
 | Satu writer tepercaya | Hanya API (Admin SDK) yang membaca/menulis data bisnis. Rules tetap deny-all untuk client |
 | Embed bila dibaca bersama dan terbatas | Snapshot harga/bus/kontak/policy di dalam `bookings`, bukan tabel offer/lines terpisah |
-| Collection terpisah bila diquery lintas parent atau tumbuh | `fleetSlots`, `invoices`, `paymentReceipts`, `auditLogs` top-level agar bisa difilter global |
+| Collection terpisah bila diquery lintas parent atau tumbuh | `busDays`, `maintenance`, `invoices`, `paymentReceipts`, `auditLogs` top-level agar bisa difilter global |
 | Uniqueness lewat ID dokumen | ID deterministik (`{bookingId}_DP`, `midtrans_sandbox_{txId}`) atau dokumen `uniqueKeys/*` yang dibuat dalam transaksi yang sama |
 | Guard per bus | Semua writer jadwal membaca dan menulis `scheduleGuards/{busId}` sehingga dua submit paralel selalu berkontensi (BR-SCH-03) |
 | Histori append-only | `bookings/{id}/history`, `auditLogs`, `paymentReceipts`, `paymentEvents` tidak di-update/hapus lewat CRUD |
@@ -34,7 +34,7 @@ di-embed; `payment_allocations` di-embed dalam receipt; `bus_facilities` menjadi
 
 | Konvensi | Aturan |
 | --- | --- |
-| Nama | Collection camelCase jamak (`fleetSlots`); field camelCase; enum UPPER_SNAKE |
+| Nama | Collection camelCase jamak (`busDays`); field camelCase; enum UPPER_SNAKE |
 | `id` | Auto-ID Firestore kecuali tertulis deterministik. ID tidak pernah menjadi bukti authorization |
 | `idr` | Rupiah sebagai **Firestore integer** (int64). Server memvalidasi `0 ≤ x ≤ 999_999_999_999` (jauh di bawah `Number.MAX_SAFE_INTEGER`), tanpa float. API mengirim string desimal (`"1100000"`) |
 | `timestamp` | Firestore Timestamp (instan UTC). Tampilan dan perhitungan hari memakai `Asia/Jakarta` |
@@ -59,7 +59,7 @@ di-embed; `payment_allocations` di-embed dalam receipt; `bus_facilities` menjadi
 | 8 | `bookings/{bookingId}` | bookings + revisions + offers + offer_lines | Mutable lewat command | M05 · PH-04 |
 | 8a | `bookings/{id}/history/{version}` | booking_status_histories | Immutable | M05 · PH-04 |
 | 9 | `scheduleGuards/{busId}` | advisory lock | Mutable (setiap writer jadwal) | M06 · PH-04 |
-| 10 | `fleetSlots/{slotId}` | fleet_slots | Mutable lewat command | M06 · PH-04 |
+| 10 | `busDays/{busId}_{date}` + `maintenance/{id}` | bus_days, maintenance | Mutable lewat command | M06 · PH-04/06B |
 | 11 | `invoices/{bookingId}_{kind}` | invoices | Mutable lewat command | M07 · PH-04/05 |
 | 12 | `paymentAttempts/{merchantRef}` | payment_attempts | Mutable lewat command | M07 · PH-05 |
 | 13 | `paymentEvents/{eventKey}` | payment_events | Identitas immutable, outcome mutable | M07 · PH-05 |
@@ -146,7 +146,7 @@ jika sudah ada kembalikan dokumen apa adanya (BR-ID-03/04).
 
 Tidak dihapus fisik setelah dirujuk booking/tarif (BR-MST-06). Perubahan `capacity`,
 `operationalStatus`, `isPublished` ditulis bersama `scheduleGuards/{busId}` (BR-MST-04).
-Maintenance bukan status bus; maintenance adalah `fleetSlots` kind `MAINTENANCE`.
+Maintenance bukan status bus; maintenance adalah record `maintenance` dengan hari `busDays` kind `MAINTENANCE`.
 
 ### 5.3 `categories/{categoryId}` (M04)
 
@@ -237,7 +237,8 @@ Selama pointer belum ada atau field wajib kosong, quote/submit gagal dengan
 | `pickup`, `destination` | string | Wajib |
 | `notes` | string | Opsional |
 | `busId` | ref:buses | Disalin di top-level untuk query |
-| `slotId` | ref:fleetSlots | Slot hold/alokasi milik booking |
+| `occupied` | map `{start, end}` | Interval occupied (trip ± buffer); kunci `busDays` diturunkan darinya |
+| `busDayIds` | array | ID `busDays` hold/alokasi milik booking |
 | `holdExpiresAt` | timestamp | Deadline DP; sama dengan slot dan invoice DP |
 | `balanceDueAt` | timestamp | Deadline pelunasan dari policy; null bila policy tidak menetapkan |
 | `contactSnapshot` | map | `{schemaVersion, name, phone, email, institution}` saat submit |
@@ -297,7 +298,7 @@ menggandakan histori (BR-ST-09).
 | --- | --- | --- |
 | `busId` | ref:buses | Sama dengan ID dokumen |
 | `version` | int | Ditulis +1 oleh **setiap** writer jadwal: submit, expiry, cancel, konfirmasi DP, start, complete, maintenance, perubahan eligibility bus |
-| `activeTrip` | map / null | `{bookingId, slotId, startedAt, plannedOccupiedEnd}` saat IN_PROGRESS; selama terisi dan sudah melewati `plannedOccupiedEnd` (overrun), alokasi baru yang mulai sebelum trip selesai ditolak (BR-SCH-11) |
+| `activeTrip` | map / null | `{bookingId, startedAt, plannedOccupiedEnd}` saat IN_PROGRESS; selama terisi dan sudah melewati `plannedOccupiedEnd` (overrun), alokasi baru yang mulai sebelum trip selesai ditolak (BR-SCH-11) |
 | `updatedAt`, `lastCorrelationId` | — | Diagnostik |
 
 Guard tidak menyimpan daftar interval (menghindari array tumbuh tanpa batas). Dokumen
@@ -305,30 +306,51 @@ dibuat bersama bus. Karena semua writer menulis dokumen yang sama, Firestore mem
 transaksi konkuren pada bus yang sama berurutan atau retry — termasuk saat query jadwal
 kosong.
 
-### 5.10 `fleetSlots/{slotId}` — hold, alokasi, maintenance (M06)
+### 5.10 `busDays/{busId}_{YYYY-MM-DD}` — jadwal per bus per hari (M06, DEC-15)
+
+Satu dokumen = satu bus pada satu tanggal kalender WIB. ID deterministik adalah kunci anti
+double booking: dua transaksi yang membutuhkan hari yang sama membaca dan menulis dokumen
+yang sama, sehingga Firestore memaksa salah satunya retry (dokumen yang belum ada pun ikut
+dikunci oleh transaksi).
 
 | Field | Tipe | Keterangan |
 | --- | --- | --- |
 | `busId` | ref:buses | |
+| `date` | wibDate | Tanggal WIB yang diduduki |
+| `monthKey` | wibMonth | `date` bulan WIB, untuk kalender bulanan |
 | `kind` | enum `BOOKING`/`MAINTENANCE` | |
-| `state` | enum | `HOLD`, `ALLOCATED`, `BLOCKED`, `COMPLETED`, `RELEASED` |
+| `state` | enum | `HOLD`, `ALLOCATED`, `BLOCKED`, `COMPLETED` |
 | `bookingId` | ref:bookings / null | Wajib untuk BOOKING |
-| `trip` | map `{start, end}` | Interval asli |
-| `occupiedStart`, `occupiedEnd` | timestamp | `trip ± buffer` dari policy snapshot (BR-SCH-01) |
-| `holdExpiresAt` | timestamp / null | Wajib saat `HOLD` |
-| `monthKeys` | array wibMonth | Bulan WIB yang disentuh `[occupiedStart, occupiedEnd)`, untuk kalender lintas bulan |
-| `reason` | string | Wajib untuk MAINTENANCE |
-| `releasedAt`, `releaseReason` | — | Saat `RELEASED` (`EXPIRED`, `CANCELLED`, `MAINTENANCE_ENDED`) |
-| `createdBy` | string | UID admin atau `SYSTEM` |
+| `maintenanceId` | ref:maintenance / null | Wajib untuk MAINTENANCE |
+| `holdExpiresAt` | timestamp / null | Wajib dan hanya untuk `HOLD` |
+| `reason` | string | Alasan maintenance |
+| `createdBy` | string | UID pembuat |
 | `createdAt`, `updatedAt`, `version` | — | |
 
-State yang **memblokir**: `HOLD` (selama `holdExpiresAt > now`), `ALLOCATED`, `BLOCKED`.
-`COMPLETED`/`RELEASED` tidak memblokir tetapi tetap disimpan sebagai histori. Slot tidak
-pernah dihapus.
+Hari yang diduduki = tanggal WIB yang tersentuh interval occupied `[start − buffer, end + buffer)`
+(BR-SCH-01). Perjalanan yang berakhir tepat 00:00 tidak menduduki tanggal berikutnya.
+Batas teknis `MAX_BUS_DAYS = 60` hari per penempatan (menjaga satu transaksi jauh di bawah
+batas tulis Firestore).
 
-Transisi: `HOLD → ALLOCATED` (DP sah) · `HOLD → RELEASED` (expiry/cancel) ·
-`ALLOCATED → COMPLETED` (perjalanan selesai) · `ALLOCATED → RELEASED` (cancel setelah DP) ·
-`BLOCKED → RELEASED` (maintenance diakhiri).
+State yang **memblokir**: `HOLD` (selama `holdExpiresAt > now`), `ALLOCATED`, `BLOCKED`.
+`COMPLETED` adalah riwayat dan tidak memblokir; writer berikutnya boleh menimpanya.
+
+Siklus: `HOLD → ALLOCATED` (DP sah) · `HOLD → (dihapus)` (expiry/cancel) ·
+`ALLOCATED → COMPLETED` (perjalanan selesai; hari setelah tanggal selesai dihapus agar bus
+bebas) · `BLOCKED → (dihapus)` (maintenance diakhiri). Histori ada di riwayat booking,
+record `maintenance`, dan audit log.
+
+### 5.10a `maintenance/{maintenanceId}` — periode maintenance (M06)
+
+| Field | Tipe | Keterangan |
+| --- | --- | --- |
+| `busId` | ref:buses | |
+| `period` | map `{start, end}` | Periode asli |
+| `dayIds` | array | ID `busDays` yang diblokir |
+| `reason` | string | |
+| `status` | enum `ACTIVE`/`ENDED` | Tidak pernah dihapus (BR-SCH-09) |
+| `endedAt`, `endedBy`, `endReason` | — | Saat `ENDED` |
+| `createdBy`, `createdAt`, `updatedAt`, `version` | — | |
 
 ### 5.11 `invoices/{bookingId}_{kind}` — tagihan (M07)
 
@@ -458,7 +480,7 @@ perjalanan IN_PROGRESS (BR-GPS-01–07). Pengirim memakai token sesi, bukan akun
 
 | Field | Tipe | Keterangan |
 | --- | --- | --- |
-| `bookingId`, `busId`, `slotId` | ref | Perjalanan dan unit yang dilacak |
+| `bookingId`, `busId` | ref | Perjalanan dan unit yang dilacak |
 | `customerUid` | ref:users | Disalin untuk cek akses customer |
 | `status` | enum `ACTIVE`/`ENDED`/`REVOKED`/`EXPIRED` | Hanya `ACTIVE` yang boleh menerima lokasi |
 | `tokenHash` | string | SHA-256 token sender; token mentah hanya ditampilkan sekali saat sesi dibuat, tidak disimpan/di-log |
@@ -508,36 +530,30 @@ jaringan (Midtrans, email, file) tidak pernah di dalam callback transaksi.
 
 | Command | Read | Write |
 | --- | --- | --- |
-| Submit booking (BR-ST-01) | idempotencyKey, user, `settings/bookingPolicy` + policyVersion, bus, package, category, tariff, **guard**, query fleetSlots blocking bus itu | booking, history/1, fleetSlot HOLD, invoice DP, uniqueKey bookingCode, idempotencyKey, auditLog, **guard.version+1**; slot HOLD kedaluwarsa yang ditemukan → RELEASED (+ booking EXPIRED) |
+| Submit booking (BR-ST-01) | idempotencyKey, user, `settings/bookingPolicy` + policyVersion, bus, package, category, tariff, **guard**, dokumen `busDays` untuk setiap tanggal occupied (`getAll`) | booking (+`busDayIds`, `occupied`), history/1, busDays HOLD, invoice DP, uniqueKey bookingCode, idempotencyKey, auditLog, **guard.version+1**; hari HOLD kedaluwarsa yang ditemukan → booking pemiliknya EXPIRED dan hari ditimpa |
 | Reserve checkout | idempotencyKey, booking, invoice, guard | attempt `RESERVED`, invoice.activeAttemptId & attemptCount, idempotencyKey |
 | Simpan hasil Snap (transaksi kedua setelah call Midtrans) | attempt, invoice | attempt `PENDING` + snapToken |
-| Webhook sukses DP (BR-ST-02) | event, attempt, invoice, booking, slot, **guard** | event, receipt (+allocation), invoice PAID, invoice BALANCE baru, slot ALLOCATED, booking CONFIRMED + paymentSummary, history, audit, **guard** |
+| Webhook sukses DP (BR-ST-02) | event, attempt, invoice, booking, busDays, **guard** | event, receipt (+allocation), invoice PAID, invoice BALANCE baru, busDays ALLOCATED, booking CONFIRMED + paymentSummary, history, audit, **guard** |
 | Webhook terlambat / mismatch | event, attempt, invoice, booking | event, receipt (`allocation: null`), reconciliationCase, booking.paymentSummary |
-| Expiry (job atau writer lain) | booking, slot, invoice, **guard** | booking EXPIRED, slot RELEASED, invoice EXPIRED, history, **guard** |
-| Cancel (BR-ST-04/05) | idempotencyKey, booking, slot, invoices, **guard** | booking CANCELLED, slot RELEASED, invoice VOID, history, audit, **guard** |
-| Start / complete trip | booking, slot, **guard** | booking IN_PROGRESS/COMPLETED, slot (COMPLETED saat selesai), guard.activeTrip, history, audit |
-| Buat / akhiri maintenance | bus, **guard**, query fleetSlots blocking | fleetSlot BLOCKED/RELEASED, audit, **guard** |
+| Expiry (job atau writer lain) | booking, busDays, invoice, **guard** | booking EXPIRED, busDays dihapus, invoice EXPIRED, history, **guard** |
+| Cancel (BR-ST-04/05) | idempotencyKey, booking, busDays, invoices, **guard** | booking CANCELLED, busDays dihapus, invoice VOID, history, audit, **guard** |
+| Start / complete trip | booking, busDays, **guard** | booking IN_PROGRESS/COMPLETED, busDays (COMPLETED; hari setelahnya dihapus), guard.activeTrip, history, audit |
+| Buat / akhiri maintenance | bus, **guard**, busDays tanggal terkait | maintenance ACTIVE/ENDED, busDays BLOCKED/dihapus, audit, **guard** |
 | Ubah eligibility bus | bus, **guard** | bus, audit, **guard** |
 | P1 · Buat sesi lokasi (admin) | trackingPolicy, booking (wajib IN_PROGRESS), sesi aktif lama | locationSession ACTIVE, sesi lama REVOKED, booking.tracking, audit |
 | P1 · Kirim lokasi (token sender) | locationSession (by tokenHash), busLocations/{bookingId} | busLocations bila sesi ACTIVE, belum expired dan `observedAt` lebih baru |
 | P1 · Complete / cancel trip | (bagian dari transaksi complete) | locationSession ENDED, busLocations.active=false, booking.tracking=null |
 
-Query overlap di dalam transaksi (Admin SDK mendukung query di transaksi):
-
-```text
-fleetSlots where busId == X
-           and state in ["HOLD", "ALLOCATED", "BLOCKED"]
-           and occupiedStart < newOccupiedEnd
-           and occupiedEnd   > newOccupiedStart
-```
-
-Hasil `HOLD` dengan `holdExpiresAt <= now` dianggap bebas dan dilepas oleh writer yang
-sama. Batas yang bersentuhan tidak konflik (`[start,end)`).
+Pengecekan konflik di dalam transaksi tidak memakai query, melainkan `getAll` atas ID
+deterministik `busDays/{busId}_{date}` untuk setiap tanggal occupied, ditambah dokumen guard.
+Hari `HOLD` dengan `holdExpiresAt <= now` dianggap bebas dan ditimpa oleh writer yang sama
+(booking pemiliknya ikut di-EXPIRED dalam transaksi itu). Konsekuensi bisnis: satu bus hanya
+untuk satu booking per tanggal WIB, walau jam tidak bertabrakan.
 
 **Keputusan terbuka (DEC-05):** pembayaran DP yang sudah settle di Midtrans sebelum
 `holdExpiresAt` tetapi webhook-nya tiba setelah deadline. Usulan: konfirmasi sah bila
-`settlement_time` provider < `holdExpiresAt` **dan** slot masih `HOLD` milik booking itu;
-jika slot sudah dilepas → reconciliation tanpa merebut bus.
+`settlement_time` provider < `holdExpiresAt` **dan** semua hari masih `HOLD` milik booking itu;
+jika hari sudah dilepas → reconciliation tanpa merebut bus.
 
 ## 7. Index komposit
 
@@ -550,9 +566,6 @@ untuk `firestore.indexes.json`:
 | `bookings` | `status` ↑, `submittedAt` ↓ | AD-03 filter status |
 | `bookings` | `paymentSummary.status` ↑, `submittedAt` ↓ | AD-03/AD-08 Pending/DP/Lunas |
 | `bookings` | `busId` ↑, `trip.start` ↓ | Riwayat per bus |
-| `fleetSlots` | `busId` ↑, `state` ↑, `occupiedStart` ↑, `occupiedEnd` ↑ | Overlap/availability |
-| `fleetSlots` | `monthKeys` (array-contains), `busId` ↑ | AD-07 kalender bulanan |
-| `fleetSlots` | `state` ↑, `holdExpiresAt` ↑ | Job expiry |
 | `invoices` | `status` ↑, `dueAt` ↑ | Tagihan jatuh tempo |
 | `paymentAttempts` | `status` ↑, `providerExpiresAt` ↑ | Job cek status pending |
 | `paymentReceipts` | `bookingId` ↑, `paidAt` ↓ | Riwayat pembayaran booking |

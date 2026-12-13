@@ -733,3 +733,77 @@ checkout DP → Snap sandbox → bayar BCA VA di simulator → `refresh-status` 
 DP_PAID, invoice DP PAID, BALANCE 770.000 OPEN) → checkout pelunasan → bayar → `BALANCE_PAID` (PAID, sisa 0): **PASS**.
 Juga teramati benar: submit kedua pada bus/periode sama → `SCHEDULE_CONFLICT`; akun lain → 404 (ownership).
 Jalur webhook asli: booking `MB-261210-VKF0GC`, Notification URL → quick tunnel cloudflared → `/api/v1/webhooks/midtrans`; setelah bayar di simulator booking CONFIRMED/DP_PAID tanpa `refresh-status` (signature + Status API lolos): **PASS**. PH-05: backend PASS, sandbox E2E PASS, integrasi client NOT_RUN.
+
+### PH-06 — Invoice PDF, rekap & ekspor PDF/Excel, dashboard admin (backend) — 10 Desember 2026
+
+**Scope:** M09 sesuai `docs/features/shared/ph-06-reports.md`. Invoice PDF owner/admin (status, bukan kuitansi bila
+belum lunas, receipt terpisah), dashboard admin, rekap booking dan penerimaan (JSON + ekspor PDF/XLSX dari satu
+model), snapshot read-only konsisten, batas eksplisit `REPORT_TOO_LARGE` (422, baru), audit `report.export`,
+netralisasi formula Excel, PII minimum. Dependency baru (disetujui): `pdfkit`, `exceljs`, dev `@types/pdfkit`.
+File on-demand tanpa Storage. Index baru 3 (total 25), belum di-deploy ke cloud.
+
+| Bukti (container, Node 24.12.0) | Hasil |
+| --- | --- |
+| `npm run lint`, `typecheck`, `build`, `format:check` | PASS |
+| `npm test` (tanpa emulator) | PASS 110/110 (PH-06 +16: format Rupiah, formula, model invoice, PDF valid/pagination, XLSX roundtrip) |
+| Suite emulator `--only auth,firestore`, gateway palsu + webhook bersignature | PASS 152/152 (PH-06 +17), diulang 4/4 |
+| Render visual PDF invoice & laporan (PNG, diperiksa manual) | PASS |
+
+AC-M09 (emulator): delta dashboard sesuai fixture (lunas, DP saja, menunggu DP, batal, nominal salah), rekap booking
+jumlah = total per status dan filter status, rekap penerimaan = receipt − refund dengan teralokasi/belum teralokasi
+terpisah, validasi periode 422, dataset melebihi batas 422, XLSX (jumlah baris, total, header, nama ber-formula
+dinetralkan, filename), PDF + audit, admin-only, invoice PDF owner/admin 200, customer lain 404, pelunasan sebelum
+DP 404: PASS. **Status: backend PASS, integrasi client NOT_RUN.** Belum: identitas penerbit invoice (data PO),
+deploy index cloud (approval), ekspor besar via job, P1 grafik/utilisasi. Seluruh backend P0 (PH-02–PH-06) selesai;
+tahap berikutnya integrasi Admin Web + Flutter terhadap kontrak yang sama.
+
+### PH-06B — Penyelarasan dengan laporan jurnal — rencana disetujui 13 Desember 2026
+
+Developer memutuskan sistem mengikuti laporan jurnal (DEC-15): pembayaran manual ON dan Midtrans OFF default,
+jadwal `busDays`, web admin Flutter Web. Rencana, desain, dan gate ada di
+`docs/features/shared/ph-06b-penyelarasan-laporan.md`. Urutan: 06B-1 busDays → 06B-2 pembayaran manual →
+06B-3 App Check/penjadwal (butuh izin cloud) → 06B-4 klien → 06B-5 black box. **Status: rencana disetujui;
+06B-1, 06B-2, 06B-4 dan 06B-5 selesai (lihat bawah); 06B-3 ditunda ke akhir (butuh izin cloud).**
+
+**PH-06B-4/5 — klien Flutter dan black box (13 Des 2026).** Customer mobile (`apps/customer-mobile`) dan Admin Flutter Web
+(`apps/admin-flutter`) memakai paket bersama `packages/mahendra_api`. Gate: analyze, tes widget (10+10), `dart test` 13,
+build web PASS. Black box 20 kasus pada klien nyata + API nyata + emulator Auth/Firestore: **20/20 PASS**, lalu diperluas (06B-5b) menjadi **29/29 PASS**
+(tolak+unggah ulang, pelunasan, pembatalan+pelepasan armada, mulai/selesai perjalanan; `docs/features/shared/evidence/ph-06b-5/`, perkakas `tools/blackbox/`). Menemukan bug klien `/auth/me` → `/me` (lolos
+tes bermock) yang sudah diperbaiki, bersama 4 temuan lain (daftar pesanan basi, alasan batal kosong, pesan transisi admin, chip terpotong). Batas: Flutter Web mode debug di Chromium; build Android/perangkat fisik, Storage
+nyata dan pemetaan ke Tabel 4.1 laporan **NOT_RUN**. Belum ada layar admin katalog/tarif/kebijakan.
+
+**PH-06B-6 — rekening dan layar admin katalog/tarif/kebijakan (13 Des 2026).** `settings/paymentInstructions` + API
+admin/customer (tanpa nilai bawaan), layar admin Katalog dan Pengaturan, rekening tampil di layar unggah customer.
+Emulator API 171/171; tes widget kedua klien; black box TC-30–35 PASS (total 35). Batas: nilai produksi dari PO;
+unggah foto paket dan layar rekonsiliasi lanjutan belum ada; build Android/perangkat fisik NOT_RUN.
+
+**PH-06B-1 — jadwal `busDays` (13 Des 2026).** Koleksi `busDays/{busId}_{YYYY-MM-DD}` + `maintenance` menggantikan
+`fleetSlots`; `scheduleGuards` dipertahankan (kontensi per bus dan `activeTrip`). Booking menyimpan `occupied` dan
+`busDayIds` (bukan `slotId`); expiry/cancel menghapus hari milik booking; selesai perjalanan menandai hari ≤ hari ini
+`COMPLETED` dan menghapus sisanya; sweep expiry kini membaca `bookings` (status, holdExpiresAt). Respons
+maintenance memakai `maintenanceId`; kalender `/admin/schedule` satu entri per bus per tanggal. 3 index `fleetSlots`
+dihapus (total 22), tidak ada index baru. Batas teknis 60 hari per penempatan.
+
+| Bukti (container, Node 24.12.0) | Hasil |
+| --- | --- |
+| `npm run lint`, `typecheck`, `build`, `format:check` | PASS |
+| `npm test` (tanpa emulator) | PASS 111/111 (skema busDays/maintenance, aturan blokir) |
+| Suite emulator `--only auth,firestore` | PASS 154/154, diulang 3/3 (10 submit paralel → 1 menang; maintenance vs HOLD; hold kedaluwarsa ditimpa; lintas bulan; batas 60 hari; semua modul booking/payment/laporan) |
+
+Konsekuensi bisnis: satu bus hanya untuk satu booking per tanggal WIB (sesuai laporan). Belum: uji cloud, 06B-2 dst.
+
+**PH-06B-2 — pembayaran manual (13 Des 2026).** Detail: `docs/features/shared/ph-06b-2-manual-payment.md`. Env
+`PAYMENT_METHOD=manual|gateway` (default `manual`; jalur gateway menjawab 409 `PAYMENT_METHOD_DISABLED`). Customer
+unggah bukti (JPG/PNG/PDF ≤ 5 MB, tipe dari magic bytes) ke bucket privat lewat API; admin approve/reject. Approve memakai
+aturan keputusan yang sama dengan receipt gateway (receipt `MANUAL_TRANSFER`, rekonsiliasi untuk terlambat/batal/duplikat).
+Nominal harus sama persis dengan invoice. Hold diperpanjang hanya sampai `MANUAL_PROOF_GRACE_MINUTES` (default 0 sampai PO
+menetapkan). `displayStatus` ditambahkan ke DTO booking. Index baru: `paymentProofs(status, submittedAt desc)` (total 23, belum
+di-deploy). `storage.rules` deny-all dan emulator Storage di `firebase.json` belum dipakai/di-deploy.
+
+| Bukti (container, Node 24.12.0) | Hasil |
+| --- | --- |
+| lint, typecheck, build, format:check | PASS |
+| `npm test` (tanpa emulator) | PASS 115/115 |
+| Suite emulator `--only auth,firestore` | PASS 166/166, diulang 3/3 (termasuk `manual-payments` 12 skenario; uji PH-05 gateway dengan `method: "gateway"`) |
+| Uji emulator Storage nyata, cloud, klien | NOT_RUN |
+

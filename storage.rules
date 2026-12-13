@@ -1,0 +1,10 @@
+// Payment proofs are private: only the Admin SDK (API server) reads or writes them.
+// Clients never touch Storage directly, so every client rule stays denied.
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

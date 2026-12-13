@@ -12,6 +12,8 @@ import { createCatalogRouters } from "./modules/catalog/catalog.routes.js";
 import { createCustomersRouter } from "./modules/customers/customers.routes.js";
 import { createFleetRouters } from "./modules/fleet/fleet.routes.js";
 import { createPaymentsRouters } from "./modules/payments/payments.routes.js";
+import { createReportsRouters } from "./modules/reports/reports.routes.js";
+import type { ProofsConfig } from "./modules/payments/proofs.service.js";
 import type { PaymentsConfig } from "./modules/payments/payments.service.js";
 import {
   DEFAULT_RATE_LIMIT,
@@ -27,9 +29,12 @@ export interface ApiDependencies {
   rateLimit?: RateLimitSettings;
   /** Midtrans sandbox; omitted = payments answer 503 PROVIDER_UNAVAILABLE. */
   payments?: PaymentsConfig;
+  /** Manual-transfer proof storage; omitted = uploads answer 503. */
+  proofs?: ProofsConfig;
 }
 
 const NO_PAYMENTS: PaymentsConfig = {
+  method: "manual",
   gateway: null,
   merchantId: null,
   signatureKey: null,
@@ -48,7 +53,10 @@ export function registerApiRoutes(app: Express, deps: ApiDependencies) {
     firestore: deps.firestore,
     now,
     payments: deps.payments ?? NO_PAYMENTS,
+    proofs: deps.proofs ?? { storage: null, graceMinutes: 0 },
   });
+
+  const reports = createReportsRouters({ firestore: deps.firestore, now });
 
   // One CUSTOMER chain for every /bookings route (admins act via /admin).
   const customer = Router();
@@ -58,7 +66,18 @@ export function registerApiRoutes(app: Express, deps: ApiDependencies) {
     requireProfile(deps.firestore),
     requireRole("CUSTOMER"),
   );
-  customer.use(booking.customerRouter, payments.customerRouter);
+  customer.get(
+    "/payment-instructions",
+    authenticate(deps.auth),
+    requireProfile(deps.firestore),
+    requireRole("CUSTOMER"),
+    payments.instructionsForCustomer,
+  );
+  customer.use(
+    booking.customerRouter,
+    payments.customerRouter,
+    reports.customerRouter,
+  );
 
   // One auth chain for every /admin route, so the token is verified once per request.
   const admin = Router();
@@ -73,6 +92,7 @@ export function registerApiRoutes(app: Express, deps: ApiDependencies) {
     catalog.adminRouter,
     booking.adminRouter,
     payments.adminRouter,
+    reports.adminRouter,
   );
 
   // Midtrans retries from a few fixed IPs, so the webhook sits before the per-IP limiter;

@@ -2,49 +2,69 @@ import {
   Timestamp,
   type DocumentReference,
   type Firestore,
-  type QueryDocumentSnapshot,
   type Transaction,
 } from "firebase-admin/firestore";
 import { AppError } from "../../common/errors.js";
 import {
   assertInterval,
-  wibMonthKeys,
+  toWibDate,
+  wibDatesTouched,
   type Interval,
 } from "../../common/wib-time.js";
-import { COLLECTIONS } from "../../db/collections.js";
+import { busDayDocId, COLLECTIONS } from "../../db/collections.js";
 import {
-  fleetSlotSchema,
+  busDaySchema,
+  MAX_BUS_DAYS,
   scheduleGuardSchema,
-  type FleetSlotDoc,
+  type BusDayDoc,
   type ScheduleGuardDoc,
 } from "../../db/schemas/index.js";
-import { BLOCKING_SLOT_STATES, isSlotBlocking, overlaps } from "./interval.js";
+import { isDayBlocking } from "./interval.js";
 
-export interface SlotRecord {
+export interface BusDayRecord {
   ref: DocumentReference;
-  data: FleetSlotDoc;
+  data: BusDayDoc;
 }
 
-export interface SlotPlacement {
+export type NewBusDays = Pick<
+  BusDayDoc,
+  | "kind"
+  | "state"
+  | "bookingId"
+  | "maintenanceId"
+  | "holdExpiresAt"
+  | "reason"
+  | "createdBy"
+>;
+
+export interface DayPlacement {
   guard: ScheduleGuardDoc;
-  /** Expired HOLDs inside the interval; the caller resolves their booking lifecycle. */
-  staleHolds: SlotRecord[];
-  /** Write phase: creates the slot and bumps the shared guard. */
-  commit: (slot: NewSlot) => DocumentReference;
+  /** Dates the placement occupies, in order (also the busDays key suffixes). */
+  dates: string[];
+  /** Bookings whose lapsed HOLD days are inside the interval; the caller expires them. */
+  staleBookingIds: string[];
+  /** Write phase: writes every day and bumps the shared guard. Returns the day IDs. */
+  commit: (days: NewBusDays) => string[];
 }
-
-export type NewSlot = Pick<
-  FleetSlotDoc,
-  "kind" | "state" | "bookingId" | "holdExpiresAt" | "reason" | "createdBy"
-> & { trip: Interval };
-
-const toInterval = (slot: FleetSlotDoc): Interval => ({
-  start: slot.occupiedStart.toDate(),
-  end: slot.occupiedEnd.toDate(),
-});
 
 export const scheduleGuardRef = (firestore: Firestore, busId: string) =>
   firestore.collection(COLLECTIONS.scheduleGuards).doc(busId);
+
+export const busDayRef = (firestore: Firestore, busId: string, date: string) =>
+  firestore.collection(COLLECTIONS.busDays).doc(busDayDocId(busId, date));
+
+/** WIB dates an occupied interval needs; refuses absurdly long periods up front. */
+export function datesFor(occupied: Interval): string[] {
+  assertInterval(occupied);
+  const dates = wibDatesTouched(occupied);
+  if (dates.length > MAX_BUS_DAYS) {
+    throw new AppError(
+      "INVALID_INTERVAL",
+      `Periode melebihi batas ${MAX_BUS_DAYS} hari`,
+    );
+  }
+  return dates;
+}
 
 /** Initial guard, written in the same transaction that creates the bus (PH-03). */
 export function newScheduleGuard(busId: string, now: Date): ScheduleGuardDoc {
@@ -88,34 +108,30 @@ export function bumpScheduleGuard(
   });
 }
 
-/** Slots on the bus whose occupied interval overlaps `occupied` and are in a blocking state. */
-export async function findOverlappingSlots(
+/** Reads the busDays documents for `dates` (missing ones are simply absent). */
+export async function readBusDays(
   firestore: Firestore,
-  tx: Transaction,
+  read: (
+    refs: DocumentReference[],
+  ) => Promise<{ exists: boolean; data(): unknown }[]>,
   busId: string,
-  occupied: Interval,
-): Promise<SlotRecord[]> {
-  const query = firestore
-    .collection(COLLECTIONS.fleetSlots)
-    .where("busId", "==", busId)
-    .where("state", "in", [...BLOCKING_SLOT_STATES])
-    .where("occupiedStart", "<", Timestamp.fromDate(occupied.end))
-    .where("occupiedEnd", ">", Timestamp.fromDate(occupied.start));
-  const result = await tx.get(query);
-  return result.docs
-    .map((doc: QueryDocumentSnapshot) => ({
-      ref: doc.ref,
-      data: fleetSlotSchema.parse(doc.data()),
-    }))
-    .filter((slot) => overlaps(toInterval(slot.data), occupied));
+  dates: string[],
+): Promise<BusDayRecord[]> {
+  const refs = dates.map((date) => busDayRef(firestore, busId, date));
+  const snaps = await read(refs);
+  return snaps.flatMap((snap, index) =>
+    snap.exists
+      ? [{ ref: refs[index]!, data: busDaySchema.parse(snap.data()) }]
+      : [],
+  );
 }
 
 /**
- * Read phase for any writer that occupies bus time (booking HOLD or maintenance).
- * Reads the guard and overlapping slots, rejects real conflicts, and returns the
- * write phase. Callers must finish their own reads before calling `commit`.
+ * Read phase for any writer that occupies bus days (booking HOLD or maintenance).
+ * Reads the guard and every busDays document the interval needs (absent documents are
+ * locked by the transaction too), rejects real conflicts, and returns the write phase.
  */
-export async function prepareSlotPlacement(
+export async function prepareDayPlacement(
   firestore: Firestore,
   tx: Transaction,
   input: {
@@ -124,20 +140,20 @@ export async function prepareSlotPlacement(
     now: Date;
     correlationId: string;
   },
-): Promise<SlotPlacement> {
-  assertInterval(input.occupied);
+): Promise<DayPlacement> {
+  const dates = datesFor(input.occupied);
   const guard = await readScheduleGuard(firestore, tx, input.busId);
-  const overlapping = await findOverlappingSlots(
+  const existing = await readBusDays(
     firestore,
-    tx,
+    (refs) => tx.getAll(...refs),
     input.busId,
-    input.occupied,
+    dates,
   );
-  const blocking = overlapping.filter((slot) =>
-    isSlotBlocking(
+  const blocking = existing.filter((day) =>
+    isDayBlocking(
       {
-        state: slot.data.state,
-        holdExpiresAt: slot.data.holdExpiresAt?.toDate(),
+        state: day.data.state,
+        holdExpiresAt: day.data.holdExpiresAt?.toDate(),
       },
       input.now,
     ),
@@ -145,7 +161,7 @@ export async function prepareSlotPlacement(
   if (blocking.length > 0) {
     throw new AppError(
       "SCHEDULE_CONFLICT",
-      "Bus sudah terpakai pada periode tersebut",
+      "Bus sudah terpakai pada tanggal tersebut",
     );
   }
   const trip = guard.data.activeTrip;
@@ -156,38 +172,88 @@ export async function prepareSlotPlacement(
       "Bus masih dalam perjalanan melewati jadwal",
     );
   }
-  const staleHolds = overlapping.filter((slot) => slot.data.state === "HOLD");
+  const staleBookingIds = [
+    ...new Set(
+      existing.flatMap((day) =>
+        day.data.state === "HOLD" && day.data.bookingId
+          ? [day.data.bookingId]
+          : [],
+      ),
+    ),
+  ];
+  const byDate = new Map(existing.map((day) => [day.data.date, day.data]));
 
   return {
     guard: guard.data,
-    staleHolds,
-    commit(slot) {
-      const ref = firestore.collection(COLLECTIONS.fleetSlots).doc();
+    dates,
+    staleBookingIds,
+    commit(days) {
       const at = Timestamp.fromDate(input.now);
-      const data = fleetSlotSchema.parse({
-        busId: input.busId,
-        kind: slot.kind,
-        state: slot.state,
-        bookingId: slot.bookingId,
-        trip: {
-          start: Timestamp.fromDate(slot.trip.start),
-          end: Timestamp.fromDate(slot.trip.end),
-        },
-        occupiedStart: Timestamp.fromDate(input.occupied.start),
-        occupiedEnd: Timestamp.fromDate(input.occupied.end),
-        holdExpiresAt: slot.holdExpiresAt,
-        monthKeys: wibMonthKeys(input.occupied),
-        reason: slot.reason,
-        releasedAt: null,
-        releaseReason: null,
-        createdBy: slot.createdBy,
-        createdAt: at,
-        updatedAt: at,
-        version: 1,
+      const ids = dates.map((date) => {
+        const ref = busDayRef(firestore, input.busId, date);
+        const previous = byDate.get(date);
+        tx.set(
+          ref,
+          busDaySchema.parse({
+            busId: input.busId,
+            date,
+            monthKey: date.slice(0, 7),
+            kind: days.kind,
+            state: days.state,
+            bookingId: days.bookingId,
+            maintenanceId: days.maintenanceId,
+            holdExpiresAt: days.holdExpiresAt,
+            reason: days.reason,
+            createdBy: days.createdBy,
+            createdAt: at,
+            updatedAt: at,
+            version: previous ? previous.version + 1 : 1,
+          }),
+        );
+        return ref.id;
       });
-      tx.create(ref, data);
       bumpScheduleGuard(tx, guard, input.now, input.correlationId);
-      return ref;
+      return ids;
     },
   };
+}
+
+/** Releasing a lapsed/cancelled hold or ended maintenance deletes only the owner's days. */
+export function deleteOwnedDays(
+  tx: Transaction,
+  days: BusDayRecord[],
+  owner: { bookingId?: string; maintenanceId?: string },
+  states: BusDayDoc["state"][],
+) {
+  for (const day of days) {
+    const owned =
+      (owner.bookingId !== undefined &&
+        day.data.bookingId === owner.bookingId) ||
+      (owner.maintenanceId !== undefined &&
+        day.data.maintenanceId === owner.maintenanceId);
+    if (owned && states.includes(day.data.state)) tx.delete(day.ref);
+  }
+}
+
+/** Closing a trip keeps today's and past days as history and frees the rest. */
+export function settleDaysAfterTrip(
+  tx: Transaction,
+  days: BusDayRecord[],
+  bookingId: string,
+  at: Date,
+) {
+  const today = toWibDate(at);
+  const stamp = Timestamp.fromDate(at);
+  for (const day of days) {
+    if (day.data.bookingId !== bookingId) continue;
+    if (day.data.date > today) {
+      tx.delete(day.ref);
+    } else {
+      tx.update(day.ref, {
+        state: "COMPLETED",
+        updatedAt: stamp,
+        version: day.data.version + 1,
+      });
+    }
+  }
 }

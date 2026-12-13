@@ -104,15 +104,17 @@ BR-ST-12: pelunasan tidak otomatis memulai atau menyelesaikan perjalanan.
 
 ## 6. Ketersediaan, hold dan kalender (M06)
 
-BR-SCH-01: interval setengah terbuka [start,end); occupiedStart/end menambahkan buffer
-policy sekali. Overlap jika A.start < B.end dan B.start < A.end pada interval occupied.
-Tanpa buffer, batas yang tepat bersentuhan tidak konflik; perhitungan tarif hari berbeda
-dari interval availability dan tidak boleh mengganti aturan overlap.
+BR-SCH-01 (DEC-15): interval setengah terbuka [start,end); occupied = trip ± buffer policy
+sekali. Ketersediaan dihitung per tanggal kalender WIB (`busDays`): bus diduduki pada setiap
+tanggal yang tersentuh interval occupied, sehingga satu bus hanya untuk satu booking per
+tanggal walau jam tidak bertabrakan. Perjalanan yang berakhir tepat 00:00 tidak menduduki
+tanggal berikutnya. Batas teknis 60 hari per penempatan.
 BR-SCH-02: aktif/published, kapasitas, hold hidup, alokasi dan blok menentukan availability.
 Hasil query UI hanya indikatif; tanggal yang tampak tersedia dapat konflik saat submit.
 BR-SCH-03: semua writer jadwal memakai Firestore Transaction server dan guard bersama
-per bus. Cek query kosong saja tidak cukup; read/write guard bersama wajib membuat
-dua submit paralel berkontensi. Detail fisik guard/query/index diputuskan foundation 01.
+per bus. Cek query kosong saja tidak cukup; read/write guard bersama dan dokumen `busDays`
+berID deterministik wajib membuat dua submit paralel berkontensi. Detail fisik di
+database-design §5.10.
 BR-SCH-04: hold dimulai pada submit berhasil, memiliki holdExpiresAt dan batas checkout
 yang selaras. Nilai hold/buffer/lead time harus ditetapkan PO; tidak ada default bisnis fiktif.
 BR-SCH-05: hold expired tidak lagi dianggap tersedia-terblokir saat read; writer baru
@@ -126,7 +128,8 @@ BR-SCH-07: satu bus per booking P0; jika multi-unit disetujui, transaksi all-or-
 dengan urutan guard deterministik, kapasitas agregat dan release semua unit.
 BR-SCH-08: blok maintenance memuat periode dan alasan, tidak boleh overlap hold/alokasi.
 Admin tidak boleh memaksa maintenance menimpa booking tanpa penyelesaian operasional sah.
-BR-SCH-09: perubahan/pengakhiran blok diaudit; histori tidak dihapus.
+BR-SCH-09: perubahan/pengakhiran blok diaudit. Record `maintenance` tidak dihapus (status
+ENDED); hari `busDays` dihapus saat dilepas dan histori tersimpan di record serta audit.
 BR-SCH-10: kalender bulanan per bus memakai sumber jadwal yang sama dengan availability.
 Legenda tersedia, hold/Pending, terbooking, dalam perjalanan, maintenance; periode lintas
 bulan ditampilkan utuh sesuai WIB. Klik interval membuka detail sesuai role.
@@ -249,9 +252,28 @@ retry aman mengulang reads/keputusan, bukan efek eksternal.
 BR-PAY-15: dana nyata mismatch/overpay/duplicate charge disimpan dan direkonsiliasi,
 tidak otomatis dianggap membayar invoice yang dituju.
 BR-PAY-16: admin melihat monitoring/exception; tidak dapat menekan tombol untuk
-mengubah gateway attempt menjadi sukses.
-BR-PAY-17: upload bukti transfer/manual payment OFF pada baseline gateway ini.
-Mengaktifkannya perlu approval fitur/policy baru, storage privat, verifikasi dan audit.
+mengubah gateway attempt menjadi sukses. Verifikasi bukti transfer manual (BR-PAY-17+)
+adalah jalur terpisah dan tidak menyentuh attempt gateway.
+BR-PAY-17 (DEC-15, 13 Des 2026): pembayaran manual ON sebagai jalur utama: customer
+mengunggah bukti transfer per invoice (DP/pelunasan), admin menyetujui atau menolak.
+Gateway Midtrans OFF secara default lewat flag konfigurasi; kode dan uji sandbox
+dipertahankan. Hanya satu jalur aktif per environment agar dana tidak ganda.
+BR-PAY-20: bukti disimpan di storage privat; hanya JPG/PNG/PDF maksimal 5 MB, tipe dan
+ukuran diperiksa server (bukan hanya ekstensi). Unduh admin memakai URL bertenggat/
+terautentikasi; customer hanya melihat bukti miliknya.
+BR-PAY-21: satu invoice memiliki paling banyak satu bukti PENDING_REVIEW. Status bukti:
+PENDING_REVIEW, APPROVED, REJECTED. Ditolak wajib catatan; customer boleh unggah ulang
+selama invoice masih sah dibayar. Bukti APPROVED/REJECTED tidak berubah lagi.
+BR-PAY-22: persetujuan hanya jika nominal bukti sama persis dengan nominal invoice
+terbuka; selisih ditolak dengan catatan (tidak ada alokasi parsial manual). Persetujuan
+membuat receipt bersumber MANUAL_TRANSFER, mengalokasikan ke invoice, dan menerapkan
+efek yang sama dengan BR-PAY-10 dalam satu transaksi, dengan audit siapa dan kapan.
+BR-PAY-23: selama ada bukti PENDING_REVIEW pada invoice DP, hold tidak dilepas oleh
+expiry sampai batas tinjau (policy `proofReviewGraceMinutes`, nilai produksi ditetapkan
+PO) terlewati; setelah itu booking kedaluwarsa dan bukti yang disetujui terlambat
+diperlakukan sebagai BR-PAY-12 (rekonsiliasi, tidak merebut unit).
+BR-PAY-24: approve/reject memakai expectedVersion dan idempoten; dua admin tidak bisa
+memutuskan bukti yang sama dua kali. Admin tidak dapat membuat receipt tanpa bukti.
 BR-PAY-18: ledger konseptual memisahkan:
 receivedVerified = jumlah receipt sukses unik; refundVerified = refund confirmed unik;
 netReceipts = receivedVerified - refundVerified; appliedNet = alokasi - reversal sah;

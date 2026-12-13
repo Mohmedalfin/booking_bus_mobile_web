@@ -18,5 +18,8 @@
       "port": 4001
     },
     "singleProjectMode": true
+  },
+  "storage": {
+    "rules": "storage.rules"
   }
 }

@@ -11,6 +11,7 @@ import {
 } from "./common.js";
 
 const positiveIdr = idrSchema.refine((v) => v > 0, "Nominal harus > 0");
+export const MAX_PROOFS_PER_INVOICE = 3;
 const environment = z.literal("sandbox"); // production requires separate approval (DEC-09)
 
 export const invoiceSchema = z
@@ -24,11 +25,19 @@ export const invoiceSchema = z
     dueAt: timestampSchema.nullable(),
     attemptCount: z.number().int().min(0),
     activeAttemptId: docIdSchema.nullable(),
+    /** Manual transfer (BR-PAY-17): the single proof awaiting admin review, if any. */
+    activeProofId: docIdSchema.nullable().default(null),
+    proofCount: z.number().int().min(0).max(MAX_PROOFS_PER_INVOICE).default(0),
     paidAt: timestampSchema.nullable(),
     closedAt: timestampSchema.nullable(),
     ...mutableFields,
   })
   .superRefine((i, ctx) => {
+    if (i.status !== "OPEN" && i.activeProofId)
+      ctx.addIssue({
+        code: "custom",
+        message: "Invoice tertutup tidak boleh punya bukti aktif",
+      });
     const issue = (message: string) =>
       ctx.addIssue({ code: "custom", message });
     if ((i.status === "OPEN") !== (i.closedAt === null))
@@ -74,11 +83,13 @@ export const paymentEventSchema = z.strictObject({
 
 export const paymentReceiptSchema = z
   .strictObject({
-    attemptId: docIdSchema,
+    /** GATEWAY receipts reference an attempt; MANUAL_TRANSFER receipts a verified proof. */
+    attemptId: docIdSchema.nullable(),
+    proofId: docIdSchema.nullable().default(null),
     invoiceId: docIdSchema,
     bookingId: docIdSchema,
     customerUid: uidSchema,
-    source: z.literal("GATEWAY"), // BR-PAY-17 manual payment OFF
+    source: z.enum(["GATEWAY", "MANUAL_TRANSFER"]),
     amount: positiveIdr,
     currency: z.literal("IDR"),
     paidAt: timestampSchema,
@@ -95,6 +106,15 @@ export const paymentReceiptSchema = z
     createdAt: timestampSchema,
   })
   .superRefine((r, ctx) => {
+    if (
+      r.source === "GATEWAY"
+        ? !r.attemptId || r.proofId
+        : !r.proofId || r.attemptId
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "Sumber receipt tidak cocok dengan referensinya",
+      });
     if (
       r.allocation &&
       (r.allocation.amount > r.amount || r.allocation.invoiceId !== r.invoiceId)
@@ -155,3 +175,52 @@ export const reconciliationCaseSchema = z
       });
     }
   });
+
+/** BR-PAY-17: customer-uploaded transfer proof reviewed by an admin. */
+export const paymentProofSchema = z
+  .strictObject({
+    bookingId: docIdSchema,
+    invoiceId: docIdSchema,
+    customerUid: uidSchema,
+    kind: z.enum(["DP", "BALANCE"]),
+    declaredAmount: positiveIdr,
+    senderName: optionalText(120),
+    storageKey: z.string().min(1).max(300),
+    contentType: z.enum(["image/jpeg", "image/png", "application/pdf"]),
+    sizeBytes: z.number().int().min(1),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    status: z.enum(["PENDING_REVIEW", "APPROVED", "REJECTED"]),
+    reviewNote: optionalText(1000),
+    reviewedBy: z.string().max(128).nullable(),
+    reviewedAt: timestampSchema.nullable(),
+    verifiedAmount: idrSchema.nullable(),
+    receiptId: docIdSchema.nullable(),
+    submittedAt: timestampSchema,
+    ...mutableFields,
+  })
+  .superRefine((p, ctx) => {
+    const issue = (message: string) =>
+      ctx.addIssue({ code: "custom", message });
+    const reviewed = p.status !== "PENDING_REVIEW";
+    if (reviewed !== (p.reviewedBy !== null && p.reviewedAt !== null))
+      issue("Data review hanya dan wajib untuk bukti yang sudah ditinjau");
+    if (p.status === "REJECTED" && !p.reviewNote)
+      issue("Penolakan wajib punya catatan");
+    if ((p.status === "APPROVED") !== (p.receiptId !== null))
+      issue("receiptId hanya dan wajib untuk APPROVED");
+  });
+
+/** Rekening tujuan transfer manual (BR-PAY-17); satu dokumen, diubah admin, versi untuk kontrol konflik. */
+export const paymentInstructionsSchema = z.strictObject({
+  bankName: text(60),
+  accountNumber: z
+    .string()
+    .trim()
+    .regex(/^[0-9 -]{5,40}$/),
+  accountHolder: text(100),
+  note: z.string().trim().max(300).nullable(),
+  updatedBy: uidSchema,
+  updatedAt: timestampSchema,
+  version: z.number().int().min(1),
+});
+export type PaymentInstructionsDoc = z.infer<typeof paymentInstructionsSchema>;

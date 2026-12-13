@@ -268,6 +268,7 @@ Firestore dan pembayaran sandbox. Tidak menjalankan uang asli untuk acceptance M
 | DEC-12 | MVP fungsional, production belum disetujui; jadwal release direbaseline                                                         |
 | DEC-13 | Git/remote, project Firebase, credential/data/asset/hosting perlu akses sah                                                     |
 | DEC-14 | Enam prioritas penelitian masuk P0; pembayaran memakai gateway menggantikan manual; grafik/GPS/notifikasi tetap P1              |
+| DEC-15 | 13 Des 2026 (developer): sistem diselaraskan dengan laporan jurnal. Pembayaran manual (unggah bukti + verifikasi admin) ON, Midtrans OFF default via flag; jadwal per hari `busDays`; web admin Flutter Web; revisi bagian DEC-14/DEC-06 "gateway menggantikan manual" | Nilai `proofReviewGraceMinutes` produksi, App Check provider, penjadwal cloud |
 
 ## 9. Gate menuju skenario database
 

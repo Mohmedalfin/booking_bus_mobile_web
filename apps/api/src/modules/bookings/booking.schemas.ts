@@ -122,6 +122,28 @@ export function effectiveStatus(
   return booking.status;
 }
 
+export type DisplayStatus =
+  | "Pending"
+  | "DP Dibayar"
+  | "Lunas"
+  | "Selesai"
+  | "Dibatalkan"
+  | "Kedaluwarsa";
+
+/**
+ * BR-ST-11: combined customer label (Pending → DP Dibayar → Lunas → Selesai). Terminal
+ * bookings never read "Lunas" even when money was received (it is reconciled separately).
+ */
+export function displayStatus(booking: BookingDoc, now: Date): DisplayStatus {
+  const status = effectiveStatus(booking, now);
+  if (status === "COMPLETED") return "Selesai";
+  if (status === "CANCELLED") return "Dibatalkan";
+  if (status === "EXPIRED") return "Kedaluwarsa";
+  const payment = booking.paymentSummary.status;
+  if (payment === "PAID") return "Lunas";
+  return payment === "DP_PAID" ? "DP Dibayar" : "Pending";
+}
+
 export function toBookingDto(id: string, b: BookingDoc, now: Date) {
   const p = b.pricingSnapshot;
   const s = b.paymentSummary;
@@ -130,6 +152,7 @@ export function toBookingDto(id: string, b: BookingDoc, now: Date) {
     code: b.code,
     status: b.status,
     effectiveStatus: effectiveStatus(b, now),
+    displayStatus: displayStatus(b, now),
     version: b.version,
     customerUid: b.customerUid,
     submittedAt: iso(b.submittedAt),

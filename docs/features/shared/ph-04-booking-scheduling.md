@@ -30,9 +30,9 @@ cabang: hold lewat → EXPIRED (writer berikutnya / job) · cancel sebelum DP �
 | `GET /admin/bookings/:id` | ADMIN | Detail lengkap |
 | `POST /admin/bookings/:id/cancel` | ADMIN | Sama dengan customer, source ADMIN |
 | `POST /admin/bookings/:id/start` / `complete` | ADMIN | `{ expectedVersion }` |
-| `GET /admin/schedule?month=YYYY-MM&busId?` | ADMIN | Slot bulan itu; `display`: `HOLD`, `HOLD_EXPIRED`, `ALLOCATED`, `IN_PROGRESS`, `MAINTENANCE`, `COMPLETED` |
-| `POST /admin/buses/:busId/maintenance` | ADMIN | `{ start, end, reason }` |
-| `POST /admin/buses/:busId/maintenance/:slotId/release` | ADMIN | `{ reason }` |
+| `GET /admin/schedule?month=YYYY-MM&busId?` | ADMIN | Satu entri per bus per tanggal (`busDays`) pada bulan itu; `display`: `HOLD`, `HOLD_EXPIRED`, `ALLOCATED`, `IN_PROGRESS`, `MAINTENANCE`, `COMPLETED` |
+| `POST /admin/buses/:busId/maintenance` | ADMIN | `{ start, end, reason }`; respons `{ maintenanceId }` |
+| `POST /admin/buses/:busId/maintenance/:maintenanceId/release` | ADMIN | `{ reason }` |
 | `POST /admin/jobs/expire-holds` | ADMIN | `{ limit? }`; untuk scheduler/operator |
 
 Waktu wajib ISO 8601 dengan offset; uang string rupiah. Detail booking memisahkan
@@ -87,3 +87,5 @@ memutasi data) dan `paymentSummary`.
 Status CONFIRMED/PAID pada uji start/complete disiapkan langsung di emulator karena
 pembayaran baru ada di PH-05. NOT_RUN: uji concurrency Firestore cloud (AC-03, perlu
 approval), expiry vs callback dan cancel vs callback (PH-05), layar client.
+
+> **Diperbarui 13 Des 2026 (DEC-15, PH-06B-1):** jadwal kini per tanggal WIB (`busDays`) menggantikan `fleetSlots` per interval; lihat `ph-06b-penyelarasan-laporan.md` §3 dan `database-design.md` §5.10. Booking menyimpan `occupied` dan `busDayIds` (bukan `slotId`).

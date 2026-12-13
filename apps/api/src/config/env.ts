@@ -38,6 +38,18 @@ const schema = z
     ),
     MIDTRANS_SIGNATURE_SECRET_KEY: optionalSecret(z.string().min(10)),
     PAYMENT_FINISH_REDIRECT_URL: optionalSecret(z.url()),
+    // BR-PAY-17 / DEC-15: manual transfer proof is the default; Midtrans stays OFF unless
+    // explicitly switched to "gateway" (sandbox only, DEC-09).
+    PAYMENT_METHOD: z.enum(["manual", "gateway"]).default("manual"),
+    // Extra hold after a proof is uploaded; 0 until the PO sets the production value.
+    MANUAL_PROOF_GRACE_MINUTES: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(1440)
+      .default(0),
+    // Private bucket for proof files; unset = uploads answer 503.
+    PROOF_STORAGE_BUCKET: optionalSecret(z.string().min(3).max(222)),
     FEATURE_NOTIFICATIONS: flag,
     FEATURE_GPS: flag,
   })

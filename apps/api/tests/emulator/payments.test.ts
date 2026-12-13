@@ -53,6 +53,7 @@ let clock = new Date();
 const now = () => clock;
 const gateway = new FakeGateway();
 const config: PaymentsConfig = {
+  method: "gateway",
   gateway,
   merchantId: MERCHANT_ID,
   signatureKey: SIGNATURE_KEY,
@@ -410,7 +411,10 @@ describe("AC-M07 checkout (BR-PAY-02/03)", () => {
   });
 
   it("answers 503 when Midtrans is not configured", async () => {
-    const bare = createTestApp(db, undefined, now);
+    const bare = createTestApp(db, undefined, now, {
+      ...config,
+      gateway: null,
+    });
     const b = await newBooking();
     const response = await request(bare)
       .post(`/api/v1/bookings/${b.id}/invoices/dp/checkout`)
@@ -439,10 +443,13 @@ describe("AC-M07 webhook → DP confirmation and balance (BR-PAY-07..13)", () =>
         unapplied: 0,
       },
     });
-    expect(await doc(COLLECTIONS.fleetSlots, confirmed!.slotId)).toMatchObject({
-      state: "ALLOCATED",
-      holdExpiresAt: null,
-    });
+    expect(confirmed!.busDayIds.length).toBeGreaterThan(0);
+    for (const dayId of confirmed!.busDayIds as string[]) {
+      expect(await doc(COLLECTIONS.busDays, dayId)).toMatchObject({
+        state: "ALLOCATED",
+        holdExpiresAt: null,
+      });
+    }
     expect(await guardVersion(db, b.busId)).toBe(guardBefore + 1);
     expect(
       await doc(COLLECTIONS.invoices, invoiceDocId(b.id, "DP")),
@@ -627,9 +634,9 @@ describe("AC-M07 reconciliation (BR-PAY-12/15, D7)", () => {
       status: "EXPIRED",
       paymentSummary: { unapplied: 330000, hasOpenReconciliation: true },
     });
-    expect((await doc(COLLECTIONS.fleetSlots, after!.slotId))!.state).toBe(
-      "RELEASED",
-    );
+    for (const dayId of after!.busDayIds as string[]) {
+      expect(await doc(COLLECTIONS.busDays, dayId)).toBeUndefined();
+    }
     expect((await casesOf(b.id)).map((c) => c.reasonCode)).toEqual([
       "LATE_PAYMENT",
     ]);

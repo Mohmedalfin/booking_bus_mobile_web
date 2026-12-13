@@ -4,8 +4,9 @@ import { assertInterval, type Interval } from "../../common/wib-time.js";
 import { COLLECTIONS } from "../../db/collections.js";
 import {
   bookingSchema,
+  busDaySchema,
   busSchema,
-  fleetSlotSchema,
+  maintenanceSchema,
   scheduleGuardSchema,
 } from "../../db/schemas/index.js";
 import { runDomainTransaction } from "../../db/transaction.js";
@@ -13,12 +14,15 @@ import {
   checkTiming,
   loadActivePolicy,
 } from "../bookings/booking-evaluation.js";
-import { prepareExpiry, releaseSlot } from "../bookings/lifecycle.js";
+import { prepareExpiry } from "../bookings/lifecycle.js";
 import { writeAudit } from "../security/audit.js";
-import { BLOCKING_SLOT_STATES, isSlotBlocking, overlaps } from "./interval.js";
+import { isDayBlocking } from "./interval.js";
 import {
   bumpScheduleGuard,
-  prepareSlotPlacement,
+  datesFor,
+  deleteOwnedDays,
+  prepareDayPlacement,
+  readBusDays,
   readScheduleGuard,
 } from "./schedule-guard.js";
 
@@ -28,11 +32,12 @@ export interface ScheduleActor {
 }
 
 export function createScheduleService(firestore: Firestore, now: () => Date) {
-  const slots = firestore.collection(COLLECTIONS.fleetSlots);
+  const busDays = firestore.collection(COLLECTIONS.busDays);
+  const maintenanceCol = firestore.collection(COLLECTIONS.maintenance);
 
   return {
     /**
-     * FR-M06-01 / BR-SCH-02: indicative availability with the same overlap rule and
+     * FR-M06-01 / BR-SCH-02: indicative availability with the same per-day rule and
      * buffers as submit. Reveals reasons only, never who holds the bus (BR-SCH-11).
      */
     async availability(
@@ -63,29 +68,21 @@ export function createScheduleService(firestore: Firestore, now: () => Date) {
       }
       if (participants !== undefined && participants > bus.capacity)
         reasons.push("CAPACITY_INSUFFICIENT");
-      const overlapping = await slots
-        .where("busId", "==", busId)
-        .where("state", "in", [...BLOCKING_SLOT_STATES])
-        .where("occupiedStart", "<", Timestamp.fromDate(occupied.end))
-        .where("occupiedEnd", ">", Timestamp.fromDate(occupied.start))
-        .get();
-      const blocking = overlapping.docs
-        .map((doc) => fleetSlotSchema.parse(doc.data()))
-        .filter((slot) =>
-          overlaps(
-            {
-              start: slot.occupiedStart.toDate(),
-              end: slot.occupiedEnd.toDate(),
-            },
-            occupied,
-          ),
-        )
-        .filter((slot) =>
-          isSlotBlocking(
-            { state: slot.state, holdExpiresAt: slot.holdExpiresAt?.toDate() },
-            at,
-          ),
-        );
+      const days = await readBusDays(
+        firestore,
+        (refs) => firestore.getAll(...refs),
+        busId,
+        datesFor(occupied),
+      );
+      const blocking = days.filter((day) =>
+        isDayBlocking(
+          {
+            state: day.data.state,
+            holdExpiresAt: day.data.holdExpiresAt?.toDate(),
+          },
+          at,
+        ),
+      );
       if (blocking.length > 0) reasons.push("SCHEDULE_CONFLICT");
       const guard = guardSnap.exists
         ? scheduleGuardSchema.parse(guardSnap.data())
@@ -108,17 +105,18 @@ export function createScheduleService(firestore: Firestore, now: () => Date) {
       };
     },
 
-    /** AD-07 / BR-SCH-10: one month of slots (multi-month slots appear in each month). */
+    /** AD-07 / BR-SCH-10: one WIB month of busDays, one entry per bus per date. */
     async calendar(month: string, busId: string | undefined) {
-      let query = slots.where("monthKeys", "array-contains", month);
+      let query = busDays.where("monthKey", "==", month);
       if (busId) query = query.where("busId", "==", busId);
       const snapshot = await query.get();
-      const items = snapshot.docs
-        .map((doc) => ({ id: doc.id, slot: fleetSlotSchema.parse(doc.data()) }))
-        .filter(({ slot }) => slot.state !== "RELEASED");
+      const items = snapshot.docs.map((doc) => ({
+        id: doc.id,
+        day: busDaySchema.parse(doc.data()),
+      }));
       const bookingIds = [
         ...new Set(
-          items.flatMap(({ slot }) => (slot.bookingId ? [slot.bookingId] : [])),
+          items.flatMap(({ day }) => (day.bookingId ? [day.bookingId] : [])),
         ),
       ];
       const bookingDocs = bookingIds.length
@@ -135,41 +133,35 @@ export function createScheduleService(firestore: Firestore, now: () => Date) {
       );
       const at = now();
       return items
-        .map(({ id, slot }) => {
-          const booking = slot.bookingId
-            ? bookingById.get(slot.bookingId)
+        .map(({ id, day }) => {
+          const booking = day.bookingId
+            ? bookingById.get(day.bookingId)
             : undefined;
-          let display: string = slot.state;
+          let display: string = day.state;
           if (
-            slot.state === "HOLD" &&
-            slot.holdExpiresAt &&
-            slot.holdExpiresAt.toMillis() <= at.getTime()
+            day.state === "HOLD" &&
+            day.holdExpiresAt &&
+            day.holdExpiresAt.toMillis() <= at.getTime()
           ) {
             display = "HOLD_EXPIRED";
           } else if (booking?.status === "IN_PROGRESS") {
             display = "IN_PROGRESS";
-          } else if (slot.kind === "MAINTENANCE") {
+          } else if (day.kind === "MAINTENANCE") {
             display = "MAINTENANCE";
           }
           return {
-            slotId: id,
-            busId: slot.busId,
-            kind: slot.kind,
-            state: slot.state,
+            busDayId: id,
+            busId: day.busId,
+            date: day.date,
+            kind: day.kind,
+            state: day.state,
             display,
-            trip: {
-              start: slot.trip.start.toDate().toISOString(),
-              end: slot.trip.end.toDate().toISOString(),
-            },
-            occupied: {
-              start: slot.occupiedStart.toDate().toISOString(),
-              end: slot.occupiedEnd.toDate().toISOString(),
-            },
-            holdExpiresAt: slot.holdExpiresAt?.toDate().toISOString() ?? null,
-            reason: slot.reason,
+            maintenanceId: day.maintenanceId,
+            holdExpiresAt: day.holdExpiresAt?.toDate().toISOString() ?? null,
+            reason: day.reason,
             booking: booking
               ? {
-                  id: slot.bookingId,
+                  id: day.bookingId,
                   code: booking.code,
                   status: booking.status,
                   customerName: booking.contactSnapshot.name,
@@ -179,12 +171,11 @@ export function createScheduleService(firestore: Firestore, now: () => Date) {
         })
         .sort(
           (a, b) =>
-            a.occupied.start.localeCompare(b.occupied.start) ||
-            a.busId.localeCompare(b.busId),
+            a.date.localeCompare(b.date) || a.busId.localeCompare(b.busId),
         );
     },
 
-    /** BR-SCH-08: maintenance uses the same guard + overlap check; it never overrides bookings. */
+    /** BR-SCH-08: maintenance uses the same guard + per-day check; it never overrides bookings. */
     async createMaintenance(
       busId: string,
       input: { trip: Interval; reason: string },
@@ -205,78 +196,124 @@ export function createScheduleService(firestore: Firestore, now: () => Date) {
               "Periode maintenance sudah lewat",
             );
           }
-          const placement = await prepareSlotPlacement(firestore, tx, {
+          const placement = await prepareDayPlacement(firestore, tx, {
             busId,
             occupied: input.trip,
             now: at,
             correlationId: actor.correlationId,
           });
           const expiries = [];
-          for (const stale of placement.staleHolds) {
-            if (!stale.data.bookingId) continue;
+          for (const staleBookingId of placement.staleBookingIds) {
             const expiry = await prepareExpiry(
               firestore,
               tx,
-              stale.data.bookingId,
+              staleBookingId,
               at,
             );
             if (expiry) expiries.push(expiry);
           }
           for (const expiry of expiries) expiry.apply(actor.correlationId);
-          const ref = placement.commit({
+          const maintenanceRef = maintenanceCol.doc();
+          const dayIds = placement.commit({
             kind: "MAINTENANCE",
             state: "BLOCKED",
             bookingId: null,
+            maintenanceId: maintenanceRef.id,
             holdExpiresAt: null,
             reason: input.reason,
             createdBy: actor.uid,
-            trip: input.trip,
           });
+          const stamp = Timestamp.fromDate(at);
+          tx.create(
+            maintenanceRef,
+            maintenanceSchema.parse({
+              busId,
+              period: {
+                start: Timestamp.fromDate(input.trip.start),
+                end: Timestamp.fromDate(input.trip.end),
+              },
+              dayIds,
+              reason: input.reason,
+              status: "ACTIVE",
+              endedAt: null,
+              endedBy: null,
+              endReason: null,
+              createdBy: actor.uid,
+              createdAt: stamp,
+              updatedAt: stamp,
+              version: 1,
+            }),
+          );
           writeAudit(
             firestore,
             tx,
             {
               actorUid: actor.uid,
               source: "ADMIN",
-              resourceType: "fleetSlot",
-              resourceId: ref.id,
+              resourceType: "maintenance",
+              resourceId: maintenanceRef.id,
               action: "maintenance.create",
               after: {
                 busId,
                 start: input.trip.start.toISOString(),
                 end: input.trip.end.toISOString(),
+                days: dayIds.length,
               },
               reason: input.reason,
               correlationId: actor.correlationId,
             },
             at,
           );
-          return { slotId: ref.id };
+          return { maintenanceId: maintenanceRef.id };
         },
         { maxAttempts: 10 },
       );
     },
 
-    /** BR-SCH-09: ending maintenance releases (never deletes) the block, with audit. */
+    /**
+     * BR-SCH-09: ending maintenance frees its busDays and keeps the maintenance record
+     * (status ENDED) plus the audit row as history.
+     */
     async releaseMaintenance(
       busId: string,
-      slotId: string,
+      maintenanceId: string,
       reason: string,
       actor: ScheduleActor,
     ) {
       return runDomainTransaction(firestore, async (tx) => {
         const at = now();
-        const ref = slots.doc(slotId);
+        const ref = maintenanceCol.doc(maintenanceId);
         const snapshot = await tx.get(ref);
-        const slot = snapshot.exists
-          ? fleetSlotSchema.parse(snapshot.data())
+        const maintenance = snapshot.exists
+          ? maintenanceSchema.parse(snapshot.data())
           : null;
-        if (!slot || slot.kind !== "MAINTENANCE" || slot.busId !== busId) {
+        if (!maintenance || maintenance.busId !== busId) {
           throw new AppError("NOT_FOUND", "Maintenance tidak ditemukan");
         }
-        if (slot.state === "RELEASED") return { slotId, alreadyReleased: true };
+        if (maintenance.status === "ENDED")
+          return { maintenanceId, alreadyReleased: true };
         const guard = await readScheduleGuard(firestore, tx, busId);
-        releaseSlot(tx, ref, slot, "MAINTENANCE_ENDED", at);
+        const dayRefs = maintenance.dayIds.map((id) => busDays.doc(id));
+        const daySnaps = await tx.getAll(...dayRefs);
+        const days = daySnaps.flatMap((snap, index) =>
+          snap.exists
+            ? [{ ref: dayRefs[index]!, data: busDaySchema.parse(snap.data()) }]
+            : [],
+        );
+        deleteOwnedDays(tx, days, { maintenanceId }, ["BLOCKED"]);
+        const stamp = Timestamp.fromDate(at);
+        tx.set(
+          ref,
+          maintenanceSchema.parse({
+            ...maintenance,
+            status: "ENDED",
+            endedAt: stamp,
+            endedBy: actor.uid,
+            endReason: reason,
+            updatedAt: stamp,
+            version: maintenance.version + 1,
+          }),
+        );
         bumpScheduleGuard(tx, guard, at, actor.correlationId);
         writeAudit(
           firestore,
@@ -284,17 +321,17 @@ export function createScheduleService(firestore: Firestore, now: () => Date) {
           {
             actorUid: actor.uid,
             source: "ADMIN",
-            resourceType: "fleetSlot",
-            resourceId: slotId,
+            resourceType: "maintenance",
+            resourceId: maintenanceId,
             action: "maintenance.release",
-            before: { state: "BLOCKED" },
-            after: { state: "RELEASED" },
+            before: { status: "ACTIVE" },
+            after: { status: "ENDED" },
             reason,
             correlationId: actor.correlationId,
           },
           at,
         );
-        return { slotId, alreadyReleased: false };
+        return { maintenanceId, alreadyReleased: false };
       });
     },
   };

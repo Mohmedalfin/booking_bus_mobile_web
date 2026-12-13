@@ -13,11 +13,13 @@ export const COLLECTIONS = {
   settings: "settings",
   bookings: "bookings",
   scheduleGuards: "scheduleGuards",
-  fleetSlots: "fleetSlots",
+  busDays: "busDays",
+  maintenance: "maintenance",
   invoices: "invoices",
   paymentAttempts: "paymentAttempts",
   paymentEvents: "paymentEvents",
   paymentReceipts: "paymentReceipts",
+  paymentProofs: "paymentProofs",
   refunds: "refunds",
   reconciliationCases: "reconciliationCases",
   idempotencyKeys: "idempotencyKeys",
@@ -31,7 +33,10 @@ export const SUBCOLLECTIONS = {
   tariffVersions: "versions",
 } as const;
 
-export const SETTINGS_DOCS = { bookingPolicy: "bookingPolicy" } as const;
+export const SETTINGS_DOCS = {
+  bookingPolicy: "bookingPolicy",
+  paymentInstructions: "paymentInstructions",
+} as const;
 
 export const UNIQUE_KEY_KINDS = [
   "busCode",
@@ -60,6 +65,10 @@ const sha256 = (value: string) =>
 export const tariffDocId = (packageId: string, busId: string) =>
   `${assertIdSegment(packageId, "packageId")}_${assertIdSegment(busId, "busId")}`;
 
+/** busDays/{busId}_{YYYY-MM-DD}: one document per bus per WIB date (laporan jurnal). */
+export const busDayDocId = (busId: string, date: string) =>
+  `${assertIdSegment(busId, "busId")}_${date}`;
+
 export const invoiceDocId = (bookingId: string, kind: "DP" | "BALANCE") =>
   `${assertIdSegment(bookingId, "bookingId")}_${kind}`;
 
@@ -78,6 +87,9 @@ export const receiptDocId = (
     providerTransactionId,
     "providerTransactionId",
   )}`;
+
+export const manualReceiptDocId = (proofId: string) =>
+  `manual_${assertIdSegment(proofId, "proofId")}`;
 
 export const uniqueKeyDocId = (kind: UniqueKeyKind, value: string) =>
   `${kind}_${assertIdSegment(value, kind)}`;

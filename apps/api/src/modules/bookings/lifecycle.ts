@@ -12,12 +12,15 @@ import {
 import {
   bookingHistorySchema,
   bookingSchema,
-  fleetSlotSchema,
+  busDaySchema,
   invoiceSchema,
   type BookingDoc,
-  type FleetSlotDoc,
 } from "../../db/schemas/index.js";
 import type { z } from "zod";
+import {
+  deleteOwnedDays,
+  type BusDayRecord,
+} from "../scheduling/schedule-guard.js";
 
 export type InvoiceDoc = z.infer<typeof invoiceSchema>;
 type Source = "CUSTOMER" | "ADMIN" | "SYSTEM" | "PROVIDER";
@@ -70,27 +73,6 @@ export function writeTransition(
   return next;
 }
 
-export function releaseSlot(
-  tx: Transaction,
-  ref: DocumentReference,
-  slot: FleetSlotDoc,
-  reason: NonNullable<FleetSlotDoc["releaseReason"]>,
-  at: Date,
-) {
-  const stamp = Timestamp.fromDate(at);
-  tx.set(
-    ref,
-    fleetSlotSchema.parse({
-      ...slot,
-      state: "RELEASED",
-      releasedAt: stamp,
-      releaseReason: reason,
-      updatedAt: stamp,
-      version: slot.version + 1,
-    }),
-  );
-}
-
 export function closeInvoice(
   tx: Transaction,
   ref: DocumentReference,
@@ -106,6 +88,7 @@ export function closeInvoice(
       ...invoice,
       status,
       activeAttemptId: null,
+      activeProofId: null,
       closedAt: stamp,
       updatedAt: stamp,
       version: invoice.version + 1,
@@ -116,36 +99,39 @@ export function closeInvoice(
 export interface BookingBundle {
   ref: DocumentReference;
   booking: BookingDoc;
-  slotRef: DocumentReference;
-  slot: FleetSlotDoc;
+  /** Existing busDays documents that belong to this booking (absent ones are omitted). */
+  days: BusDayRecord[];
   invoiceRef: DocumentReference;
   invoice: InvoiceDoc | null;
 }
 
-/** Read phase shared by cancel/expiry/start/complete: booking + its slot + DP invoice. */
+/** Read phase shared by cancel/expiry/start/complete: booking + its busDays + DP invoice. */
 export async function readBookingBundle(
   firestore: Firestore,
   tx: Transaction,
   ref: DocumentReference,
   booking: BookingDoc,
 ): Promise<BookingBundle> {
-  const slotRef = firestore
-    .collection(COLLECTIONS.fleetSlots)
-    .doc(booking.slotId);
+  const dayRefs = booking.busDayIds.map((id) =>
+    firestore.collection(COLLECTIONS.busDays).doc(id),
+  );
   const invoiceRef = firestore
     .collection(COLLECTIONS.invoices)
     .doc(invoiceDocId(ref.id, "DP"));
-  const [slotSnap, invoiceSnap] = await Promise.all([
-    tx.get(slotRef),
+  const [daySnaps, invoiceSnap] = await Promise.all([
+    tx.getAll(...dayRefs),
     tx.get(invoiceRef),
   ]);
-  if (!slotSnap.exists)
-    throw new Error(`Slot ${booking.slotId} missing for booking ${ref.id}`);
+  // A day another booking has since taken over is not ours to touch.
+  const days = daySnaps.flatMap((snap, index) => {
+    if (!snap.exists) return [];
+    const data = busDaySchema.parse(snap.data());
+    return data.bookingId === ref.id ? [{ ref: dayRefs[index]!, data }] : [];
+  });
   return {
     ref,
     booking,
-    slotRef,
-    slot: fleetSlotSchema.parse(slotSnap.data()),
+    days,
     invoiceRef,
     invoice: invoiceSnap.exists
       ? invoiceSchema.parse(invoiceSnap.data())
@@ -184,8 +170,7 @@ export async function prepareExpiry(
         at: now,
         reason: "Batas pembayaran DP terlewati",
       });
-      if (bundle.slot.state === "HOLD")
-        releaseSlot(tx, bundle.slotRef, bundle.slot, "EXPIRED", now);
+      deleteOwnedDays(tx, bundle.days, { bookingId: ref.id }, ["HOLD"]);
       if (bundle.invoice)
         closeInvoice(tx, bundle.invoiceRef, bundle.invoice, "EXPIRED", now);
     },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  isSlotBlocking,
+  isDayBlocking,
   occupiedInterval,
   overlaps,
 } from "../../src/modules/scheduling/interval.js";
@@ -26,15 +26,14 @@ describe("interval rules (BR-SCH-01)", () => {
   });
   it("ignores expired holds but always blocks allocations and maintenance", () => {
     const now = h(12);
-    expect(isSlotBlocking({ state: "HOLD", holdExpiresAt: h(13) }, now)).toBe(
+    expect(isDayBlocking({ state: "HOLD", holdExpiresAt: h(13) }, now)).toBe(
       true,
     );
-    expect(isSlotBlocking({ state: "HOLD", holdExpiresAt: h(12) }, now)).toBe(
+    expect(isDayBlocking({ state: "HOLD", holdExpiresAt: h(12) }, now)).toBe(
       false,
     );
-    expect(isSlotBlocking({ state: "ALLOCATED" }, now)).toBe(true);
-    expect(isSlotBlocking({ state: "BLOCKED" }, now)).toBe(true);
-    expect(isSlotBlocking({ state: "RELEASED" }, now)).toBe(false);
-    expect(isSlotBlocking({ state: "COMPLETED" }, now)).toBe(false);
+    expect(isDayBlocking({ state: "ALLOCATED" }, now)).toBe(true);
+    expect(isDayBlocking({ state: "BLOCKED" }, now)).toBe(true);
+    expect(isDayBlocking({ state: "COMPLETED" }, now)).toBe(false);
   });
 });

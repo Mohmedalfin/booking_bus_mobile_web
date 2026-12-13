@@ -38,7 +38,7 @@ export function createBookingRouters(deps: {
   adminRouter.get("/schedule", schedule.calendar);
   adminRouter.post("/buses/:busId/maintenance", schedule.createMaintenance);
   adminRouter.post(
-    "/buses/:busId/maintenance/:slotId/release",
+    "/buses/:busId/maintenance/:maintenanceId/release",
     schedule.releaseMaintenance,
   );
   adminRouter.post("/jobs/expire-holds", bookings.sweep);
