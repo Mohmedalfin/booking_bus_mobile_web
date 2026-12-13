@@ -15,7 +15,7 @@ void _wide(WidgetTester tester) {
 
 Reply? _base(http.Request r, {Reply? extra}) {
   final path = r.url.path;
-  if (path.endsWith('/auth/me')) return ok(profileJson());
+  if (path.endsWith('/me')) return ok(profileJson());
   if (path.endsWith('/admin/dashboard')) return ok(dashboardJson());
   return extra;
 }
@@ -31,7 +31,7 @@ void main() {
 
   testWidgets('akun non-admin ditolak oleh gerbang peran', (tester) async {
     final api = fakeApi(
-      (r) => r.url.path.endsWith('/auth/me')
+      (r) => r.url.path.endsWith('/me')
           ? ok(profileJson(role: 'CUSTOMER'))
           : null,
     );

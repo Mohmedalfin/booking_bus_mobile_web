@@ -1,0 +1,122 @@
+[
+  {
+    "id": "TC-01",
+    "title": "Registrasi customer + lengkapi profil, katalog tampil",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "TC-02",
+    "title": "Registrasi email yang sudah terdaftar ditolak",
+    "status": "PASS",
+    "note": "pesan: Email sudah terdaftar"
+  },
+  {
+    "id": "TC-03",
+    "title": "Login dengan kata sandi salah ditolak",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "TC-04",
+    "title": "Login valid membuka beranda",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "TC-05",
+    "title": "Filter kategori & detail paket menampilkan armada",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "TC-06",
+    "title": "Form booking kosong ditolak validasi",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "TC-07",
+    "title": "Ringkasan harga sesuai tarif (Rp500.000, DP Rp150.000)",
+    "status": "PASS",
+    "note": "total Rp500.000; DP Rp150.000; pelunasan Rp350.000"
+  },
+  {
+    "id": "TC-08",
+    "title": "Ajukan pesanan → AWAITING_DP, bus ditahan",
+    "status": "PASS",
+    "note": "kode MB-261213-QB9J43"
+  },
+  {
+    "id": "TC-09",
+    "title": "Customer lain memesan bus & tanggal yang sama ditolak (konflik jadwal)",
+    "status": "PASS",
+    "note": "• Bus sudah terpakai pada tanggal tersebut.Cek ketersediaan & hitung harga "
+  },
+  {
+    "id": "TC-10",
+    "title": "Unggah bukti berkas palsu (teks berekstensi .jpg) ditolak",
+    "status": "PASS",
+    "note": "pesan: Hanya file JPG, PNG atau PDF yang diterima"
+  },
+  {
+    "id": "TC-11",
+    "title": "Unggah bukti > 5 MB ditolak",
+    "status": "PASS",
+    "note": "pesan: Ukuran file maksimal 5 MB; tombol Kirim bukti nonaktif"
+  },
+  {
+    "id": "TC-12",
+    "title": "Unggah bukti valid → menunggu verifikasi admin",
+    "status": "PASS",
+    "note": "status: menunggu verifikasi"
+  },
+  {
+    "id": "TC-13",
+    "title": "Admin: login kata sandi salah ditolak",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "TC-14",
+    "title": "RBAC: akun customer tidak dapat masuk ke aplikasi admin",
+    "status": "PASS",
+    "note": "ditolak: Akses ditolak: akun ini bukan administrator.Keluar "
+  },
+  {
+    "id": "TC-15",
+    "title": "Admin: login valid menampilkan dashboard dengan angka sesuai data",
+    "status": "PASS",
+    "note": "Menunggu DP: 1; customer 2; armada 3/3"
+  },
+  {
+    "id": "TC-16",
+    "title": "Verifikasi bayar: bukti customer tampil lengkap dengan pratinjau gambar",
+    "status": "PASS",
+    "note": "MB-261213-QB9J43; pratinjau gambar tampil"
+  },
+  {
+    "id": "TC-17",
+    "title": "Tolak bukti tanpa catatan diblokir (tidak ada request reject)",
+    "status": "PASS",
+    "note": "tidak ada request reject"
+  },
+  {
+    "id": "TC-18",
+    "title": "Setujui dengan nominal berbeda dari invoice diblokir",
+    "status": "PASS",
+    "note": "nominal Rp100.000 ≠ Rp150.000; tidak ada request approve"
+  },
+  {
+    "id": "TC-19",
+    "title": "Setujui bukti dengan nominal sama → DP terkonfirmasi",
+    "status": "PASS",
+    "note": "dashboard: Terkonfirmasi 1"
+  },
+  {
+    "id": "TC-20",
+    "title": "Customer melihat pesanan terkonfirmasi & DP terbayar setelah disetujui admin",
+    "status": "PASS",
+    "note": "Terbayar Rp150.000 · sisa Rp350.000"
+  }
+]

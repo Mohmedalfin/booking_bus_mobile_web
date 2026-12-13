@@ -3,7 +3,7 @@
 | Atribut   | Keterangan |
 | --------- | ---------- |
 | Fase      | PH-06B (setelah backend P0 PH-02–06, sebelum PH-07/08) |
-| Status    | **Disetujui developer 13 Des 2026. 06B-1 (busDays) dan 06B-2 (pembayaran manual) selesai: backend PASS, integrasi client NOT_RUN. 06B-3 s/d 06B-5 belum** |
+| Status    | **Disetujui developer 13 Des 2026. 06B-1 (busDays) dan 06B-2 (pembayaran manual) selesai: backend PASS, integrasi client NOT_RUN. 06B-4 (klien) dan 06B-5 (black box 20/20 PASS, bukti di `evidence/ph-06b-5/`) selesai; 06B-3 ditunda ke akhir** |
 | Alasan    | Laporan PP "Implementasi dan Pengembangan Sistem Informasi Booking Bus Pariwisata Multi-Platform" akan dipublikasi sebagai jurnal; sistem dan klaim laporan harus sama dan terbukti teruji |
 | Referensi | Laporan F-01–F-10, NF-01–05, Tabel 4.1 (20 test case); DEC-15; BR-PAY-16/17/20–24; BR-SCH-01/03/08/09; arsitektur §5 |
 

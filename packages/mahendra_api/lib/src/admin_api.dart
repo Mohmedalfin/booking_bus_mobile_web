@@ -19,7 +19,7 @@ class AdminApi {
   final ApiClient _client;
 
   Future<Profile> me() async =>
-      Profile.fromJson((await _client.get('/auth/me')).map);
+      Profile.fromJson((await _client.get('/me')).map);
 
   Future<Dashboard> dashboard() async =>
       Dashboard.fromJson((await _client.get('/admin/dashboard')).map);

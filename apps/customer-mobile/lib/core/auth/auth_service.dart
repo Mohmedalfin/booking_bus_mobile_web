@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 
-/// Pengguna Firebase; peran/profil tetap diputuskan server (`GET /auth/me`).
+/// Pengguna Firebase; peran/profil tetap diputuskan server (`GET /me`).
 class SessionUser {
   const SessionUser({required this.uid, required this.email});
   final String uid;

@@ -18,7 +18,7 @@ class AuthFailure implements Exception {
   String toString() => message;
 }
 
-/// Admin hanya masuk (tanpa registrasi); peran ADMIN dipastikan server lewat `GET /auth/me`.
+/// Admin hanya masuk (tanpa registrasi); peran ADMIN dipastikan server lewat `GET /me`.
 abstract interface class AuthService {
   Stream<SessionUser?> get changes;
   SessionUser? get current;

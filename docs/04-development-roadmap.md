@@ -763,7 +763,14 @@ Developer memutuskan sistem mengikuti laporan jurnal (DEC-15): pembayaran manual
 jadwal `busDays`, web admin Flutter Web. Rencana, desain, dan gate ada di
 `docs/features/shared/ph-06b-penyelarasan-laporan.md`. Urutan: 06B-1 busDays → 06B-2 pembayaran manual →
 06B-3 App Check/penjadwal (butuh izin cloud) → 06B-4 klien → 06B-5 black box. **Status: rencana disetujui;
-06B-1 dan 06B-2 selesai (lihat bawah), 06B-3 s/d 06B-5 belum.**
+06B-1, 06B-2, 06B-4 dan 06B-5 selesai (lihat bawah); 06B-3 ditunda ke akhir (butuh izin cloud).**
+
+**PH-06B-4/5 — klien Flutter dan black box (13 Des 2026).** Customer mobile (`apps/customer-mobile`) dan Admin Flutter Web
+(`apps/admin-flutter`) memakai paket bersama `packages/mahendra_api`. Gate: analyze, tes widget (10+10), `dart test` 13,
+build web PASS. Black box 20 kasus pada klien nyata + API nyata + emulator Auth/Firestore: **20/20 PASS**
+(`docs/features/shared/evidence/ph-06b-5/`, perkakas `tools/blackbox/`). Menemukan bug klien `/auth/me` → `/me` (lolos
+tes bermock) yang sudah diperbaiki. Batas: Flutter Web mode debug di Chromium; build Android/perangkat fisik, Storage
+nyata dan pemetaan ke Tabel 4.1 laporan **NOT_RUN**. Belum ada layar admin katalog/tarif/kebijakan.
 
 **PH-06B-1 — jadwal `busDays` (13 Des 2026).** Koleksi `busDays/{busId}_{YYYY-MM-DD}` + `maintenance` menggantikan
 `fleetSlots`; `scheduleGuards` dipertahankan (kontensi per bus dan `activeTrip`). Booking menyimpan `occupied` dan

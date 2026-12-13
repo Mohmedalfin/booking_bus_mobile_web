@@ -3,7 +3,10 @@ import { loadEnv } from "./config/env.js";
 import { createDatabase } from "./db/client.js";
 import { logger } from "./common/logger.js";
 import { createMidtransGateway } from "./integrations/midtrans/midtrans.client.js";
-import { createBucketProofStorage } from "./integrations/storage/proof-storage.js";
+import {
+  createBucketProofStorage,
+  createMemoryProofStorage,
+} from "./integrations/storage/proof-storage.js";
 import { registerApiRoutes } from "./routes.js";
 
 const env = loadEnv();
@@ -21,10 +24,20 @@ const payments = {
 };
 if (payments.method === "gateway" && !payments.gateway)
   logger.warn("Midtrans belum dikonfigurasi; endpoint pembayaran menjawab 503");
+// Emulator lokal tidak punya Storage; byte bukti disimpan di memori proses (hilang saat restart).
+// Tidak pernah dipakai di mode cloud.
+const useMemoryProofStorage =
+  !db.proofBucket && env.FIREBASE_MODE === "emulator";
 const proofs = {
-  storage: db.proofBucket ? createBucketProofStorage(db.proofBucket) : null,
+  storage: db.proofBucket
+    ? createBucketProofStorage(db.proofBucket)
+    : useMemoryProofStorage
+      ? createMemoryProofStorage()
+      : null,
   graceMinutes: env.MANUAL_PROOF_GRACE_MINUTES,
 };
+if (useMemoryProofStorage)
+  logger.warn("Mode emulator: bukti pembayaran disimpan di memori proses");
 if (payments.method === "manual" && !proofs.storage)
   logger.warn("PROOF_STORAGE_BUCKET belum diisi; unggah bukti menjawab 503");
 const app = createApp({

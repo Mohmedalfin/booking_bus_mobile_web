@@ -15,7 +15,7 @@ const _user = SessionUser(uid: 'u1', email: 'budi@test.id');
 
 ({int status, Object body})? _catalog(http.Request r) {
   final path = r.url.path;
-  if (path.endsWith('/auth/me')) return ok(profileJson());
+  if (path.endsWith('/me')) return ok(profileJson());
   if (path.endsWith('/categories')) {
     return ok({
       'items': [
@@ -48,7 +48,7 @@ void main() {
     final log = <http.Request>[];
     var provisioned = false;
     final api = fakeApi((r) {
-      if (r.url.path.endsWith('/auth/me')) {
+      if (r.url.path.endsWith('/me')) {
         return provisioned
             ? ok(profileJson())
             : apiError(403, 'PROFILE_NOT_PROVISIONED');
@@ -95,7 +95,7 @@ void main() {
 
   testWidgets('akun admin tidak masuk ke aplikasi customer', (tester) async {
     final api = fakeApi(
-      (r) => r.url.path.endsWith('/auth/me')
+      (r) => r.url.path.endsWith('/me')
           ? ok(profileJson(role: 'ADMIN'))
           : null,
     );
@@ -114,7 +114,7 @@ void main() {
     (tester) async {
       var attempts = 0;
       final api = fakeApi((r) {
-        if (r.url.path.endsWith('/auth/me')) return ok(profileJson());
+        if (r.url.path.endsWith('/me')) return ok(profileJson());
         if (r.url.path.endsWith('/categories') ||
             r.url.path.endsWith('/packages')) {
           attempts++;

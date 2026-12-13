@@ -28,14 +28,14 @@ class CustomerApi {
   );
 
   Future<Profile> me() async =>
-      Profile.fromJson((await _client.get('/auth/me')).map);
+      Profile.fromJson((await _client.get('/me')).map);
 
   Future<Profile> updateMe({
     required int expectedVersion,
     required Map<String, Object?> changes,
   }) async => Profile.fromJson(
     (await _client.patch(
-      '/auth/me',
+      '/me',
       body: {'expectedVersion': expectedVersion, ...changes},
     )).map,
   );
