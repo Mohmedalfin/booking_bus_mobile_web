@@ -5,6 +5,7 @@ import 'package:mahendra_api/mahendra_api.dart';
 import '../../core/app_scope.dart';
 import '../../core/format.dart';
 import '../../core/ui/async_view.dart';
+import 'payment_screen.dart';
 
 /// Pembayaran manual (BR-PAY-17): unggah bukti transfer lalu tunggu verifikasi admin.
 /// Nominal ditetapkan server (invoice); klien hanya menampilkannya.
@@ -73,20 +74,20 @@ class _PaymentSectionState extends State<PaymentSection> {
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: OutlinedButton.icon(
-                        icon: const Icon(Icons.upload_file),
+                        icon: const Icon(Icons.payments_outlined),
                         label: Text(
-                          'Unggah bukti ${invoice.kind == 'DP' ? 'DP' : 'pelunasan'}',
+                          'Bayar ${invoice.kind == 'DP' ? 'DP' : 'pelunasan'}',
                         ),
                         onPressed: () async {
-                          final done = await Navigator.of(context).push<bool>(
-                            MaterialPageRoute<bool>(
-                              builder: (_) => UploadProofScreen(
-                                booking: b,
-                                invoice: invoice,
+                          await Navigator.of(context).push<void>(
+                            MaterialPageRoute<void>(
+                              builder: (_) => PaymentScreen(
+                                bookingId: b.id,
+                                invoiceKind: invoice.kind,
                               ),
                             ),
                           );
-                          if (done == true) {
+                          if (mounted) {
                             _refresh();
                             await widget.onChanged();
                           }
@@ -151,9 +152,13 @@ class UploadProofScreen extends StatefulWidget {
     super.key,
     required this.booking,
     required this.invoice,
+    this.methodLabel,
   });
   final Booking booking;
   final InvoiceSummary invoice;
+
+  /// Metode yang dipilih di halaman pembayaran (informasi tampilan saja).
+  final String? methodLabel;
 
   @override
   State<UploadProofScreen> createState() => _UploadProofScreenState();
@@ -232,8 +237,8 @@ class _UploadProofScreenState extends State<UploadProofScreen> {
           ),
           const SizedBox(height: 4),
           const Text('Nominal harus sama persis dengan invoice.'),
-          const SizedBox(height: 12),
-          const _BankInfo(),
+          if (widget.methodLabel != null)
+            Text('Metode pembayaran: ${widget.methodLabel}'),
           const SizedBox(height: 16),
           OutlinedButton.icon(
             onPressed: _busy ? null : _choose,
@@ -273,83 +278,6 @@ class _UploadProofScreenState extends State<UploadProofScreen> {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Rekening tujuan transfer dari server; admin PO yang mengisi (tidak ada nilai bawaan di klien).
-class _BankInfo extends StatefulWidget {
-  const _BankInfo();
-
-  @override
-  State<_BankInfo> createState() => _BankInfoState();
-}
-
-class _BankInfoState extends State<_BankInfo> {
-  Future<PaymentInstructions?>? _future;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _future ??= AppScope.of(context).api.paymentInstructions();
-  }
-
-  void _retry() {
-    final next = AppScope.of(context).api.paymentInstructions();
-    setState(() {
-      _future = next;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<PaymentInstructions?>(
-      future: _future,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const LinearProgressIndicator();
-        }
-        if (snapshot.hasError) {
-          return Row(
-            children: [
-              const Expanded(
-                child: Text('Rekening tujuan belum dapat dimuat.'),
-              ),
-              TextButton(onPressed: _retry, child: const Text('Coba lagi')),
-            ],
-          );
-        }
-        final info = snapshot.data;
-        if (info == null) {
-          return const Text(
-            'Rekening tujuan belum tersedia. Hubungi admin PO sebelum mentransfer.',
-          );
-        }
-        return Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            // SelectionArea: nomor rekening dapat disalin dan tetap terbaca pembaca layar.
-            child: SelectionArea(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Transfer ke ${info.bankName}',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  Text(
-                    info.accountNumber,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  Text('a.n. ${info.accountHolder}'),
-                  if (info.note != null) Text(info.note!),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }

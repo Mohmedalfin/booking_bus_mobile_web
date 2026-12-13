@@ -126,6 +126,10 @@ class _InstructionsDialogState extends State<_InstructionsDialog> {
         accountNumber: _number.text.trim(),
         accountHolder: _holder.text.trim(),
         note: _note.text.trim(),
+        // Metode lain diatur terpisah; teruskan agar tidak terhapus saat menyimpan rekening utama.
+        extraAccounts: widget.current?.extraAccounts ?? const [],
+        qris: widget.current?.qris,
+        cashNote: widget.current?.cashNote,
       );
       if (mounted) Navigator.pop(context, true);
     } catch (e) {

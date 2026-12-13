@@ -200,6 +200,40 @@ class PolicyOverview {
   final List<PolicyVersion> history;
 }
 
+/// Satu rekening tujuan transfer.
+class PaymentAccount {
+  const PaymentAccount({
+    required this.bankName,
+    required this.accountNumber,
+    required this.accountHolder,
+  });
+  factory PaymentAccount.fromJson(Map<String, dynamic> j) => PaymentAccount(
+    bankName: j['bankName'] as String,
+    accountNumber: j['accountNumber'] as String,
+    accountHolder: j['accountHolder'] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    'bankName': bankName,
+    'accountNumber': accountNumber,
+    'accountHolder': accountHolder,
+  };
+  final String bankName;
+  final String accountNumber;
+  final String accountHolder;
+}
+
+/// QRIS statis milik PO; pembayaran tetap manual (unggah bukti).
+class PaymentQris {
+  const PaymentQris({required this.imageKey, required this.label});
+  factory PaymentQris.fromJson(Map<String, dynamic> j) => PaymentQris(
+    imageKey: j['imageKey'] as String,
+    label: j['label'] as String,
+  );
+  Map<String, dynamic> toJson() => {'imageKey': imageKey, 'label': label};
+  final String imageKey;
+  final String label;
+}
+
 class PaymentInstructions {
   const PaymentInstructions({
     required this.bankName,
@@ -207,18 +241,49 @@ class PaymentInstructions {
     required this.accountHolder,
     required this.note,
     required this.version,
+    this.accounts = const [],
+    this.qris,
+    this.cashNote,
   });
-  factory PaymentInstructions.fromJson(Map<String, dynamic> j) =>
-      PaymentInstructions(
-        bankName: j['bankName'] as String,
-        accountNumber: j['accountNumber'] as String,
-        accountHolder: j['accountHolder'] as String,
-        note: j['note'] as String?,
-        version: j['version'] as int,
-      );
+  factory PaymentInstructions.fromJson(Map<String, dynamic> j) {
+    final primary = PaymentAccount(
+      bankName: j['bankName'] as String,
+      accountNumber: j['accountNumber'] as String,
+      accountHolder: j['accountHolder'] as String,
+    );
+    final accounts = j['accounts'];
+    final cash = j['cash'] as Map<String, dynamic>?;
+    final qris = j['qris'] as Map<String, dynamic>?;
+    return PaymentInstructions(
+      bankName: primary.bankName,
+      accountNumber: primary.accountNumber,
+      accountHolder: primary.accountHolder,
+      note: j['note'] as String?,
+      version: j['version'] as int,
+      accounts: accounts is List
+          ? [
+              for (final a in accounts)
+                PaymentAccount.fromJson(a as Map<String, dynamic>),
+            ]
+          : [primary],
+      qris: qris == null ? null : PaymentQris.fromJson(qris),
+      cashNote: cash?['note'] as String?,
+    );
+  }
   final String bankName;
   final String accountNumber;
   final String accountHolder;
   final String? note;
   final int version;
+
+  /// Semua rekening; yang pertama adalah rekening utama.
+  final List<PaymentAccount> accounts;
+  final PaymentQris? qris;
+
+  /// Teks informasi Cash; null = metode tidak ditampilkan.
+  final String? cashNote;
+
+  /// Rekening selain yang utama (dipertahankan saat admin menyimpan rekening utama).
+  List<PaymentAccount> get extraAccounts =>
+      accounts.length > 1 ? accounts.sublist(1) : const [];
 }

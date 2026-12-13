@@ -165,7 +165,7 @@ void main() {
         });
         await openDetail(tester, api);
         expect(find.text('Pending'), findsOneWidget);
-        expect(find.text('Unggah bukti DP'), findsOneWidget);
+        expect(find.text('Bayar DP'), findsOneWidget);
         await tester.scrollUntilVisible(find.text('Batalkan pesanan'), 300);
         expect(find.text('Batalkan pesanan'), findsOneWidget);
       },
@@ -174,8 +174,8 @@ void main() {
     for (final withAccount in [true, false]) {
       testWidgets(
         withAccount
-            ? 'layar unggah menampilkan rekening tujuan dari server'
-            : 'layar unggah memberi tahu bila rekening belum tersedia',
+            ? 'layar pembayaran menampilkan metode dan rekening dari server'
+            : 'layar pembayaran memberi tahu bila metode belum tersedia',
         (tester) async {
           final api = fakeApi((r) {
             if (r.url.path.endsWith('/payment-instructions')) {
@@ -184,6 +184,23 @@ void main() {
                       'bankName': 'Bank Uji',
                       'accountNumber': '1234 567 890',
                       'accountHolder': 'PO Mahendra Uji',
+                      'accounts': [
+                        {
+                          'bankName': 'Bank Uji',
+                          'accountNumber': '1234 567 890',
+                          'accountHolder': 'PO Mahendra Uji',
+                        },
+                        {
+                          'bankName': 'Bank Dua',
+                          'accountNumber': '9876 5432 10',
+                          'accountHolder': 'PO Mahendra Uji',
+                        },
+                      ],
+                      'qris': {
+                        'imageKey': 'asset:qris-demo.png',
+                        'label': 'QRIS PO Uji',
+                      },
+                      'cash': {'note': 'Bayar langsung di kantor PO'},
                       'note': 'Cantumkan kode pesanan',
                       'version': 1,
                     })
@@ -196,16 +213,33 @@ void main() {
             return null;
           });
           await openDetail(tester, api);
-          await tester.tap(find.text('Unggah bukti DP'));
+          await tester.tap(find.text('Bayar DP'));
           await tester.pumpAndSettle();
           if (withAccount) {
-            expect(find.text('Transfer ke Bank Uji'), findsOneWidget);
+            expect(find.text('Total Pembayaran'), findsOneWidget);
+            expect(find.text('Transfer Bank'), findsOneWidget);
+            expect(find.text('QRIS'), findsOneWidget);
+            expect(find.text('Cash'), findsOneWidget);
+            await tester.tap(find.text('Transfer Bank'));
+            await tester.pumpAndSettle();
             expect(find.text('1234 567 890'), findsOneWidget);
-            expect(find.text('a.n. PO Mahendra Uji'), findsOneWidget);
+            expect(find.text('9876 5432 10'), findsOneWidget);
             expect(find.text('Cantumkan kode pesanan'), findsOneWidget);
+            await tester.tap(find.text('QRIS'));
+            await tester.pumpAndSettle();
+            expect(find.text('Scan QRIS'), findsOneWidget);
+            expect(find.text('QRIS PO Uji'), findsOneWidget);
+            // Cash hanya informasi: tombol Bayar nonaktif.
+            await tester.tap(find.text('Cash'));
+            await tester.pumpAndSettle();
+            expect(find.text('Bayar langsung di kantor PO'), findsOneWidget);
+            final pay = tester.widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Bayar'),
+            );
+            expect(pay.onPressed, isNull);
           } else {
             expect(
-              find.textContaining('Rekening tujuan belum tersedia'),
+              find.textContaining('Metode pembayaran belum tersedia'),
               findsOneWidget,
             );
           }
@@ -280,7 +314,7 @@ void main() {
           find.textContaining('Menunggu verifikasi admin', findRichText: true),
           findsOneWidget,
         );
-        expect(find.text('Unggah bukti DP'), findsNothing);
+        expect(find.text('Bayar DP'), findsNothing);
 
         rejected = true;
         await openDetail(tester, api);
@@ -292,7 +326,7 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.text('Unggah bukti DP'),
+          find.text('Bayar DP'),
           findsOneWidget,
           reason: 'boleh unggah ulang setelah ditolak',
         );
@@ -328,7 +362,7 @@ void main() {
         });
         await openDetail(tester, api);
         expect(find.text('Dibatalkan'), findsOneWidget);
-        expect(find.textContaining('Unggah bukti'), findsNothing);
+        expect(find.textContaining('Bayar '), findsNothing);
         expect(find.text('Batalkan pesanan'), findsNothing);
       },
     );
@@ -415,10 +449,11 @@ void main() {
         ),
       );
       expect(find.text('Rp1.100.000'), findsWidgets);
-      await tester.tap(find.text('Ajukan pesanan'));
+      await tester.scrollUntilVisible(find.text('Lanjut Pembayaran'), 300);
+      await tester.tap(find.text('Lanjut Pembayaran'));
       await tester.pump();
       // Ketukan kedua saat permintaan berjalan tidak boleh membuat booking lain.
-      await tester.tap(find.text('Ajukan pesanan'), warnIfMissed: false);
+      await tester.tap(find.byType(FilledButton), warnIfMissed: false);
       await tester.pumpAndSettle();
 
       final posts = log
@@ -429,7 +464,9 @@ void main() {
       final body = jsonDecode(posts.single.body) as Map<String, dynamic>;
       expect(body['expected'], quote.expected);
       expect(body.containsKey('total'), isFalse);
-      expect(find.text('Detail pesanan'), findsOneWidget);
+      // Detail menjadi dasar tumpukan; layar Pembayaran DP terbuka di atasnya.
+      expect(find.text('Detail pesanan', skipOffstage: false), findsOneWidget);
+      expect(find.text('Pembayaran'), findsOneWidget);
     },
   );
 }
