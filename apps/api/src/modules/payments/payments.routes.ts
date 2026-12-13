@@ -1,10 +1,16 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 import type { Firestore } from "firebase-admin/firestore";
 import { createPaymentsController } from "./payments.controller.js";
 import {
   createPaymentsService,
   type PaymentsConfig,
 } from "./payments.service.js";
+import { adminActor, sendData } from "../../common/http.js";
+import {
+  createInstructionsService,
+  putInstructionsSchema,
+  toInstructionsDto,
+} from "./instructions.service.js";
 import { createProofsController } from "./proofs.controller.js";
 import { createProofsService, type ProofsConfig } from "./proofs.service.js";
 
@@ -25,6 +31,13 @@ export function createPaymentsRouters(deps: {
   const proofs = createProofsController(
     createProofsService(deps.firestore, deps.now, deps.payments, deps.proofs),
   );
+
+  const instructions = createInstructionsService(deps.firestore, deps.now);
+  /** Rekening tujuan; `null` bila admin belum mengisi. Dipasang dengan rantai auth CUSTOMER di routes.ts. */
+  const instructionsForCustomer: RequestHandler = async (_req, res) => {
+    const doc = await instructions.get();
+    sendData(res, doc ? toInstructionsDto(doc, false) : null);
+  };
 
   const webhookRouter = Router();
   webhookRouter.post("/webhooks/midtrans", payments.webhook);
@@ -47,6 +60,15 @@ export function createPaymentsRouters(deps: {
   customerRouter.get("/bookings/:bookingId/proofs", proofs.listOwn);
 
   const adminRouter = Router();
+  adminRouter.get("/payment-instructions", async (_req, res) => {
+    const doc = await instructions.get();
+    sendData(res, doc ? toInstructionsDto(doc, true) : null);
+  });
+  adminRouter.put("/payment-instructions", async (req, res) => {
+    const input = putInstructionsSchema.parse(req.body);
+    const saved = await instructions.put(input, adminActor(res));
+    sendData(res, toInstructionsDto(saved, true));
+  });
   adminRouter.get("/payment-proofs", proofs.list);
   adminRouter.get("/payment-proofs/:proofId/file", proofs.file);
   adminRouter.post("/payment-proofs/:proofId/approve", proofs.approve);
@@ -67,5 +89,10 @@ export function createPaymentsRouters(deps: {
   );
   adminRouter.post("/jobs/reconcile-payments", payments.reconcileJob);
 
-  return { webhookRouter, customerRouter, adminRouter };
+  return {
+    webhookRouter,
+    customerRouter,
+    adminRouter,
+    instructionsForCustomer,
+  };
 }

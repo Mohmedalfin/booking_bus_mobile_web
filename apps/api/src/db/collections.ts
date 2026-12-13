@@ -33,7 +33,10 @@ export const SUBCOLLECTIONS = {
   tariffVersions: "versions",
 } as const;
 
-export const SETTINGS_DOCS = { bookingPolicy: "bookingPolicy" } as const;
+export const SETTINGS_DOCS = {
+  bookingPolicy: "bookingPolicy",
+  paymentInstructions: "paymentInstructions",
+} as const;
 
 export const UNIQUE_KEY_KINDS = [
   "busCode",

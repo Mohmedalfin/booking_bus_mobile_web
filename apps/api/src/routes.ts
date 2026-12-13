@@ -66,6 +66,13 @@ export function registerApiRoutes(app: Express, deps: ApiDependencies) {
     requireProfile(deps.firestore),
     requireRole("CUSTOMER"),
   );
+  customer.get(
+    "/payment-instructions",
+    authenticate(deps.auth),
+    requireProfile(deps.firestore),
+    requireRole("CUSTOMER"),
+    payments.instructionsForCustomer,
+  );
   customer.use(
     booking.customerRouter,
     payments.customerRouter,

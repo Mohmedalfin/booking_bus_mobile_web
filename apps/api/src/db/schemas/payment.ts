@@ -209,3 +209,18 @@ export const paymentProofSchema = z
     if ((p.status === "APPROVED") !== (p.receiptId !== null))
       issue("receiptId hanya dan wajib untuk APPROVED");
   });
+
+/** Rekening tujuan transfer manual (BR-PAY-17); satu dokumen, diubah admin, versi untuk kontrol konflik. */
+export const paymentInstructionsSchema = z.strictObject({
+  bankName: text(60),
+  accountNumber: z
+    .string()
+    .trim()
+    .regex(/^[0-9 -]{5,40}$/),
+  accountHolder: text(100),
+  note: z.string().trim().max(300).nullable(),
+  updatedBy: uidSchema,
+  updatedAt: timestampSchema,
+  version: z.number().int().min(1),
+});
+export type PaymentInstructionsDoc = z.infer<typeof paymentInstructionsSchema>;

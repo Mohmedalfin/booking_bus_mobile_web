@@ -46,3 +46,19 @@ Authorization: Bearer {{admin}}
 Content-Type: application/json
 
 { "expectedVersion": 1, "note": "Nominal tidak sesuai mutasi" }
+
+### PH-06B-6 — rekening tujuan transfer
+# Admin: baca (null bila belum diisi) dan simpan; expectedVersion null saat pertama kali
+GET {{api}}/admin/payment-instructions
+Authorization: Bearer {{adminToken}}
+
+###
+PUT {{api}}/admin/payment-instructions
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "expectedVersion": null, "bankName": "Bank Contoh", "accountNumber": "1234567890", "accountHolder": "PO Contoh", "note": "Cantumkan kode pesanan" }
+
+### Customer: baca rekening tujuan (null bila belum tersedia)
+GET {{api}}/payment-instructions
+Authorization: Bearer {{customerToken}}
