@@ -42,9 +42,32 @@ async function fillForm(p, day, people) {
 }
 async function submit(p) {
   await btn(p, 'Cek ketersediaan & hitung harga').click();
-  await expectText(p, /Ringkasan pesanan/);
+  await expectText(p, /Ringkasan Booking/);
 }
-module.exports = { state, text, expectText, register, openForm, fillForm, submit, URL, FX };
+// Ringkasan → "Lanjut Pembayaran" membuat booking dan membuka layar Pembayaran; kembali ke detail.
+async function submitToDetail(p) {
+  await btn(p, 'Lanjut Pembayaran').click();
+  await expectText(p, /Total Pembayaran/);
+  await p.getByRole('button', { name: 'Back' }).click();
+  return expectText(p, /Bayar DP/);
+}
+// Layar Pembayaran → pilih Transfer Bank (bila metode tersedia) → Bayar → layar unggah bukti.
+async function payToUpload(p) {
+  await expectText(p, /Total Pembayaran/);
+  const tile = p.getByRole('button', { name: /^Transfer Bank/ });
+  if (await tile.count()) await tile.first().click();
+  await btn(p, 'Bayar', { exact: true }).click();
+  await expectText(p, /Unggah bukti transfer/);
+}
+// Setelah Kirim bukti: layar Booking Berhasil → Home → Pesanan → buka detail booking.
+async function afterUpload(p, ref) {
+  const t = await expectText(p, /Booking Berhasil/, 15000);
+  await btn(p, 'Kembali ke Home').click();
+  await p.getByRole('tab', { name: 'Pesanan' }).click();
+  await btn(p, ref ? new RegExp(ref) : /MB-/).first().click();
+  return t;
+}
+module.exports = { state, text, expectText, register, openForm, fillForm, submit, submitToDetail, payToUpload, afterUpload, URL, FX };
 
 if (require.main === module) (async () => {
   const b = await chromium.launch();
@@ -110,11 +133,14 @@ if (require.main === module) (async () => {
     return 'total Rp500.000; DP Rp150.000; pelunasan Rp350.000';
   }, A, true);
 
-  await r.tc('TC-08', 'Ajukan pesanan → AWAITING_DP, bus ditahan', async () => {
-    await btn(A, 'Ajukan pesanan').click();
-    const t = await expectText(A, /Unggah bukti DP/);
+  await r.tc('TC-08', 'Lanjut Pembayaran → AWAITING_DP, bus ditahan, layar Pembayaran terbuka', async () => {
+    await btn(A, 'Lanjut Pembayaran').click();
+    const pay = await expectText(A, /Total Pembayaran/);
+    state.ref1 = (pay.match(/MB-\d{6}-[A-Z0-9]{6}/) || [])[0];
+    if (!state.ref1) throw new Error('kode booking tidak tampil di layar Pembayaran');
+    await A.getByRole('button', { name: 'Back' }).click();
+    const t = await expectText(A, /Bayar DP/);
     if (!/AWAITING_DP/.test(t)) throw new Error('status bukan AWAITING_DP');
-    state.ref1 = (t.match(/MB-\d{6}-[A-Z0-9]{6}/) || [])[0];
     return 'kode ' + state.ref1;
   }, A, true);
 
@@ -127,14 +153,14 @@ if (require.main === module) (async () => {
     await fillForm(B, 22, 20);
     await btn(B, 'Cek ketersediaan & hitung harga').click();
     const t = await expectText(B, /Bus belum dapat dipesan/);
-    if (/Ringkasan pesanan/.test(t)) throw new Error('lolos ke ringkasan');
+    if (/Ringkasan Booking/.test(t)) throw new Error('lolos ke ringkasan');
     return t.match(/•[^|]*/)?.[0] || 'ditolak';
   }, B, true);
 
   // Unggah bukti (customer A)
   await r.tc('TC-10', 'Unggah bukti berkas palsu (teks berekstensi .jpg) ditolak', async () => {
-    await btn(A, 'Unggah bukti DP').click();
-    await expectText(A, /Unggah bukti transfer/);
+    await btn(A, /Bayar DP/).click();
+    await payToUpload(A);
     const [fc] = await Promise.all([A.waitForEvent('filechooser'), btn(A, /Pilih file|\.(jpg|png|pdf) · /).click()]);
     await fc.setFiles(FX + 'bukti-palsu.jpg');
     await A.waitForTimeout(800);
@@ -151,13 +177,14 @@ if (require.main === module) (async () => {
     return 'pesan: Ukuran file maksimal 5 MB; tombol Kirim bukti nonaktif';
   }, A, true);
 
-  await r.tc('TC-12', 'Unggah bukti valid → menunggu verifikasi admin', async () => {
+  await r.tc('TC-12', 'Unggah bukti valid → Booking Berhasil → menunggu verifikasi admin', async () => {
     const [fc] = await Promise.all([A.waitForEvent('filechooser'), btn(A, /Pilih file|\.(jpg|png|pdf) · /).click()]);
     await fc.setFiles(FX + 'bukti-transfer.png');
     await A.waitForTimeout(800);
     await btn(A, 'Kirim bukti').click();
-    const t = await expectText(A, /(Menunggu verifikasi|PENDING_REVIEW|Menunggu)/i, 10000);
-    return 'status: menunggu verifikasi';
+    await afterUpload(A, state.ref1);
+    await expectText(A, /(Menunggu verifikasi|PENDING_REVIEW|Menunggu)/i, 10000);
+    return 'layar Booking Berhasil lalu status: menunggu verifikasi';
   }, A, true);
 
   fs.writeFileSync(SP + '/bb/state.json', JSON.stringify(state));

@@ -126,4 +126,8 @@ Disetujui developer ("lanjut eksekusi") dengan opsi yang diusulkan: rekening seb
 - `settings/paymentInstructions` diperluas kompatibel: rekening utama tetap (`bankName/accountNumber/accountHolder`), ditambah `extraAccounts` (maks 4), `qris {imageKey,label}`, `cash {note}` (informasi saja, tanpa pencatatan tunai). Respons API menambah `accounts[]`, `qris`, `cash`.
 - Harga tetap tarif harian × hari + biaya (BR-PRC-01); "harga per orang" pada mockup laporan tidak diikuti.
 - Nomor rekening dan QRIS pada seed demo hanya ilustrasi.
-- Verifikasi: `payment-instructions.test.ts` + suite emulator 172/172 PASS. Klien (customer/admin) NOT_RUN: halaman Ringkasan, Pembayaran, Booking Berhasil dan layar admin metode menyusul.
+- Verifikasi backend: `payment-instructions.test.ts` + suite emulator 172/172 PASS.
+- Klien customer (selesai): form (Detail Pemilihan + Data Pemesan) → **Ringkasan Booking** ("Lanjut Pembayaran" membuat booking Pending + hold) → **Pembayaran** (nominal DP, Transfer Bank / QRIS / Cash; Cash informasi, tombol Bayar nonaktif) → unggah bukti → **Booking Berhasil** (kode booking). Detail pesanan menyediakan "Bayar DP/pelunasan". Tanpa metode terkonfigurasi, unggah bukti tetap bisa (perilaku lama).
+- Klien admin: penyimpanan rekening utama meneruskan `extraAccounts/qris/cash` agar tidak terhapus; layar pengelolaan metode ganda NOT_RUN (belum dibuat).
+- Uji: widget customer 20, admin 17, paket `dart test` 17 PASS; black box TC-01–45 PASS (suite G TC-42/43 baru: metode pembayaran dan Booking Berhasil).
+- Aset `qris-demo.png` adalah QR ilustrasi, bukan QRIS PO.

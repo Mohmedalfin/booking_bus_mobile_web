@@ -73,7 +73,9 @@ class _PaymentBodyState extends State<_PaymentBody> {
 
   Future<void> _pay(InvoiceSummary invoice) async {
     final method = _method;
-    if (method == null || method == PaymentMethod.cash) return;
+    // Tanpa metode terkonfigurasi, bukti tetap dapat diunggah (rekening diinformasikan admin).
+    if (method == PaymentMethod.cash) return;
+    if (method == null && _methods.isNotEmpty) return;
     final done = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => UploadProofScreen(
@@ -176,6 +178,7 @@ class _PaymentBodyState extends State<_PaymentBody> {
         if (_method != null) ...[
           const SizedBox(height: 12),
           _MethodDetail(
+            key: ValueKey(_method),
             method: _method!,
             info: widget.info!,
             amount: invoice.amount,
@@ -185,7 +188,9 @@ class _PaymentBodyState extends State<_PaymentBody> {
         SizedBox(
           width: double.infinity,
           child: FilledButton(
-            onPressed: (_method == null || _method == PaymentMethod.cash)
+            onPressed:
+                (_method == PaymentMethod.cash ||
+                    (_method == null && methods.isNotEmpty))
                 ? null
                 : () => _pay(invoice),
             child: const Text('Bayar'),
@@ -238,9 +243,11 @@ class _MethodTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Semantics(
+        container: true,
         button: true,
         selected: selected,
         label: '$title. $subtitle',
+        onTap: onTap,
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: onTap,
@@ -290,6 +297,7 @@ class _MethodTile extends StatelessWidget {
 
 class _MethodDetail extends StatelessWidget {
   const _MethodDetail({
+    super.key,
     required this.method,
     required this.info,
     required this.amount,
@@ -321,12 +329,18 @@ class _MethodDetail extends StatelessWidget {
               color: Colors.white,
               child: Padding(
                 padding: const EdgeInsets.all(8),
-                child: CatalogPhoto(
-                  photoKey: info.qris!.imageKey,
-                  width: 200,
-                  height: 200,
-                  radius: 0,
-                  fallbackIcon: Icons.qr_code_2,
+                child: Semantics(
+                  image: true,
+                  label: 'Kode QRIS ${info.qris!.label}',
+                  child: ExcludeSemantics(
+                    child: CatalogPhoto(
+                      photoKey: info.qris!.imageKey,
+                      width: 200,
+                      height: 200,
+                      radius: 0,
+                      fallbackIcon: Icons.qr_code_2,
+                    ),
+                  ),
                 ),
               ),
             ),
