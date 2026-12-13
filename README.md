@@ -1,27 +1,27 @@
 # Mahendra Booking
 
 Target perancangan aktif: **Firebase Authentication + Cloud Firestore sebagai database
-utama + Express API + Midtrans Snap sandbox**, dengan Flutter customer dan React admin.
+utama + Express API + Midtrans Snap sandbox**, dengan Flutter customer (Android) dan Flutter Web admin.
 Lihat [PRD 0.3.1](docs/01-product-requirements.md),
 [business rules](docs/02-business-rules.md) dan
 [arsitektur](docs/03-system-architecture.md).
 
 ## Status source dan rancangan
 
-Konfigurasi Firebase admin web dan Flutter sudah terpasang dari app yang didaftarkan.
+Konfigurasi Firebase untuk klien Flutter (customer dan admin web) sudah terpasang dari app yang didaftarkan.
 API menggunakan Firebase Admin/Firestore; emulator Auth/Firestore terisolasi tersedia.
 Lihat [konfigurasi Firebase](docs/features/foundation/firebase-configuration.md).
 Login UI, booking, pembayaran dan anti double booking belum diimplementasikan.
 Artefak PostgreSQL/Prisma/Compose baseline lama sudah dihapus (roadmap §7); Firestore
 adalah satu-satunya database bisnis.
 
-| Aplikasi | Lokasi               | Target                                                          |
-| -------- | -------------------- | --------------------------------------------------------------- |
-| API      | apps/api             | Express/TypeScript/Zod + Firebase Admin                         |
-| Admin    | apps/admin-web       | React/Vite/Tailwind + Firebase client Auth, data bisnis via API |
-| Customer | apps/customer-mobile | Flutter + Firebase client Auth, data bisnis via API             |
+| Aplikasi | Lokasi               | Target                                                  |
+| -------- | -------------------- | ------------------------------------------------------- |
+| API      | apps/api             | Express/TypeScript/Zod + Firebase Admin                 |
+| Admin    | apps/admin-flutter   | Flutter Web + Firebase client Auth, data bisnis via API |
+| Customer | apps/customer-mobile | Flutter + Firebase client Auth, data bisnis via API     |
 
-npm workspace hanya API/admin. Nama package Dart dan identitas platform dipertahankan.
+npm workspace hanya API. Paket Dart bersama: `packages/mahendra_api`. Pengujian black box klien: `tools/blackbox`.
 
 ## Alur target
 

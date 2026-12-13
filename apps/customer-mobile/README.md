@@ -3,7 +3,7 @@
 Aplikasi Flutter untuk customer Mahendra Booking.
 Lokasi di monorepo: `apps/customer-mobile`.
 Nama package Dart tetap `booking_bus_mobile`; nama folder memakai konvensi kebab-case
-yang konsisten dengan `apps/admin-web`.
+yang konsisten dengan `apps/admin-flutter`.
 
 ## Menjalankan di Windows
 
