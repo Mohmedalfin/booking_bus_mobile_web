@@ -13,3 +13,6 @@ mahendra-dev-server.json
 firebase-debug.log
 firestore-debug.log
 ui-debug.log
+
+# Dart
+.dart_tool/
