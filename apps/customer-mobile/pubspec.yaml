@@ -39,6 +39,7 @@ dependencies:
   mahendra_api:
     path: ../../packages/mahendra_api
   file_picker: ^10.0.0
+  share_plus: ^12.0.2
 
 dev_dependencies:
   flutter_test:
@@ -64,6 +65,9 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - assets/photos/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

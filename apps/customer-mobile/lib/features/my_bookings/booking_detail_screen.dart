@@ -3,6 +3,8 @@ import 'package:mahendra_api/mahendra_api.dart';
 
 import '../../core/app_scope.dart';
 import '../../core/format.dart';
+import '../../core/invoice_share.dart';
+import '../../core/theme.dart';
 import '../../core/ui/async_view.dart';
 import '../../core/ui/status_chip.dart';
 import '../payment/payment_section.dart';
@@ -42,6 +44,16 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     }
   }
 
+  Future<void> _downloadInvoice(InvoiceSummary invoice) async {
+    final api = AppScope.of(context).api;
+    try {
+      final pdf = await api.invoicePdf(widget.bookingId, invoice.kind);
+      await shareInvoicePdf(bytes: pdf.bytes, fileName: '${invoice.code}.pdf');
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -54,80 +66,250 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              if (widget.justSubmitted)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 12),
-                  child: Text(
-                    'Pesanan diajukan. Bayar DP sebelum batas waktu agar bus tetap ditahan.',
-                  ),
+              if (widget.justSubmitted) _SubmittedBanner(booking: b),
+              _SummaryCard(booking: b),
+              const SizedBox(height: 12),
+              _PriceCard(booking: b),
+              const SizedBox(height: 12),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: PaymentSection(booking: b, onChanged: reload),
                 ),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      b.code,
-                      style: Theme.of(context).textTheme.titleMedium,
+              ),
+              if (b.invoices.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                for (final inv in b.invoices)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: OutlinedButton.icon(
+                      onPressed: () => _downloadInvoice(inv),
+                      icon: const Icon(Icons.download),
+                      label: Text('Unduh invoice ${_kindLabel(inv.kind)}'),
                     ),
                   ),
-                  StatusChip(b.displayStatus),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text('${b.packageName} · ${b.busName}'),
-              Text(
-                '${formatDateTime(b.tripStart)}\ns.d. ${formatDateTime(b.tripEnd)}',
-              ),
-              Text(
-                '${b.participants} peserta · ${b.pickup} → ${b.destination}',
-              ),
-              const Divider(height: 24),
-              for (final l in b.lines)
-                Row(
-                  children: [
-                    Expanded(child: Text(l.label)),
-                    Text(formatRupiah(l.lineTotal)),
-                  ],
-                ),
+              ],
               const SizedBox(height: 4),
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Total',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Riwayat',
+                        style: TextStyle(
+                          color: AppColors.gold,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      for (final h in b.history)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          child: Text(
+                            '${formatDateTime(h.at)} — ${h.toStatus}${h.reason == null ? '' : ' (${h.reason})'}',
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                        ),
+                    ],
                   ),
-                  Text(
-                    formatRupiah(b.total),
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ],
-              ),
-              Text(
-                'Terbayar ${formatRupiah(b.appliedNet)} · sisa ${formatRupiah(b.outstanding)}',
-              ),
-              if (b.hasOpenReconciliation)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Text('Ada pembayaran yang sedang diperiksa admin.'),
                 ),
-              const Divider(height: 24),
-              PaymentSection(booking: b, onChanged: reload),
-              const Divider(height: 24),
-              Text('Riwayat', style: Theme.of(context).textTheme.titleSmall),
-              for (final h in b.history)
-                Text(
-                  '${formatDateTime(h.at)} — ${h.toStatus}${h.reason == null ? '' : ' (${h.reason})'}',
-                ),
+              ),
               if (b.canCancel) ...[
                 const SizedBox(height: 16),
                 OutlinedButton(
                   onPressed: () => _cancel(b),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.danger,
+                    side: const BorderSide(color: AppColors.danger, width: 1.5),
+                  ),
                   child: const Text('Batalkan pesanan'),
                 ),
               ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+String _kindLabel(String kind) =>
+    kind.toUpperCase() == 'DP' ? 'DP' : 'pelunasan';
+
+class _SubmittedBanner extends StatelessWidget {
+  const _SubmittedBanner({required this.booking});
+  final Booking booking;
+
+  @override
+  Widget build(BuildContext context) {
+    final hold = booking.holdExpiresAt;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Card(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: AppColors.success.withValues(alpha: 0.5)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              const CircleAvatar(
+                radius: 28,
+                backgroundColor: Color(0x3352C08A),
+                child: Icon(Icons.check, color: AppColors.success, size: 32),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Booking terkirim',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Pesanan diajukan. Bayar DP sebelum batas waktu agar bus tetap ditahan.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.muted),
+              ),
+              if (hold != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Bayar sebelum ${formatDateTime(hold)}',
+                  style: const TextStyle(
+                    color: AppColors.gold,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({required this.booking});
+  final Booking booking;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = booking;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    b.code,
+                    style: const TextStyle(
+                      color: AppColors.gold,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                StatusChip(b.displayStatus),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              '${b.packageName} · ${b.busName}',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '${formatDateTime(b.tripStart)}\ns.d. ${formatDateTime(b.tripEnd)}',
+              style: const TextStyle(color: AppColors.muted),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '${b.participants} peserta · ${b.pickup} → ${b.destination}',
+              style: const TextStyle(color: AppColors.muted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PriceCard extends StatelessWidget {
+  const _PriceCard({required this.booking});
+  final Booking booking;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = booking;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Rincian harga',
+              style: TextStyle(
+                color: AppColors.gold,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 10),
+            for (final l in b.lines)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        l.label,
+                        style: const TextStyle(color: AppColors.muted),
+                      ),
+                    ),
+                    Text(formatRupiah(l.lineTotal)),
+                  ],
+                ),
+              ),
+            const Divider(height: 20),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Total',
+                    style: TextStyle(
+                      color: AppColors.gold,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Text(
+                  formatRupiah(b.total),
+                  style: const TextStyle(
+                    color: AppColors.gold,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Terbayar ${formatRupiah(b.appliedNet)} · sisa ${formatRupiah(b.outstanding)}',
+              style: const TextStyle(color: AppColors.muted),
+            ),
+            if (b.hasOpenReconciliation)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text('Ada pembayaran yang sedang diperiksa admin.'),
+              ),
+          ],
         ),
       ),
     );

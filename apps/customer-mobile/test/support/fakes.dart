@@ -14,6 +14,7 @@ class FakeAuth implements AuthService {
   SessionUser? _user;
   final _controller = StreamController<SessionUser?>.broadcast();
   String? lastRegisteredEmail;
+  String? lastResetEmail;
 
   @override
   Stream<SessionUser?> get changes => _controller.stream;
@@ -39,6 +40,9 @@ class FakeAuth implements AuthService {
     _user = null;
     _controller.add(null);
   }
+
+  @override
+  Future<void> sendPasswordReset(String email) async => lastResetEmail = email;
 
   @override
   Future<String?> idToken() async => _user == null ? null : 'fake-token';
