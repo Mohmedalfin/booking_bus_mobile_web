@@ -21,7 +21,7 @@ async function expectText(p, re, ms = 8000) {
     await btn(A, new RegExp(state.ref1)).first().click();
     const t = await expectText(A, /Terbayar Rp150\.000/);
     if (!/sisa Rp350\.000/.test(t)) throw new Error('sisa tagihan salah');
-    if (/Unggah bukti DP/.test(t)) throw new Error('tombol unggah DP masih ada');
+    if (/Bayar DP/.test(t)) throw new Error('tombol bayar DP masih ada');
     return 'Terbayar Rp150.000 · sisa Rp350.000';
   }, A, true);
   await b.close();

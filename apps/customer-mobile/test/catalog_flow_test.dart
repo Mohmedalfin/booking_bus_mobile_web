@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
+import 'package:booking_bus_mobile/features/booking/booking_success_screen.dart';
+
 import 'support/fakes.dart';
 
 const _user = SessionUser(uid: 'u1', email: 'budi@test.id');
@@ -236,5 +238,34 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Keluar'));
     await tester.pumpAndSettle();
     expect(auth.current, isNull);
+  });
+
+  testWidgets('Booking Berhasil menampilkan kode dan kembali ke awal', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      const BookingSuccessScreen(code: 'MB-261213-ABC123'),
+                ),
+              ),
+              child: const Text('buka'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('buka'));
+    await tester.pumpAndSettle();
+    expect(find.text('Booking Berhasil!'), findsOneWidget);
+    expect(find.text('MB-261213-ABC123'), findsOneWidget);
+    await tester.tap(find.text('Kembali ke Home'));
+    await tester.pumpAndSettle();
+    expect(find.text('buka'), findsOneWidget);
   });
 }

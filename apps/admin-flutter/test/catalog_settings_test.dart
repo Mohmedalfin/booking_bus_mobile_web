@@ -70,7 +70,7 @@ void main() {
           }
           return null;
         }, log: log);
-      expect(find.textContaining('Belum diisi'), findsOneWidget);
+        expect(find.textContaining('Belum diisi'), findsOneWidget);
         await tester.tap(find.text('Isi rekening'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Simpan'));
@@ -98,6 +98,9 @@ void main() {
           'accountNumber': '123456',
           'accountHolder': 'PO',
           'note': '',
+          'extraAccounts': <Object>[],
+          'qris': null,
+          'cash': null,
         });
       },
     );

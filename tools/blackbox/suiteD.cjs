@@ -2,17 +2,18 @@
 // Prasyarat: suiteA, suiteB, suiteC sudah dijalankan pada lingkungan yang sama (state.json).
 const fs = require('fs');
 const { chromium, newPage, SP, recorder, boot, btn, fill } = require('./lib.cjs');
-const { state, text, expectText, register, openForm, fillForm, submit, FX } = require('./suiteA.cjs');
+const { state, text, expectText, register, openForm, fillForm, submit, submitToDetail, payToUpload, afterUpload, FX } = require('./suiteA.cjs');
 const S = JSON.parse(fs.readFileSync(SP + '/bb/state.json'));
 Object.assign(state, S);
 const save = () => fs.writeFileSync(SP + '/bb/state.json', JSON.stringify(state));
-const uploadProof = async (p, file) => {
-  await btn(p, /Unggah bukti (DP|pelunasan)/).click();
-  await expectText(p, /Unggah bukti transfer/);
+const uploadProof = async (p, file, ref) => {
+  await btn(p, /Bayar (DP|pelunasan)/).click();
+  await payToUpload(p);
   const [fc] = await Promise.all([p.waitForEvent('filechooser'), btn(p, /Pilih file|\.(jpg|png|pdf) · /).click()]);
   await fc.setFiles(FX + file);
   await p.waitForTimeout(800);
   await btn(p, 'Kirim bukti').click();
+  await afterUpload(p, ref);
 };
 const customerLogin = async (p, email) => {
   await fill(p, 'Email', email); await fill(p, 'Kata sandi', state.pass);
@@ -45,10 +46,9 @@ const adminApprove = async (P, amount) => {
   // pesanan 2 (Mahendra 01, 24 Des) + bukti
   await openForm(A, 'Study Tour Yogyakarta', /Mahendra 01/);
   await fillForm(A, 24, 40); await submit(A);
-  await btn(A, 'Ajukan pesanan').click();
-  const t0 = await expectText(A, /Unggah bukti DP/);
+  const t0 = await submitToDetail(A);
   state.ref2 = t0.match(/MB-\d{6}-[A-Z0-9]{6}/)[0]; save();
-  await uploadProof(A, 'bukti-transfer.png'); await expectText(A, /Menunggu verifikasi admin/);
+  await uploadProof(A, 'bukti-transfer.png', state.ref2); await expectText(A, /Menunggu verifikasi admin/);
 
   await r.tc('TC-21', 'Admin menolak bukti dengan catatan; pesanan tetap menunggu DP', async () => {
     await adminOpenProof(P, /DP · Rp[\d.]+/);
@@ -69,7 +69,7 @@ const adminApprove = async (P, amount) => {
     await A.getByRole('tab', { name: 'Pesanan' }).click();
     await btn(A, new RegExp(state.ref2)).first().click();
     await expectText(A, /Ditolak/); await expectText(A, /Catatan admin: Nominal tidak sesuai mutasi rekening/);
-    await uploadProof(A, 'bukti-transfer.png');
+    await uploadProof(A, 'bukti-transfer.png', state.ref2);
     await expectText(A, /Menunggu verifikasi admin/);
     return 'catatan admin tampil; bukti kedua menunggu verifikasi';
   }, A, true);
@@ -89,7 +89,7 @@ const adminApprove = async (P, amount) => {
     await A.getByRole('tab', { name: 'Pesanan' }).click();
     await btn(A, new RegExp(state.ref1)).first().click();
     await expectText(A, /Terbayar Rp150\.000/);
-    await uploadProof(A, 'bukti-transfer.png');
+    await uploadProof(A, 'bukti-transfer.png', state.ref1);
     await expectText(A, /Bukti pelunasan \(Rp350\.000\): Menunggu verifikasi admin/);
     await btn(P, /Verifikasi bayar/).click(); await P.waitForTimeout(500);
     await P.getByRole('button', { name: 'Menunggu', exact: true }).click();
@@ -107,7 +107,7 @@ const adminApprove = async (P, amount) => {
   await A.getByRole('tab', { name: 'Beranda' }).click();
   await openForm(A, 'Study Tour Yogyakarta', /Mahendra 02/);
   await fillForm(A, 26, 45); await submit(A);
-  await btn(A, 'Ajukan pesanan').click();
+  await submitToDetail(A);
   const t3 = await expectText(A, /Batalkan pesanan/);
   state.ref3 = t3.match(/MB-\d{6}-[A-Z0-9]{6}/)[0]; save();
 
@@ -126,8 +126,7 @@ const adminApprove = async (P, amount) => {
   await r.tc('TC-26', 'Setelah dibatalkan, bus & tanggal yang sama dapat dipesan customer lain', async () => {
     await openForm(B, 'Study Tour Yogyakarta', /Mahendra 02/);
     await fillForm(B, 26, 40); await submit(B);
-    await btn(B, 'Ajukan pesanan').click();
-    await expectText(B, /Unggah bukti DP/);
+    await submitToDetail(B);
     return 'Mahendra 02, 26 Des 2026 berhasil dipesan customer B';
   }, B, true);
   fs.writeFileSync(SP + '/bb/state.json', JSON.stringify(state));

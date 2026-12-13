@@ -3,3 +3,4 @@ dist
 package-lock.json
 apps/customer-mobile/
 apps/admin-flutter/
+apps/api/src/generated/

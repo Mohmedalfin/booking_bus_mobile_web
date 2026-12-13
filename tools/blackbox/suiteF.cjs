@@ -19,16 +19,16 @@ const customerLogin = async (p, email) => {
   await fill(P, /Email/, 'admin.uji@example.test'); await fill(P, /Kata sandi/, 'UjiAdmin#2026');
   await btn(P, /^Masuk/).click(); await expectText(P, /Dashboard/, 10000);
   await customerLogin(B, state.emailB);
-  const openUpload = async () => {
+  const openPay = async () => {
     await B.getByRole('tab', { name: 'Pesanan' }).click();
     await B.getByRole('button', { name: /MB-/ }).first().click();
-    await btn(B, /Unggah bukti DP/).click();
-    await expectText(B, /Unggah bukti transfer/);
+    await btn(B, /Bayar DP/).click();
+    await expectText(B, /Total Pembayaran/);
   };
 
-  await r.tc('TC-30', 'Rekening belum diisi: customer diberi tahu di layar unggah bukti', async () => {
-    await openUpload();
-    await expectText(B, /Rekening tujuan belum tersedia/);
+  await r.tc('TC-30', 'Rekening belum diisi: customer diberi tahu di layar Pembayaran', async () => {
+    await openPay();
+    await expectText(B, /Metode pembayaran belum tersedia/);
   }, B, true);
 
   await r.tc('TC-31', 'Admin mengisi rekening tujuan (validasi wajib, lalu tersimpan)', async () => {
@@ -49,8 +49,10 @@ const customerLogin = async (p, email) => {
   await r.tc('TC-32', 'Customer melihat rekening tujuan yang diisi admin', async () => {
     await B.getByRole('button', { name: 'Back' }).click(); await B.waitForTimeout(400);
     await B.getByRole('button', { name: 'Back' }).click(); await B.waitForTimeout(400);
-    await openUpload();
-    const t = await expectText(B, /Transfer ke Bank Uji Nasional/);
+    await openPay();
+    await B.getByRole('button', { name: /^Transfer Bank/ }).click({ timeout: 8000 }).catch(async e => { const d = await B.evaluate(() => [...document.querySelectorAll('flt-semantics')].map(x => (x.getAttribute('role') || '-') + ':' + ((x.getAttribute('aria-label') || x.textContent) || '').replace(/\s+/g, ' ').slice(0, 40)).filter((v, i, a) => a.indexOf(v) === i).join(' | ')); throw new Error('klik tile: ' + d.slice(0, 900)); });
+    const t = await expectText(B, /Transfer ke salah satu rekening/);
+    if (!t.includes('Bank Uji Nasional')) throw new Error('nama bank hilang');
     for (const v of ['1234 5678 90', 'a.n. PO Mahendra Uji', 'Cantumkan kode pesanan']) if (!t.includes(v)) throw new Error('hilang: ' + v);
   }, B, true);
 
@@ -105,7 +107,7 @@ const customerLogin = async (p, email) => {
     await expectText(B, /Pesan bus/);
     await fillForm(B, 28, 20);
     await B.getByRole('button', { name: 'Cek ketersediaan & hitung harga' }).click();
-    const t = await expectText(B, /Ringkasan pesanan/);
+    const t = await expectText(B, /Ringkasan Booking/);
     for (const v of ['Rp450.000', 'Rp75.000', 'Rp525.000']) if (!t.includes(v)) throw new Error('nominal ' + v + ' tidak ada');
     state.dpBefore = (t.match(/DP \(dibayar sekarang\)\s*\|?\s*(Rp[\d.]+)/) || [])[1] || null;
     return 'total Rp525.000 = 450.000 + 75.000; DP ' + state.dpBefore;
@@ -124,7 +126,7 @@ const customerLogin = async (p, email) => {
     // customer menghitung ulang pada sesi yang sama (kebijakan dibaca server saat quote)
     await B.getByRole('button', { name: 'Back' }).click(); await B.waitForTimeout(500);
     await B.getByRole('button', { name: 'Cek ketersediaan & hitung harga' }).click();
-    const t = await expectText(B, /Ringkasan pesanan/);
+    const t = await expectText(B, /Ringkasan Booking/);
     const dpAfter = (t.match(/DP \(dibayar sekarang\)\s*\|?\s*(Rp[\d.]+)/) || [])[1];
     if (!dpAfter || dpAfter === state.dpBefore) throw new Error('DP tidak berubah: ' + dpAfter);
     return `DP ${state.dpBefore} → ${dpAfter}`;

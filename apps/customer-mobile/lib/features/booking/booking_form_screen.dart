@@ -4,6 +4,7 @@ import 'package:mahendra_api/mahendra_api.dart';
 import '../../core/app_scope.dart';
 import '../../core/format.dart';
 import '../../core/ui/async_view.dart';
+import '../../core/theme.dart';
 import '../../core/ui/messages.dart';
 import 'booking_review_screen.dart';
 
@@ -35,10 +36,19 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
   bool _busy = false;
   List<String> _blocked = const [];
 
+  Profile? _profile;
+
   @override
   void initState() {
     super.initState();
     _destination.text = widget.package.routeScope;
+    // Data pemesan diambil dari profil akun; hanya tampilan, kegagalan tidak menghalangi.
+    Future<void>.microtask(() async {
+      try {
+        final me = await AppScope.of(context).api.me();
+        if (mounted) setState(() => _profile = me);
+      } catch (_) {}
+    });
   }
 
   @override
@@ -173,12 +183,54 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                widget.package.name,
-                style: Theme.of(context).textTheme.titleMedium,
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppColors.gold.withValues(alpha: 0.6),
+                  ),
+                  color: AppColors.surface,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Detail Pemilihan',
+                      style: TextStyle(
+                        color: AppColors.gold,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    _InfoRow('Nama Paket', widget.package.name),
+                    _InfoRow('Nama Bus', bus.name),
+                    _InfoRow('Kapasitas', '${bus.capacity} seat'),
+                    _InfoRow(
+                      'Harga Bus',
+                      '${formatRupiah(widget.option.dailyRate)} /hari',
+                    ),
+                  ],
+                ),
               ),
-              Text('${bus.name} · kapasitas ${bus.capacity}'),
               const SizedBox(height: 16),
+              const Text(
+                'Data Pemesan',
+                style: TextStyle(
+                  color: AppColors.gold,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (_profile != null) ...[
+                const SizedBox(height: 6),
+                _InfoRow('Nama', _profile!.name),
+                if (_profile!.phone != null)
+                  _InfoRow('Nomor HP', _profile!.phone!),
+                _InfoRow('Email', _profile!.email),
+                if (_profile!.institution != null)
+                  _InfoRow('Instansi', _profile!.institution!),
+              ],
+              const SizedBox(height: 12),
               _DateRow(
                 label: 'Berangkat',
                 day: _startDay,
@@ -305,6 +357,30 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
       ),
     );
   }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow(this.label, this.value);
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 96,
+          child: Text(
+            label,
+            style: const TextStyle(color: AppColors.muted, fontSize: 13),
+          ),
+        ),
+        Expanded(child: Text(value, style: const TextStyle(fontSize: 13))),
+      ],
+    ),
+  );
 }
 
 class _DateRow extends StatelessWidget {

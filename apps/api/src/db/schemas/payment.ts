@@ -211,13 +211,36 @@ export const paymentProofSchema = z
   });
 
 /** Rekening tujuan transfer manual (BR-PAY-17); satu dokumen, diubah admin, versi untuk kontrol konflik. */
-export const paymentInstructionsSchema = z.strictObject({
+const accountNumberSchema = z
+  .string()
+  .trim()
+  .regex(/^[0-9 -]{5,40}$/);
+
+export const MAX_EXTRA_PAYMENT_ACCOUNTS = 4;
+export const paymentAccountSchema = z.strictObject({
   bankName: text(60),
-  accountNumber: z
-    .string()
-    .trim()
-    .regex(/^[0-9 -]{5,40}$/),
+  accountNumber: accountNumberSchema,
   accountHolder: text(100),
+});
+/** Gambar QRIS statis milik PO (kunci aset/Storage); pembayaran tetap manual + unggah bukti. */
+export const paymentQrisSchema = z.strictObject({
+  imageKey: z.string().trim().min(1).max(200),
+  label: text(100),
+});
+/** Bayar langsung: hanya informasi untuk customer, tanpa pencatatan tunai di sistem. */
+export const paymentCashSchema = z.strictObject({ note: text(300) });
+
+export const paymentInstructionsSchema = z.strictObject({
+  /** Rekening utama (kompatibel dengan klien lama); rekening lain di extraAccounts. */
+  bankName: text(60),
+  accountNumber: accountNumberSchema,
+  accountHolder: text(100),
+  extraAccounts: z
+    .array(paymentAccountSchema)
+    .max(MAX_EXTRA_PAYMENT_ACCOUNTS)
+    .default([]),
+  qris: paymentQrisSchema.nullable().default(null),
+  cash: paymentCashSchema.nullable().default(null),
   note: z.string().trim().max(300).nullable(),
   updatedBy: uidSchema,
   updatedAt: timestampSchema,

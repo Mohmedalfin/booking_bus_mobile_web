@@ -365,6 +365,9 @@ class AdminApi {
     required String accountNumber,
     required String accountHolder,
     String? note,
+    List<PaymentAccount> extraAccounts = const [],
+    PaymentQris? qris,
+    String? cashNote,
   }) async => PaymentInstructions.fromJson(
     (await _client.put(
       '/admin/payment-instructions',
@@ -374,6 +377,10 @@ class AdminApi {
         'accountNumber': accountNumber,
         'accountHolder': accountHolder,
         'note': note ?? '',
+        // PUT menggantikan penuh; pemanggil meneruskan nilai yang ada agar tidak terhapus.
+        'extraAccounts': [for (final a in extraAccounts) a.toJson()],
+        'qris': qris?.toJson(),
+        'cash': cashNote == null ? null : {'note': cashNote},
       },
     )).map,
   );

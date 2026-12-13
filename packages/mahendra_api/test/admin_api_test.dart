@@ -276,4 +276,37 @@ void main() {
       },
     );
   });
+
+  test(
+    'PaymentInstructions membaca metode ganda dan kompatibel dengan respons lama',
+    () {
+      final multi = PaymentInstructions.fromJson({
+        'bankName': 'A',
+        'accountNumber': '11111',
+        'accountHolder': 'PO',
+        'accounts': [
+          {'bankName': 'A', 'accountNumber': '11111', 'accountHolder': 'PO'},
+          {'bankName': 'B', 'accountNumber': '22222', 'accountHolder': 'PO'},
+        ],
+        'qris': {'imageKey': 'asset:q.png', 'label': 'QRIS'},
+        'cash': {'note': 'Di kantor'},
+        'note': null,
+        'version': 3,
+      });
+      expect(multi.accounts.map((a) => a.bankName), ['A', 'B']);
+      expect(multi.extraAccounts.single.bankName, 'B');
+      expect(multi.qris!.imageKey, 'asset:q.png');
+      expect(multi.cashNote, 'Di kantor');
+      final legacy = PaymentInstructions.fromJson({
+        'bankName': 'A',
+        'accountNumber': '11111',
+        'accountHolder': 'PO',
+        'note': null,
+        'version': 1,
+      });
+      expect(legacy.accounts.single.accountNumber, '11111');
+      expect(legacy.qris, isNull);
+      expect(legacy.cashNote, isNull);
+    },
+  );
 }

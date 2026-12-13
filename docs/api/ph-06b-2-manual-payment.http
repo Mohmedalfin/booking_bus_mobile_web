@@ -59,6 +59,15 @@ Content-Type: application/json
 
 { "expectedVersion": null, "bankName": "Bank Contoh", "accountNumber": "1234567890", "accountHolder": "PO Contoh", "note": "Cantumkan kode pesanan" }
 
+### PH-06B-8 — metode ganda (PUT menggantikan seluruh dokumen; field dihilangkan = dikosongkan)
+# extraAccounts maks 4; qris.imageKey = kunci aset/Storage; cash hanya informasi.
+# Respons menambah accounts[] (utama lebih dulu), qris, cash; bankName/accountNumber/accountHolder tetap ada.
+PUT {{api}}/admin/payment-instructions
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "expectedVersion": 1, "bankName": "Bank Contoh", "accountNumber": "1234567890", "accountHolder": "PO Contoh", "extraAccounts": [{ "bankName": "Bank Dua", "accountNumber": "9876543210", "accountHolder": "PO Contoh" }], "qris": { "imageKey": "asset:qris-demo.png", "label": "QRIS PO (ilustrasi)" }, "cash": { "note": "Bayar langsung di kantor" } }
+
 ### Customer: baca rekening tujuan (null bila belum tersedia)
 GET {{api}}/payment-instructions
 Authorization: Bearer {{customerToken}}
