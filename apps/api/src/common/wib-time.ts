@@ -16,3 +16,7 @@ export const toWibMonth = (instant: Date): string =>
 /** "YYYY-MM-DD HH:mm" WIB untuk dokumen dan ekspor. */
 export const formatWibDateTime = (instant: Date): string =>
   wibIso(instant).slice(0, 16).replace("T", " ");
+
+/** Awal hari WIB (00:00+07:00) untuk "YYYY-MM-DD"; batas bawah periode laporan. */
+export const wibDayStart = (date: string): Date =>
+  new Date(`${date}T00:00:00+07:00`);

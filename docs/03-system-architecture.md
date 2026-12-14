@@ -104,12 +104,12 @@ Header `Authorization: Bearer <ID token>`; tulis sensitif menerima `Idempotency-
 | Harga | `POST /pricing/quote` | user |
 | Booking | `POST /bookings`, `GET /bookings` (milik), `GET /bookings/:id`, `POST /bookings/:id/cancel` | customer |
 | Pembayaran | `GET /payment-instructions`, `POST /bookings/:id/payments` (multipart: `file`, `metode`), `GET /bookings/:id/payments`, `GET /payments/:id/proof` | customer |
-| Invoice | `GET /bookings/:id/invoice.pdf` | pemilik/admin |
-| Admin master | `CRUD /admin/buses`, `/admin/packages`, `GET /admin/customers(/:id)` | admin |
+| Invoice | `GET /bookings/:id/invoice.pdf`, `GET /admin/bookings/:id/invoice.pdf` | pemilik / admin |
+| Admin master | `GET/POST/PATCH /admin/buses`, `/admin/packages`; `GET /admin/customers(?cari&limit&offset)`, `GET/PATCH /admin/customers/:id` (PATCH `{aktif}`); `GET /admin/dashboard` | admin |
 | Admin booking | `GET /admin/bookings`, `POST /admin/bookings/:id/cancel`, `/complete` | admin |
 | Admin payment | `GET /admin/payments?status=`, `POST /admin/payments/:id/approve`, `/reject` | admin |
-| Jadwal | `GET /admin/calendar?busId&month`, `CRUD /admin/maintenance` | admin |
-| Laporan | `GET /admin/reports/summary?from&to`, `/export.pdf`, `/export.xlsx` | admin |
+| Jadwal | `GET /admin/calendar?busId&bulan=YYYY-MM`, `GET/POST /admin/maintenance`, `DELETE /admin/maintenance/:id` | admin |
+| Laporan | `GET /admin/reports/summary?from&to`, `/admin/reports/export.pdf|xlsx?from&to&jenis=booking|pendapatan` | admin |
 | Pengaturan | `GET/PUT /admin/payment-instructions` (gambar QRIS dirujuk lewat `imageKey`) | admin |
 | Job | `POST /internal/jobs/expire-pending` (header `x-job-secret` = `JOB_SECRET`; nonaktif bila kosong) | scheduler |
 | Ops | `GET /health/live`, `/health/ready` | publik |

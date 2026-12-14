@@ -50,7 +50,8 @@ tidak ada rahasia dalam diff; dokumen pemilik diperbarui bila kontrak berubah; c
 | R0 | PASS | Dokumen v1.0 disetujui developer 14 Des 2026 (commit ff44e67) |
 | R1 | backend PASS, klien NOT_RUN | Lihat §6 |
 | R2 | backend PASS, klien NOT_RUN | Lihat §7 |
-| R3–R7 | NOT_RUN | — |
+| R3 | backend PASS, klien NOT_RUN | Lihat §8 |
+| R4–R7 | NOT_RUN | — |
 
 Keputusan terbuka untuk PO: DEC-R03 (DP), DEC-R05 (batas bayar), DEC-R06 (refund) — lihat 01 §5.
 
@@ -68,3 +69,10 @@ Keputusan terbuka untuk PO: DEC-R03 (DP), DEC-R05 (batas bayar), DEC-R06 (refund
 - **Keputusan:** satu bukti Menunggu per booking dijamin penunjuk di booking (bukan query); berkas ditulis sebelum transaksi dan dihapus bila transaksi gagal; pembayaran terlambat pada booking Dibatalkan ditolak (409) dan hanya dapat di-reject manual; job melewati booking yang punya bukti Menunggu; DP dinonaktifkan (`ENABLE_DP=false`).
 - **Bukti:** typecheck, lint, build, format:check PASS; unit 14/14; emulator 41/41 (termasuk 5 unggah bersamaan → 1 lolos, 4 approve bersamaan → 1 menang, race batal vs verifikasi ×3, expire idempoten).
 - **Belum:** Storage nyata (bucket) dan Cloud Scheduler diuji hanya di R7 dengan persetujuan; emulator memakai penyimpanan memori.
+
+## 8. Catatan R3 — admin backend (14 Des 2026)
+
+- **Cakupan:** maintenance (buat/hapus/daftar, kunci `busDays` tipe Maintenance), kalender bulanan per bus, daftar/detail/nonaktifkan customer, dashboard (agregat `count`), invoice PDF (pemilik/admin), ringkasan dan ekspor laporan PDF/Excel (booking per tanggal dibuat, pendapatan per tanggal verifikasi).
+- **Keputusan:** daftar customer memindai maksimal 2000 profil dan menyaring di memori (skala satu PO); laporan dibatasi 366 hari dan 5000 baris (persempit periode bila lebih); sel Excel berawalan `= + - @` dinetralkan; invoice memakai snapshot harga dan hanya menghitung pembayaran Diterima sebagai dibayar; maintenance minimal mulai hari ini, maksimal 60 hari.
+- **Bukti:** typecheck, lint, build, format:check PASS; unit 14/14; emulator 56/56 (maintenance tabrakan atomik, kalender konsisten dengan `busDays`, ekspor XLSX dibaca ulang, PDF `%PDF-`, otorisasi pemilik/admin).
+- **Belum:** font PDF bawaan Helvetica (cukup untuk Latin); tata letak invoice final menunggu data PO (logo, alamat) dan review UI.

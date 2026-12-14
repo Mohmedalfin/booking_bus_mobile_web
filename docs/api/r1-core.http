@@ -173,3 +173,58 @@ Content-Type: application/json
 ### AC-07.4 Job penjadwal (Cloud Scheduler)
 POST {{base}}/internal/jobs/expire-pending
 x-job-secret: {{jobSecret}}
+
+### ===== R3 — ADMIN: JADWAL, CUSTOMER, LAPORAN =====
+### AC-09.1 Maintenance (409 SCHEDULE_CONFLICT bila bentrok)
+POST {{base}}/admin/maintenance
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "busId": "{{busId}}", "mulai": "2027-01-10", "selesai": "2027-01-12", "keterangan": "Servis berkala" }
+
+###
+GET {{base}}/admin/maintenance?busId={{busId}}
+Authorization: Bearer {{adminToken}}
+
+### AC-09.3
+DELETE {{base}}/admin/maintenance/{{maintenanceId}}
+Authorization: Bearer {{adminToken}}
+
+### AC-08.1 Kalender bulanan per bus
+GET {{base}}/admin/calendar?busId={{busId}}&bulan=2027-01
+Authorization: Bearer {{adminToken}}
+
+### AC-02.4 Customer
+GET {{base}}/admin/customers?cari=budi&limit=20&offset=0
+Authorization: Bearer {{adminToken}}
+
+###
+GET {{base}}/admin/customers/{{uid}}
+Authorization: Bearer {{adminToken}}
+
+###
+PATCH {{base}}/admin/customers/{{uid}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "aktif": false }
+
+### Dashboard
+GET {{base}}/admin/dashboard
+Authorization: Bearer {{adminToken}}
+
+### AC-10.1 Invoice PDF (pemilik/admin)
+GET {{base}}/bookings/{{bookingId}}/invoice.pdf
+Authorization: Bearer {{token}}
+
+### AC-10.2 Laporan
+GET {{base}}/admin/reports/summary?from=2026-12-01&to=2026-12-31
+Authorization: Bearer {{adminToken}}
+
+###
+GET {{base}}/admin/reports/export.pdf?from=2026-12-01&to=2026-12-31&jenis=booking
+Authorization: Bearer {{adminToken}}
+
+###
+GET {{base}}/admin/reports/export.xlsx?from=2026-12-01&to=2026-12-31&jenis=pendapatan
+Authorization: Bearer {{adminToken}}

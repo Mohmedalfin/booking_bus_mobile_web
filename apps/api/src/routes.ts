@@ -9,6 +9,9 @@ import {
 import { createAuthRouter } from "./modules/auth/auth.routes.js";
 import { createBookingRouters } from "./modules/bookings/booking.routes.js";
 import type { BookingConfig } from "./modules/bookings/booking.service.js";
+import { createCustomersRouter } from "./modules/customers/customers.routes.js";
+import { createReportsRouters } from "./modules/reports/reports.routes.js";
+import { createScheduleRouter } from "./modules/schedule/schedule.routes.js";
 import { createJobsRouter } from "./modules/jobs/jobs.routes.js";
 import { createPaymentsRouters } from "./modules/payments/payments.routes.js";
 import type { PaymentsConfig } from "./modules/payments/payments.service.js";
@@ -52,6 +55,7 @@ export function registerApiRoutes(app: Express, deps: ApiDependencies) {
     now,
     config: deps.payments ?? { storage: null, enableDp: false },
   });
+  const reports = createReportsRouters({ firestore: deps.firestore, now });
   const verify = authenticate(deps.auth);
   const profile = requireProfile(deps.firestore);
 
@@ -68,12 +72,20 @@ export function registerApiRoutes(app: Express, deps: ApiDependencies) {
     requireRole("customer"),
     booking.customerRouter,
     payments.customerRouter,
+    reports.customerRouter,
   );
 
   // Satu rantai ADMIN agar token diverifikasi sekali per request.
   const admin = Router();
   admin.use(verify, profile, requireRole("admin"));
-  admin.use(catalog.adminRouter, booking.adminRouter, payments.adminRouter);
+  admin.use(
+    catalog.adminRouter,
+    booking.adminRouter,
+    payments.adminRouter,
+    reports.adminRouter,
+    createScheduleRouter({ firestore: deps.firestore, now }),
+    createCustomersRouter({ firestore: deps.firestore, now }),
+  );
 
   app.use(
     "/api/v1",
