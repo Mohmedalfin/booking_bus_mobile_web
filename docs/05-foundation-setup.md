@@ -27,4 +27,5 @@ Env ada di `apps/api/.env.example` (placeholder). Variabel baru rebuild: `PAYMEN
 
 ## Catatan
 Perintah di atas mencerminkan setup 0.3.1 yang masih berlaku; akan diperbarui per fase R1+.
+Panduan lengkap menjalankan (Windows/PowerShell): `docs/06-menjalankan-lokal.md`.
 Arsip lama: `docs/archive/v0.3.1/`.
