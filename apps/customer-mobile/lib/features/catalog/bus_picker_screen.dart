@@ -125,7 +125,8 @@ class _BusCard extends StatelessWidget {
                 children: [
                   Semantics(
                     container: true,
-                    label: '${bus.nama}, kapasitas ${bus.kapasitas} seat.',
+                    label:
+                        '${bus.nama}, kapasitas ${bus.kapasitas} seat, ${formatRupiah(bus.tarifPerhari)} per hari.',
                     child: ExcludeSemantics(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -151,6 +152,14 @@ class _BusCard extends StatelessWidget {
                             style: const TextStyle(
                               color: AppColors.muted,
                               fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '${formatRupiah(bus.tarifPerhari)} /hari',
+                            style: const TextStyle(
+                              color: AppColors.gold,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ],

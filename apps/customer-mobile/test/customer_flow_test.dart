@@ -75,11 +75,12 @@ Future<void> _toReview(WidgetTester tester) async {
   await tester.tap(find.text('Cek Bus Tersedia'));
   await tester.pumpAndSettle();
   expect(find.text('Bus Satu'), findsOneWidget);
+  // Kartu bus menampilkan tarif per hari tanpa total; peserta diisi di Form Booking.
+  expect(find.textContaining('total'), findsNothing);
+  expect(find.textContaining('/hari'), findsWidgets);
   await tester.tap(find.widgetWithText(FilledButton, 'Pilih Bus'));
   await tester.pumpAndSettle();
 
-  // Daftar bus tidak menampilkan total harga; peserta diisi di Form Booking.
-  expect(find.textContaining('total (bus'), findsNothing);
   await tester.enterText(
     find.widgetWithText(TextFormField, 'Jumlah peserta'),
     '40',

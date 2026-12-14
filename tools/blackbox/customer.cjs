@@ -84,7 +84,8 @@ if (require.main === module) (async () => {
     await expectText(A, /Paket dipilih/);
     await A.waitForTimeout(800);
     const bt = await text(A);
-    if (/total \(bus|Rp\d/.test(bt.split('Paket dipilih')[1] || '')) throw new Error('kartu bus masih menampilkan harga');
+    const cards = bt.split('Paket dipilih')[1] || '';
+    if (/total/i.test(cards) || !/Rp3\.500\.000 per hari/.test(cards)) throw new Error('kartu bus: harus ada tarif per hari dan tanpa total');
     S.buses = await busCards(A).count();
     if (S.buses < 2) throw new Error('daftar bus terlalu sedikit: ' + S.buses);
     return S.buses + ' bus tersedia';
