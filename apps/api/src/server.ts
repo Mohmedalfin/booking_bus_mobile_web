@@ -2,7 +2,6 @@ import { createApp } from "./app.js";
 import { loadEnv } from "./config/env.js";
 import { createDatabase } from "./db/client.js";
 import { logger } from "./common/logger.js";
-import { createMidtransGateway } from "./integrations/midtrans/midtrans.client.js";
 import {
   createBucketProofStorage,
   createMemoryProofStorage,
@@ -11,34 +10,17 @@ import { registerApiRoutes } from "./routes.js";
 
 const env = loadEnv();
 const db = createDatabase(env);
-// env.ts guarantees the server key, signature key and merchant ID are set together.
-const payments = {
-  method: env.PAYMENT_METHOD,
-  gateway: env.MIDTRANS_SERVER_KEY
-    ? createMidtransGateway({ serverKey: env.MIDTRANS_SERVER_KEY })
-    : null,
-  merchantId: env.MIDTRANS_MERCHANT_ID ?? null,
-  signatureKey: env.MIDTRANS_SIGNATURE_SECRET_KEY ?? null,
-  clientKey: env.MIDTRANS_CLIENT_KEY ?? null,
-  finishUrl: env.PAYMENT_FINISH_REDIRECT_URL ?? null,
-};
-if (payments.method === "gateway" && !payments.gateway)
-  logger.warn("Midtrans belum dikonfigurasi; endpoint pembayaran menjawab 503");
 // Emulator lokal tidak punya Storage; byte bukti disimpan di memori proses (hilang saat restart).
 // Tidak pernah dipakai di mode cloud.
-const useMemoryProofStorage =
-  !db.proofBucket && env.FIREBASE_MODE === "emulator";
-const proofs = {
-  storage: db.proofBucket
-    ? createBucketProofStorage(db.proofBucket)
-    : useMemoryProofStorage
-      ? createMemoryProofStorage()
-      : null,
-  graceMinutes: env.MANUAL_PROOF_GRACE_MINUTES,
-};
-if (useMemoryProofStorage)
+const useMemoryStorage = !db.proofBucket && env.FIREBASE_MODE === "emulator";
+const storage = db.proofBucket
+  ? createBucketProofStorage(db.proofBucket)
+  : useMemoryStorage
+    ? createMemoryProofStorage()
+    : null;
+if (useMemoryStorage)
   logger.warn("Mode emulator: bukti pembayaran disimpan di memori proses");
-if (payments.method === "manual" && !proofs.storage)
+if (!storage)
   logger.warn("PROOF_STORAGE_BUCKET belum diisi; unggah bukti menjawab 503");
 const app = createApp({
   origins: env.CORS_ORIGINS,
@@ -47,8 +29,12 @@ const app = createApp({
     registerApiRoutes(server, {
       firestore: db.firestore,
       auth: db.auth,
-      payments,
-      proofs,
+      payments: { storage, enableDp: env.ENABLE_DP },
+      jobSecret: env.JOB_SECRET,
+      booking: {
+        maxRentalDays: env.MAX_RENTAL_DAYS,
+        paymentDeadlineHours: env.PAYMENT_DEADLINE_HOURS,
+      },
     }),
 });
 const server = app.listen(env.PORT, () => {

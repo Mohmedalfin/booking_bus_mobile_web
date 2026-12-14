@@ -1,85 +1,104 @@
-import {
-  FieldPath,
-  type Firestore,
-  type Query,
-} from "firebase-admin/firestore";
+import { Timestamp, type Firestore } from "firebase-admin/firestore";
 import { AppError } from "../../common/errors.js";
 import { COLLECTIONS } from "../../db/collections.js";
-import { userSchema } from "../../db/schemas/index.js";
-import { normalizePhone } from "../auth/auth.schemas.js";
-import { decodeCursor, encodeCursor } from "../security/pagination.js";
-import type { ListCustomersQuery } from "./customers.schemas.js";
+import { bookingSchema, userSchema } from "../../db/schemas/index.js";
+import { runDomainTransaction } from "../../db/transaction.js";
+import { writeAudit } from "../security/audit.js";
 
-type SearchMode = "all" | "name" | "email" | "phone";
+/** Batas pemindaian daftar customer (satu PO; pencarian dilakukan di memori). */
+const MAX_SCAN = 2000;
 
-const PREFIX_END = "";
-
-/** D5: prefix search on name/email, exact phone; Firestore has no full-text search. */
-function searchPlan(q: string | undefined): {
-  mode: SearchMode;
-  field: string;
-  term?: string;
-} {
-  if (!q) return { mode: "all", field: "nameLower" };
-  if (/^[+0-9][0-9\s().-]{6,}$/.test(q))
-    return { mode: "phone", field: "phone", term: normalizePhone(q) };
-  if (q.includes("@"))
-    return { mode: "email", field: "emailLower", term: q.toLowerCase() };
-  return { mode: "name", field: "nameLower", term: q.toLowerCase() };
-}
-
-export function createCustomersService(firestore: Firestore) {
+export function createCustomersService(firestore: Firestore, now: () => Date) {
   const users = firestore.collection(COLLECTIONS.users);
 
   return {
-    async list(query: ListCustomersQuery) {
-      const plan = searchPlan(query.q);
-      const cursorMode = `${plan.mode}:${plan.term ?? ""}`;
-      let ref: Query = users.where("role", "==", "CUSTOMER");
-      if (plan.mode === "phone") {
-        ref = ref
-          .where("phone", "==", plan.term)
-          .orderBy(FieldPath.documentId());
-      } else {
-        if (plan.term) {
-          ref = ref
-            .where(plan.field, ">=", plan.term)
-            .where(plan.field, "<", plan.term + PREFIX_END);
-        }
-        ref = ref.orderBy(plan.field).orderBy(FieldPath.documentId());
-      }
-      if (query.cursor) {
-        const cursor = decodeCursor(query.cursor, cursorMode);
-        ref =
-          plan.mode === "phone"
-            ? ref.startAfter(cursor.id)
-            : ref.startAfter(cursor.value, cursor.id);
-      }
-      const snapshot = await ref.limit(query.limit + 1).get();
-      const docs = snapshot.docs.slice(0, query.limit);
-      const items = docs.map((doc) => ({
-        uid: doc.id,
-        user: userSchema.parse(doc.data()),
-      }));
-      const last = docs.at(-1);
-      const nextCursor =
-        snapshot.docs.length > query.limit && last
-          ? encodeCursor({
-              mode: cursorMode,
-              value: String(last.get(plan.field) ?? ""),
-              id: last.id,
-            })
-          : null;
-      return { items, nextCursor };
+    /** AC-02.4: daftar customer dengan pencarian nama/email/noHp dan pagination offset. */
+    async list(input: { cari?: string; limit: number; offset: number }) {
+      const snapshot = await users
+        .where("role", "==", "customer")
+        .limit(MAX_SCAN)
+        .get();
+      const needle = input.cari?.trim().toLowerCase();
+      const all = snapshot.docs
+        .map((d) => userSchema.parse(d.data()))
+        .filter(
+          (u) =>
+            !needle ||
+            u.nama.toLowerCase().includes(needle) ||
+            u.email.toLowerCase().includes(needle) ||
+            (u.noHp ?? "").includes(needle),
+        )
+        .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
+      const rows = all.slice(input.offset, input.offset + input.limit);
+      return {
+        rows,
+        total: all.length,
+        nextOffset:
+          input.offset + input.limit < all.length
+            ? input.offset + input.limit
+            : null,
+      };
     },
 
-    async get(uid: string) {
-      const snapshot = await users.doc(uid).get();
-      const user = snapshot.exists ? userSchema.parse(snapshot.data()) : null;
-      if (!user || user.role !== "CUSTOMER") {
+    async detail(uid: string) {
+      const snap = await users.doc(uid).get();
+      if (!snap.exists)
         throw new AppError("NOT_FOUND", "Customer tidak ditemukan");
-      }
-      return user;
+      const user = userSchema.parse(snap.data());
+      if (user.role !== "customer")
+        throw new AppError("NOT_FOUND", "Customer tidak ditemukan");
+      const bookings = await firestore
+        .collection(COLLECTIONS.bookings)
+        .where("userId", "==", uid)
+        .get();
+      const riwayat = bookings.docs
+        .map((d) => ({ id: d.id, doc: bookingSchema.parse(d.data()) }))
+        .sort(
+          (a, b) => b.doc.dibuatPada.toMillis() - a.doc.dibuatPada.toMillis(),
+        );
+      return { user, riwayat };
+    },
+
+    /** Menonaktifkan/mengaktifkan akun customer (audit). Booking existing tidak berubah. */
+    async setActive(
+      uid: string,
+      aktif: boolean,
+      actor: { uid: string; correlationId: string },
+    ) {
+      return runDomainTransaction(firestore, async (tx) => {
+        const ref = users.doc(uid);
+        const snap = await tx.get(ref);
+        if (!snap.exists)
+          throw new AppError("NOT_FOUND", "Customer tidak ditemukan");
+        const current = userSchema.parse(snap.data());
+        if (current.role !== "customer")
+          throw new AppError("NOT_FOUND", "Customer tidak ditemukan");
+        if (current.aktif === aktif) return current;
+        const at = now();
+        const next = userSchema.parse({
+          ...current,
+          aktif,
+          diubahPada: Timestamp.fromDate(at),
+          version: current.version + 1,
+        });
+        tx.set(ref, next);
+        writeAudit(
+          firestore,
+          tx,
+          {
+            aksi: aktif ? "customer.aktifkan" : "customer.nonaktifkan",
+            entitas: "user",
+            entitasId: uid,
+            aktorUid: actor.uid,
+            aktorRole: "admin",
+            sebelum: { aktif: current.aktif },
+            sesudah: { aktif },
+            correlationId: actor.correlationId,
+          },
+          at,
+        );
+        return next;
+      });
     },
   };
 }

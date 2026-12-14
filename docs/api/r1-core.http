@@ -1,0 +1,230 @@
+### R1 — kontrak API inti (emulator). Ganti {{token}} dengan ID token Firebase (customer/admin).
+@base = http://localhost:4000/api/v1
+
+### AC-01.1 Registrasi profil customer (setelah akun Firebase dibuat klien) → 201; ulang → 200
+POST {{base}}/auth/bootstrap
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "nama": "Budi Santoso", "noHp": "081234567890", "instansi": "SMA 1" }
+
+### Profil sendiri
+GET {{base}}/me
+Authorization: Bearer {{token}}
+
+### Ubah profil (optimistic concurrency)
+PATCH {{base}}/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "expectedVersion": 1, "nama": "Budi S." }
+
+### Katalog (customer/admin) — hanya yang aktif
+GET {{base}}/categories
+Authorization: Bearer {{token}}
+
+###
+GET {{base}}/packages?kategori=Study%20Tour
+Authorization: Bearer {{token}}
+
+###
+GET {{base}}/packages/demo-pkg-01
+Authorization: Bearer {{token}}
+
+### AC-03.1 Bus tersedia pada rentang tanggal (customer) → { jumlahHari, buses[{..., rincianHarga}] }
+GET {{base}}/availability?packageId=demo-pkg-01&tanggalBerangkat=2026-12-20&tanggalPulang=2026-12-22&jumlahPeserta=20
+Authorization: Bearer {{token}}
+
+### AC-05.1 Pratinjau harga → { rincianHarga, tersedia }
+POST {{base}}/pricing/quote
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "packageId": "demo-pkg-01", "busId": "demo-bus-01", "tanggalBerangkat": "2026-12-20", "tanggalPulang": "2026-12-22", "jumlahPeserta": 20 }
+
+### AC-03.3 Buat booking → 201 Pending (409 SCHEDULE_CONFLICT | 409 PRICE_CHANGED | 422)
+POST {{base}}/bookings
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "packageId": "demo-pkg-01", "busId": "demo-bus-01", "tanggalBerangkat": "2026-12-20", "tanggalPulang": "2026-12-22",
+  "jumlahPeserta": 20, "titikJemput": "Sekolah", "tujuan": "Yogyakarta", "catatan": "", "expectedTotal": 49000000 }
+
+### Riwayat (cursor: meta.nextCursor)
+GET {{base}}/bookings?limit=20
+Authorization: Bearer {{token}}
+
+###
+GET {{base}}/bookings/{{bookingId}}
+Authorization: Bearer {{token}}
+
+### Customer membatalkan booking Pending
+POST {{base}}/bookings/{{bookingId}}/cancel
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "alasan": "Jadwal berubah" }
+
+### ===== ADMIN =====
+### Bus (AC-02.1)
+POST {{base}}/admin/buses
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "nama": "Jetbus 5 SHD", "kelas": "Super Executive", "kapasitas": 45, "fasilitas": ["AC"], "tarifPerhari": 4500000 }
+
+###
+PATCH {{base}}/admin/buses/{{busId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "aktif": false }
+
+###
+GET {{base}}/admin/buses?aktif=true
+Authorization: Bearer {{adminToken}}
+
+### Paket (AC-02.2) — hargaPaket = per orang
+POST {{base}}/admin/packages
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "nama": "Study Tour Jogja", "kategori": "Study Tour", "rute": "Jakarta - Yogyakarta", "deskripsi": "", "durasiHari": 3, "hargaPaket": 1550000 }
+
+###
+PATCH {{base}}/admin/packages/{{packageId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "hargaPaket": 1600000 }
+
+###
+GET {{base}}/admin/packages
+Authorization: Bearer {{adminToken}}
+
+### Booking (admin)
+GET {{base}}/admin/bookings?status=Pending&limit=20
+Authorization: Bearer {{adminToken}}
+
+###
+POST {{base}}/admin/bookings/{{bookingId}}/cancel
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "alasan": "Bus tidak tersedia" }
+
+### Lunas → Selesai setelah tanggal pulang terlewat (WIB)
+POST {{base}}/admin/bookings/{{bookingId}}/complete
+Authorization: Bearer {{adminToken}}
+
+### ===== R2 — PEMBAYARAN =====
+### AC-06.1 Info bayar (customer)
+GET {{base}}/payment-instructions
+Authorization: Bearer {{token}}
+
+### Admin: simpan info bayar (diganti utuh)
+PUT {{base}}/admin/payment-instructions
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "transfer": [{ "bank": "BCA", "noRekening": "1234567890", "atasNama": "PO Mahendra (DEMO)" }],
+  "qris": { "imageKey": "asset:qris-demo.png", "label": "QRIS DEMO" },
+  "cash": { "keterangan": "Bayar tunai di kantor" } }
+
+### AC-06.2 Unggah bukti (multipart: file jpg/png/pdf ≤ 5 MB, metode=Transfer|QRIS) → 201 payment Menunggu
+POST {{base}}/bookings/{{bookingId}}/payments
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=X
+
+--X
+Content-Disposition: form-data; name="metode"
+
+Transfer
+--X
+Content-Disposition: form-data; name="file"; filename="bukti.png"
+Content-Type: image/png
+
+< ./bukti.png
+--X--
+
+###
+GET {{base}}/bookings/{{bookingId}}/payments
+Authorization: Bearer {{token}}
+
+### Bukti (pemilik/admin)
+GET {{base}}/payments/{{paymentId}}/proof
+Authorization: Bearer {{token}}
+
+### Admin: antrean verifikasi (kodeBooking, namaCustomer)
+GET {{base}}/admin/payments?status=Menunggu&limit=20
+Authorization: Bearer {{adminToken}}
+
+### AC-06.3 Setujui → { status: Diterima, statusBooking: Lunas }
+POST {{base}}/admin/payments/{{paymentId}}/approve
+Authorization: Bearer {{adminToken}}
+
+### AC-06.4 Tolak (catatan wajib)
+POST {{base}}/admin/payments/{{paymentId}}/reject
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "catatan": "Nominal tidak sesuai" }
+
+### AC-07.4 Job penjadwal (Cloud Scheduler)
+POST {{base}}/internal/jobs/expire-pending
+x-job-secret: {{jobSecret}}
+
+### ===== R3 — ADMIN: JADWAL, CUSTOMER, LAPORAN =====
+### AC-09.1 Maintenance (409 SCHEDULE_CONFLICT bila bentrok)
+POST {{base}}/admin/maintenance
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "busId": "{{busId}}", "mulai": "2027-01-10", "selesai": "2027-01-12", "keterangan": "Servis berkala" }
+
+###
+GET {{base}}/admin/maintenance?busId={{busId}}
+Authorization: Bearer {{adminToken}}
+
+### AC-09.3
+DELETE {{base}}/admin/maintenance/{{maintenanceId}}
+Authorization: Bearer {{adminToken}}
+
+### AC-08.1 Kalender bulanan per bus
+GET {{base}}/admin/calendar?busId={{busId}}&bulan=2027-01
+Authorization: Bearer {{adminToken}}
+
+### AC-02.4 Customer
+GET {{base}}/admin/customers?cari=budi&limit=20&offset=0
+Authorization: Bearer {{adminToken}}
+
+###
+GET {{base}}/admin/customers/{{uid}}
+Authorization: Bearer {{adminToken}}
+
+###
+PATCH {{base}}/admin/customers/{{uid}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "aktif": false }
+
+### Dashboard
+GET {{base}}/admin/dashboard
+Authorization: Bearer {{adminToken}}
+
+### AC-10.1 Invoice PDF (pemilik/admin)
+GET {{base}}/bookings/{{bookingId}}/invoice.pdf
+Authorization: Bearer {{token}}
+
+### AC-10.2 Laporan
+GET {{base}}/admin/reports/summary?from=2026-12-01&to=2026-12-31
+Authorization: Bearer {{adminToken}}
+
+###
+GET {{base}}/admin/reports/export.pdf?from=2026-12-01&to=2026-12-31&jenis=booking
+Authorization: Bearer {{adminToken}}
+
+###
+GET {{base}}/admin/reports/export.xlsx?from=2026-12-01&to=2026-12-31&jenis=pendapatan
+Authorization: Bearer {{adminToken}}

@@ -8,13 +8,14 @@ import {
 } from "./modules/auth/auth.middleware.js";
 import { createAuthRouter } from "./modules/auth/auth.routes.js";
 import { createBookingRouters } from "./modules/bookings/booking.routes.js";
-import { createCatalogRouters } from "./modules/catalog/catalog.routes.js";
+import type { BookingConfig } from "./modules/bookings/booking.service.js";
 import { createCustomersRouter } from "./modules/customers/customers.routes.js";
-import { createFleetRouters } from "./modules/fleet/fleet.routes.js";
-import { createPaymentsRouters } from "./modules/payments/payments.routes.js";
 import { createReportsRouters } from "./modules/reports/reports.routes.js";
-import type { ProofsConfig } from "./modules/payments/proofs.service.js";
+import { createScheduleRouter } from "./modules/schedule/schedule.routes.js";
+import { createJobsRouter } from "./modules/jobs/jobs.routes.js";
+import { createPaymentsRouters } from "./modules/payments/payments.routes.js";
 import type { PaymentsConfig } from "./modules/payments/payments.service.js";
+import { createCatalogRouters } from "./modules/catalog/catalog.routes.js";
 import {
   DEFAULT_RATE_LIMIT,
   createRateLimiters,
@@ -24,92 +25,82 @@ import {
 export interface ApiDependencies {
   firestore: Firestore;
   auth: Auth;
-  /** Trusted server clock; injectable for deterministic tests. */
+  /** Jam server tepercaya; dapat diinjeksi untuk uji deterministik. */
   now?: () => Date;
   rateLimit?: RateLimitSettings;
-  /** Midtrans sandbox; omitted = payments answer 503 PROVIDER_UNAVAILABLE. */
+  booking?: BookingConfig;
   payments?: PaymentsConfig;
-  /** Manual-transfer proof storage; omitted = uploads answer 503. */
-  proofs?: ProofsConfig;
+  /** Rahasia job terjadwal; kosong = /internal/jobs nonaktif. */
+  jobSecret?: string;
 }
 
-const NO_PAYMENTS: PaymentsConfig = {
-  method: "manual",
-  gateway: null,
-  merchantId: null,
-  signatureKey: null,
-  clientKey: null,
-  finishUrl: null,
+const DEFAULT_BOOKING_CONFIG: BookingConfig = {
+  maxRentalDays: 14,
+  paymentDeadlineHours: 24,
 };
 
-/** Mounts every module router under /api/v1 (passed to createApp.registerRoutes). */
+/** Memasang router tiap modul di /api/v1 (dipakai createApp.registerRoutes). */
 export function registerApiRoutes(app: Express, deps: ApiDependencies) {
   const now = deps.now ?? (() => new Date());
   const limiters = createRateLimiters(deps.rateLimit ?? DEFAULT_RATE_LIMIT);
-  const fleet = createFleetRouters({ firestore: deps.firestore, now });
+  const config = deps.booking ?? DEFAULT_BOOKING_CONFIG;
   const catalog = createCatalogRouters({ firestore: deps.firestore, now });
-  const booking = createBookingRouters({ firestore: deps.firestore, now });
+  const booking = createBookingRouters({
+    firestore: deps.firestore,
+    now,
+    config,
+  });
   const payments = createPaymentsRouters({
     firestore: deps.firestore,
     now,
-    payments: deps.payments ?? NO_PAYMENTS,
-    proofs: deps.proofs ?? { storage: null, graceMinutes: 0 },
+    config: deps.payments ?? { storage: null, enableDp: false },
   });
-
   const reports = createReportsRouters({ firestore: deps.firestore, now });
+  const verify = authenticate(deps.auth);
+  const profile = requireProfile(deps.firestore);
 
-  // One CUSTOMER chain for every /bookings route (admins act via /admin).
+  // Katalog aktif dibaca customer maupun admin yang terautentikasi.
+  const shared = Router();
+  shared.use(["/categories", "/packages"], verify, profile);
+  shared.use(catalog.publicRouter);
+
+  // Satu rantai CUSTOMER untuk rute booking/ketersediaan/harga (admin lewat /admin).
   const customer = Router();
   customer.use(
-    "/bookings",
-    authenticate(deps.auth),
-    requireProfile(deps.firestore),
-    requireRole("CUSTOMER"),
-  );
-  customer.get(
-    "/payment-instructions",
-    authenticate(deps.auth),
-    requireProfile(deps.firestore),
-    requireRole("CUSTOMER"),
-    payments.instructionsForCustomer,
-  );
-  customer.use(
+    verify,
+    profile,
+    requireRole("customer"),
     booking.customerRouter,
     payments.customerRouter,
     reports.customerRouter,
   );
 
-  // One auth chain for every /admin route, so the token is verified once per request.
+  // Satu rantai ADMIN agar token diverifikasi sekali per request.
   const admin = Router();
+  admin.use(verify, profile, requireRole("admin"));
   admin.use(
-    authenticate(deps.auth),
-    requireProfile(deps.firestore),
-    requireRole("ADMIN"),
-  );
-  admin.use(
-    createCustomersRouter(deps),
-    fleet.adminRouter,
     catalog.adminRouter,
     booking.adminRouter,
     payments.adminRouter,
     reports.adminRouter,
+    createScheduleRouter({ firestore: deps.firestore, now }),
+    createCustomersRouter({ firestore: deps.firestore, now }),
   );
 
-  // Midtrans retries from a few fixed IPs, so the webhook sits before the per-IP limiter;
-  // it does no work for an invalid signature.
-  app.use("/api/v1", payments.webhookRouter);
-
+  app.use(
+    "/api/v1",
+    createJobsRouter({
+      firestore: deps.firestore,
+      now,
+      secret: deps.jobSecret,
+    }),
+  );
   app.use("/api/v1", limiters.global);
   app.use(
     "/api/v1",
     createAuthRouter({ ...deps, now, bootstrapLimiter: limiters.bootstrap }),
   );
   app.use("/api/v1/admin", admin);
+  app.use("/api/v1", shared);
   app.use("/api/v1", customer);
-  app.use(
-    "/api/v1",
-    fleet.publicRouter,
-    catalog.publicRouter,
-    booking.publicRouter,
-  );
 }

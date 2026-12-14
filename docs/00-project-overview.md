@@ -1,105 +1,93 @@
 # 00 — Project Overview
 
-## Mahendra Booking | Penyewaan Bus Charter Satu PO
+## Mahendra Booking | Sistem Informasi Booking Bus Pariwisata Multi-Platform
 
-| Atribut           | Keterangan                                                                 |
-| ----------------- | -------------------------------------------------------------------------- |
-| Versi             | 0.3.1 — menggantikan baseline 0.2.0                                        |
-| Status            | Konsep dan stack disetujui developer; parameter kebijakan PO masih terbuka |
-| Tanggal           | 9 Desember 2026                                                            |
-| Platform          | Customer Android Flutter dan Administrator Web React                       |
-| Pemilik kebutuhan | PO Mahendra Jaya Gemilang; validasi kebijakan operasional tetap diperlukan |
+| Atribut           | Keterangan                                                                                         |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| Versi             | 1.0.0-draft — baseline hasil rebuild dari laporan; menggantikan 0.3.1 (arsip `docs/archive/v0.3.1`) |
+| Status            | **Menunggu persetujuan developer** (fase R0). Belum ada kode rebuild.                              |
+| Tanggal           | 14 Desember 2026                                                                                   |
+| Sumber utama      | Laporan "Sistem Informasi Booking Bus Pariwisata Multi-Platform PO Mahendra Jaya Gemilang" (BAB III–IV) |
+| Platform          | Customer: Flutter (Android). Admin: Flutter Web                                                    |
+| Pemilik kebutuhan | PO Mahendra Jaya Gemilang                                                                          |
 
 ## 1. Konteks dan tujuan
 
-Digitalisasi penyewaan bus rombongan untuk satu PO. Unit yang dipesan adalah kendaraan
-pada rentang waktu berangkat–pulang, bukan kursi individual. Tujuan OBJ-01–08 tetap:
-pengajuan/reservasi dan histori, anti double booking, transparansi status, DP/pelunasan,
-monitoring kalender/laporan, notifikasi kondisional, tracking kondisional, serta
-integritas dan akses data.
+Digitalisasi pemesanan bus pariwisata satu PO menggantikan pencatatan manual. Unit
+yang dipesan adalah **bus pada rentang tanggal** (berangkat–pulang), bukan kursi.
+Tujuan: booking mandiri oleh customer, cegah double booking, harga transparan
+dengan rincian, pembayaran terdokumentasi dan terverifikasi, kalender armada,
+laporan dan invoice.
 
-Developer menyetujui penggabungan alur booking terbaru dengan payment gateway:
-Firebase Authentication untuk identitas, Cloud Firestore sebagai database utama,
-Express sebagai lapisan tepercaya, Midtrans Snap untuk DP dan pelunasan.
-Data/project Firebase lama belum diverifikasi. Dokumen ini bukan bukti implementasi.
+## 2. Keputusan arsitektur yang dikunci
 
-## 2. Alur produk yang dikunci
+Disetujui developer (sesi 14 Desember 2026), ringkas:
 
-Customer login, memilih kategori/paket, bus dan periode; server memvalidasi katalog,
-kapasitas, jadwal serta menghitung rincian harga. Setelah customer menyetujui ringkasan,
-submit memvalidasi ulang dan menciptakan booking, snapshot harga, hold armada serta
-invoice DP secara atomik. Customer membayar DP melalui gateway. Backend memverifikasi
-pembayaran dan hold sebelum konfirmasi. Customer melunasi invoice saldo melalui gateway.
-Admin mencatat perjalanan dimulai dan selesai. Pembatalan, expiry dan anomali dana
-mempertahankan histori; pembayaran tidak pernah dianggap sah dari redirect client.
+1. **Skema dan perilaku mengikuti laporan** (koleksi `users`, `packages`, `buses`,
+   `bookings`, `payments`, `maintenance`, `busDays`; 4 status booking).
+2. **Tulis kritis lewat server tepercaya** (Express/TypeScript + firebase-admin):
+   transaksi booking, `hitungHarga`, verifikasi pembayaran, pembatalan. Klien tidak
+   pernah menulis `bookings`, `payments`, `busDays` langsung; Security Rules menolak
+   akses klien selain yang diizinkan §03.
+3. **Harga**: `total = hargaPaket × jumlahPeserta + tarifPerhari × jumlahHari`.
+   Tanpa biaya tambahan. Rincian disimpan sebagai snapshot.
+4. **Pembayaran**: satu kali bayar penuh sebagai default; `jenis` DP didukung oleh
+   skema tetapi tanpa persentase sampai PO memutuskan (DEC-R03).
+5. **Urutan booking**: kategori → paket → **tanggal** → bus yang tersedia → form →
+   ringkasan → pembayaran.
+6. **Metode bayar** Transfer/QRIS/Cash hanya informasi tujuan bayar; customer
+   mengunggah bukti, admin memverifikasi. Tidak ada payment gateway.
 
-Baseline ini tidak memerlukan review harga/persetujuan admin sebelum setiap DP.
-Admin menetapkan master tarif/biaya dan policy terlebih dahulu. Perubahan harga
-sebelum submit meminta customer mengonfirmasi ulang. Sesudah submit, harga snapshot
-tidak boleh berubah sepihak. Custom trip/negosiasi penawaran merupakan perubahan scope.
+## 3. Aktor
 
-## 3. Aktor dan batas akses
+- **Customer**: registrasi/login, booking, bayar (upload bukti), riwayat, invoice.
+- **Admin**: master data, verifikasi pembayaran, kelola status, kalender,
+  maintenance, laporan.
+- **Penjadwal** (Cloud Function/job terjadwal): membatalkan Pending kedaluwarsa;
+  bukan role pengguna.
 
-- Customer: katalog, reservasi, pembayaran dan dokumen miliknya sendiri.
-- Administrator: master, kalender/blok operasional, monitoring booking/pembayaran,
-  laporan dan penanganan exception terkontrol.
-- Provider gateway: callback terverifikasi, bukan role pengguna.
-- Sender GPS P1: sesi teknis terbatas; bukan aplikasi/role driver baru.
+Tidak ada role lain (driver, owner, super admin).
 
-## 4. Scope dan prioritas
+## 4. Scope
 
-| Modul | Prioritas dan kebutuhan                                                                  |
-| ----- | ---------------------------------------------------------------------------------------- |
-| M01   | P0 Firebase Auth, sesi, reset dan role/ownership server                                  |
-| M02   | P0 profil customer dan lookup admin                                                      |
-| M03   | P0 armada, kapasitas, fasilitas, foto dan status operasional                             |
-| M04   | P0 kategori/paket, tarif harian dan biaya tambahan terdefinisi                           |
-| M05   | P0 booking langsung, snapshot, histori, lifecycle, invoice PDF                           |
-| M06   | P0 interval per bus, Firestore Transaction, hold/expiry dan kalender bulanan/maintenance |
-| M07   | P0 DP/pelunasan Midtrans sandbox, verifikasi server, idempotensi dan reconciliation      |
-| M08   | P1 satu kanal notifikasi setelah persetujuan; riwayat status dalam aplikasi tetap P0     |
-| M09   | P0 rekap booking/penerimaan dan ekspor PDF/Excel; grafik/utilisasi lanjutan P1           |
-| M10   | P1 GPS foreground dengan izin, sesi dan retensi yang disetujui                           |
-| M11   | P0 Security Rules, backend authorization, audit, validasi, integritas dan pengujian      |
-| M12   | P0 Flutter terhubung API/Firebase Auth, Android build uji dan state UX                   |
+| Kode | Kebutuhan laporan | Prioritas |
+| ---- | ----------------- | --------- |
+| F-01 | Registrasi/login + App Check, role | P0 |
+| F-02 | Admin kelola bus, paket, customer | P0 |
+| F-03 | Booking: paket + bus + tanggal berangkat/pulang | P0 |
+| F-04 | Cek ketersediaan, anti bentrok (`busDays`) | P0 |
+| F-05 | Harga otomatis + rincian + snapshot | P0 |
+| F-06 | Upload bukti, admin verifikasi/tolak | P0 |
+| F-07 | Status Pending/Lunas/Selesai/Dibatalkan | P0 |
+| F-08 | Kalender armada bulanan per bus | P0 |
+| F-09 | Maintenance memblokir jadwal | P0 |
+| F-10 | Laporan PDF/Excel dan invoice PDF | P0 |
 
-Enam kebutuhan penelitian masuk P0 dengan penyesuaian pembayaran: bukti keberhasilan
-gateway menggantikan upload bukti transfer dan verifikasi admin rutin. Admin tidak
-dapat memalsukan status gateway. Verifikasi manual hanya bila scope tambahan disetujui.
+NF-01 Rules+App Check+throttling · NF-02 booking atomik · NF-03 satu fungsi harga
++ snapshot · NF-04 responsif mobile+web · NF-05 audit status dan verifikasi.
 
-## 5. Batas
+## 5. Di luar scope
 
-Satu unit per booking UI MVP; data tidak boleh menghalangi perluasan sah tetapi UI multi-unit
-belum diaktifkan. Tidak mencakup multi-PO, tiket per kursi, driver app lengkap, hardware GPS,
-tracking background terjamin, promo/dynamic pricing, payroll/akuntansi penuh, store publishing,
-refund otomatis kompleks atau gateway production. Forecast dan laba-rugi tidak masuk laporan.
-Rekap penerimaan kas tidak boleh dilabeli laba.
+Payment gateway (Midtrans dll.), refund otomatis, DP persentase (sampai DEC-R03),
+notifikasi push/email, GPS tracking, multi-PO, tiket per kursi, promo/dynamic
+pricing, driver app, akuntansi penuh. Laporan pendapatan = rekap penerimaan
+terverifikasi, bukan laba.
 
-## 6. Fondasi dan kesiapan aktual
+## 6. Kondisi kode saat ini
 
-Source memakai React/Express/Flutter dengan Firebase Auth dan Firestore; scaffold
-Prisma/PostgreSQL baseline lama sudah dihapus. Arsitektur target 0.3.1 memakai
-Firestore saja untuk data bisnis; tidak ada sinkronisasi database transaksi ganda.
-Perubahan kode, dependency, rules/deploy dan data memerlukan plan fase berikutnya.
-Docker PostgreSQL tidak menjadi dependency target; emulator Firebase dapat dipakai
-pada testing setelah disiapkan. Tidak ada data existing yang diasumsikan kosong.
+Kode sistem 0.3.1 masih ada di `apps/*` dan `packages/mahendra_api` sebagai
+sumber pemakaian ulang (tema, emulator, harness black-box, konfigurasi Firebase).
+Rebuild dilakukan bertahap per fase (04); kode lama tidak dihapus tanpa izin dan
+diarsipkan di tag Git `legacy-v0.3.1` sebelum perubahan skema pertama (R1).
 
-## 7. Approval, parameter dan release
+## 7. Dokumen
 
-Konsep di atas disetujui developer pada sesi 9 Desember 2026. Persetujuan tersebut
-mengunci CALENDAR_WIB dan komponen harga sesuai BR-PRC; tidak mengisi nominal tarif/fee aktual, besaran DP, batas hold/pelunasan, buffer,
-pembatalan/refund, hosting, merchant production atau retensi. Pemilik policy PO
-menyelesaikan DEC terkait dalam Business Rules. Use case berbayar diblokir bila
-policy wajib belum sah; fixture test tidak menjadi tarif operasional.
+| Dokumen | Isi |
+| ------- | --- |
+| 01 | PRD: modul, FR, layar, AC |
+| 02 | Business Rules: harga, status, jadwal, pembayaran, audit, DEC |
+| 03 | Arsitektur: skema Firestore, transaksi, API, Rules, job |
+| 04 | Roadmap R0–R6, gate, bukti |
+| 05 | Setup lokal / emulator |
 
-Target 14 hari pada versi lama adalah estimasi historis dan harus direbaseline
-setelah akses Firebase/merchant serta effort perubahan diketahui. Tidak ada tanggal
-release atau production readiness yang dijanjikan oleh revisi ini.
-
-## 8. Source of truth
-
-PRD 01 memiliki FR/menu/AC dan indeks DEC. Business Rules 02 memiliki status, harga,
-jadwal, dana dan kebijakan. Architecture 03 memiliki kontrak teknis konseptual.
-Roadmap 04 memiliki fase/approval/evidence. Skenario collection/index/rules konkret
-disusun pada foundation 01 setelah konsistensi konsep direview. Semua hasil uji fitur
-0.3.1 masih NOT_RUN. Catatan initialization 0.2.0 adalah bukti historis tooling saja.
+Setiap kontrak domain didefinisikan sekali: harga/status/jadwal di 02, skema/API di 03.

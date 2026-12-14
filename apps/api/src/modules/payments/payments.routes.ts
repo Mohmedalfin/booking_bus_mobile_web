@@ -1,98 +1,157 @@
-import { Router, type RequestHandler } from "express";
+import { Router, type Response } from "express";
 import type { Firestore } from "firebase-admin/firestore";
-import { createPaymentsController } from "./payments.controller.js";
+import { sendData } from "../../common/http.js";
+import { getAuthContext } from "../auth/auth.middleware.js";
+import {
+  instructionsInputSchema,
+  paymentListQuerySchema,
+  rejectSchema,
+  toInstructionsDto,
+  toPaymentDto,
+  uploadFieldsSchema,
+} from "./payments.schemas.js";
 import {
   createPaymentsService,
+  type PaymentPrincipal,
   type PaymentsConfig,
 } from "./payments.service.js";
-import { adminActor, sendData } from "../../common/http.js";
-import {
-  createInstructionsService,
-  putInstructionsSchema,
-  toInstructionsDto,
-} from "./instructions.service.js";
-import { createProofsController } from "./proofs.controller.js";
-import { createProofsService, type ProofsConfig } from "./proofs.service.js";
+import { readUpload } from "./upload.js";
 
-/**
- * M07 routers. The customer router relies on the `/bookings` auth chain mounted by the
- * booking module (CUSTOMER only); the admin router sits behind the shared admin chain.
- */
+const sendProof = (
+  res: Response,
+  proof: { bytes: Buffer; contentType: string },
+) => {
+  res
+    .status(200)
+    .set({
+      "Content-Type": proof.contentType,
+      "Content-Disposition": "inline",
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "private, no-store",
+    })
+    .send(proof.bytes);
+};
+
 export function createPaymentsRouters(deps: {
   firestore: Firestore;
   now: () => Date;
-  payments: PaymentsConfig;
-  proofs: ProofsConfig;
+  config: PaymentsConfig;
 }) {
-  const payments = createPaymentsController(
-    createPaymentsService(deps.firestore, deps.now, deps.payments),
-  );
-
-  const proofs = createProofsController(
-    createProofsService(deps.firestore, deps.now, deps.payments, deps.proofs),
-  );
-
-  const instructions = createInstructionsService(deps.firestore, deps.now);
-  /** Rekening tujuan; `null` bila admin belum mengisi. Dipasang dengan rantai auth CUSTOMER di routes.ts. */
-  const instructionsForCustomer: RequestHandler = async (_req, res) => {
-    const doc = await instructions.get();
-    sendData(res, doc ? toInstructionsDto(doc, false) : null);
+  const service = createPaymentsService(deps.firestore, deps.now, deps.config);
+  const principal = (res: Response): PaymentPrincipal => {
+    const context = getAuthContext(res);
+    return {
+      uid: context.uid,
+      role: context.profile.role,
+      correlationId: res.locals.requestId as string,
+    };
   };
 
-  const webhookRouter = Router();
-  webhookRouter.post("/webhooks/midtrans", payments.webhook);
-
+  // Di belakang rantai CUSTOMER.
   const customerRouter = Router();
-  customerRouter.get("/bookings/:bookingId/payments", payments.getPayments);
-  customerRouter.post(
-    "/bookings/:bookingId/invoices/:kind/checkout",
-    payments.checkout,
-  );
-  customerRouter.post(
-    "/bookings/:bookingId/invoices/:kind/refresh-status",
-    payments.refreshInvoice,
-  );
+  customerRouter.get("/payment-instructions", async (_req, res) => {
+    sendData(res, toInstructionsDto(await service.getInstructions()));
+  });
+  customerRouter.post("/bookings/:id/payments", async (req, res) => {
+    const parsed = await readUpload(req);
+    const fields = uploadFieldsSchema.parse(parsed.fields);
+    const created = await service.upload(
+      String(req.params.id),
+      principal(res),
+      {
+        ...fields,
+        bytes: parsed.bytes,
+        declaredType: parsed.declaredType,
+      },
+    );
+    sendData(res, toPaymentDto(created.id, created.doc), 201);
+  });
+  customerRouter.get("/bookings/:id/payments", async (req, res) => {
+    const rows = await service.listForBooking(
+      String(req.params.id),
+      principal(res),
+    );
+    sendData(
+      res,
+      rows.map((r) => toPaymentDto(r.id, r.doc)),
+    );
+  });
+  customerRouter.get("/payments/:id/proof", async (req, res) => {
+    sendProof(
+      res,
+      await service.readProof(String(req.params.id), principal(res)),
+    );
+  });
 
-  customerRouter.post(
-    "/bookings/:bookingId/invoices/:kind/proofs",
-    proofs.upload,
-  );
-  customerRouter.get("/bookings/:bookingId/proofs", proofs.listOwn);
-
+  // Di belakang rantai ADMIN.
   const adminRouter = Router();
   adminRouter.get("/payment-instructions", async (_req, res) => {
-    const doc = await instructions.get();
-    sendData(res, doc ? toInstructionsDto(doc, true) : null);
+    sendData(res, toInstructionsDto(await service.getInstructions()));
   });
   adminRouter.put("/payment-instructions", async (req, res) => {
-    const input = putInstructionsSchema.parse(req.body);
-    const saved = await instructions.put(input, adminActor(res));
-    sendData(res, toInstructionsDto(saved, true));
+    const saved = await service.saveInstructions(
+      instructionsInputSchema.parse(req.body),
+      {
+        uid: principal(res).uid,
+        correlationId: res.locals.requestId as string,
+      },
+    );
+    sendData(res, toInstructionsDto(saved));
   });
-  adminRouter.get("/payment-proofs", proofs.list);
-  adminRouter.get("/payment-proofs/:proofId/file", proofs.file);
-  adminRouter.post("/payment-proofs/:proofId/approve", proofs.approve);
-  adminRouter.post("/payment-proofs/:proofId/reject", proofs.reject);
-  adminRouter.get("/bookings/:bookingId/payments", payments.getPayments);
-  adminRouter.post(
-    "/bookings/:bookingId/invoices/:kind/refresh-status",
-    payments.refreshInvoice,
-  );
-  adminRouter.post(
-    "/payments/attempts/:attemptId/refresh",
-    payments.refreshAttempt,
-  );
-  adminRouter.get("/reconciliation-cases", payments.listCases);
-  adminRouter.post(
-    "/reconciliation-cases/:caseId/resolve",
-    payments.resolveCase,
-  );
-  adminRouter.post("/jobs/reconcile-payments", payments.reconcileJob);
+  adminRouter.get("/payments", async (req, res) => {
+    const query = paymentListQuerySchema.parse(req.query);
+    const { rows, nextCursor } = await service.listForAdmin(
+      { status: query.status },
+      { limit: query.limit, cursor: query.cursor },
+    );
+    sendData(
+      res,
+      rows.map((r) =>
+        toPaymentDto(r.id, r.doc, {
+          kodeBooking: r.kodeBooking,
+          namaCustomer: r.namaCustomer,
+        }),
+      ),
+      200,
+      { nextCursor },
+    );
+  });
+  adminRouter.get("/payments/:id", async (req, res) => {
+    const found = await service.get(String(req.params.id), principal(res));
+    sendData(res, toPaymentDto(found.id, found.doc));
+  });
+  adminRouter.get("/payments/:id/proof", async (req, res) => {
+    sendProof(
+      res,
+      await service.readProof(String(req.params.id), principal(res)),
+    );
+  });
+  adminRouter.get("/bookings/:id/payments", async (req, res) => {
+    const rows = await service.listForBooking(
+      String(req.params.id),
+      principal(res),
+    );
+    sendData(
+      res,
+      rows.map((r) => toPaymentDto(r.id, r.doc)),
+    );
+  });
+  adminRouter.post("/payments/:id/approve", async (req, res) => {
+    const result = await service.approve(String(req.params.id), principal(res));
+    sendData(res, {
+      ...toPaymentDto(result.id, result.doc),
+      statusBooking: result.bookingStatus,
+    });
+  });
+  adminRouter.post("/payments/:id/reject", async (req, res) => {
+    const body = rejectSchema.parse(req.body ?? {});
+    const result = await service.reject(
+      String(req.params.id),
+      principal(res),
+      body.catatan,
+    );
+    sendData(res, toPaymentDto(result.id, result.doc));
+  });
 
-  return {
-    webhookRouter,
-    customerRouter,
-    adminRouter,
-    instructionsForCustomer,
-  };
+  return { customerRouter, adminRouter };
 }

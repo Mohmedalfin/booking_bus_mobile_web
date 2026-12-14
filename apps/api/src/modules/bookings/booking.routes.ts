@@ -1,47 +1,123 @@
 import { Router } from "express";
 import type { Firestore } from "firebase-admin/firestore";
-import { createScheduleController } from "../scheduling/schedule.controller.js";
-import { createScheduleService } from "../scheduling/schedule.service.js";
-import { createBookingController } from "./booking.controller.js";
-import { createBookingService } from "./booking.service.js";
+import { sendData } from "../../common/http.js";
+import { getAuthContext } from "../auth/auth.middleware.js";
+import { toBusDto } from "../catalog/catalog.schemas.js";
+import {
+  availabilityQuerySchema,
+  bookingListQuerySchema,
+  cancelSchema,
+  createBookingSchema,
+  quoteSchema,
+  toBookingDto,
+} from "./booking.schemas.js";
+import {
+  createBookingService,
+  type BookingConfig,
+  type Principal,
+} from "./booking.service.js";
 
-/** M05 booking + M06 scheduling routers (customer, public availability, admin). */
 export function createBookingRouters(deps: {
   firestore: Firestore;
   now: () => Date;
+  config: BookingConfig;
 }) {
-  const bookings = createBookingController(
-    createBookingService(deps.firestore, deps.now),
-    deps.now,
-  );
-  const schedule = createScheduleController(
-    createScheduleService(deps.firestore, deps.now),
-  );
+  const service = createBookingService(deps.firestore, deps.now, deps.config);
+  const principal = (res: Parameters<typeof getAuthContext>[0]): Principal => {
+    const context = getAuthContext(res);
+    return {
+      uid: context.uid,
+      role: context.profile.role,
+      correlationId: res.locals.requestId as string,
+    };
+  };
 
-  const publicRouter = Router();
-  publicRouter.get("/buses/:busId/availability", schedule.availability);
-
-  // Customer booking routes; routes.ts mounts them behind the CUSTOMER auth chain.
+  // Semua route customer berada di belakang authenticate+requireProfile+requireRole(customer).
   const customerRouter = Router();
-  customerRouter.post("/bookings/quote", bookings.quote);
-  customerRouter.post("/bookings", bookings.submit);
-  customerRouter.get("/bookings", bookings.listOwn);
-  customerRouter.get("/bookings/:bookingId", bookings.getOwn);
-  customerRouter.post("/bookings/:bookingId/cancel", bookings.cancel);
+  customerRouter.get("/availability", async (req, res) => {
+    const query = availabilityQuerySchema.parse(req.query);
+    const result = await service.availability(query);
+    sendData(res, {
+      jumlahHari: result.jumlahHari,
+      buses: result.buses.map((b) => ({
+        ...toBusDto(b.id, b.doc),
+        rincianHarga: b.rincianHarga,
+      })),
+    });
+  });
+  customerRouter.post("/pricing/quote", async (req, res) => {
+    sendData(res, await service.quote(quoteSchema.parse(req.body)));
+  });
+  customerRouter.post("/bookings", async (req, res) => {
+    const input = createBookingSchema.parse(req.body);
+    const created = await service.create(
+      principal(res).uid,
+      input,
+      res.locals.requestId as string,
+    );
+    sendData(res, toBookingDto(created.id, created.doc), 201);
+  });
+  customerRouter.get("/bookings", async (req, res) => {
+    const query = bookingListQuerySchema.parse(req.query);
+    const { rows, nextCursor } = await service.list(
+      { userId: principal(res).uid, status: query.status },
+      { limit: query.limit, cursor: query.cursor },
+    );
+    sendData(
+      res,
+      rows.map((r) => toBookingDto(r.id, r.doc)),
+      200,
+      { nextCursor },
+    );
+  });
+  customerRouter.get("/bookings/:id", async (req, res) => {
+    const found = await service.get(String(req.params.id), principal(res));
+    sendData(res, toBookingDto(found.id, found.doc));
+  });
+  customerRouter.post("/bookings/:id/cancel", async (req, res) => {
+    const body = cancelSchema.parse(req.body ?? {});
+    const result = await service.cancel(
+      String(req.params.id),
+      principal(res),
+      body.alasan,
+    );
+    sendData(res, toBookingDto(result.id, result.doc));
+  });
 
   const adminRouter = Router();
-  adminRouter.get("/bookings", bookings.listAdmin);
-  adminRouter.get("/bookings/:bookingId", bookings.getAdmin);
-  adminRouter.post("/bookings/:bookingId/cancel", bookings.cancel);
-  adminRouter.post("/bookings/:bookingId/start", bookings.start);
-  adminRouter.post("/bookings/:bookingId/complete", bookings.complete);
-  adminRouter.get("/schedule", schedule.calendar);
-  adminRouter.post("/buses/:busId/maintenance", schedule.createMaintenance);
-  adminRouter.post(
-    "/buses/:busId/maintenance/:maintenanceId/release",
-    schedule.releaseMaintenance,
-  );
-  adminRouter.post("/jobs/expire-holds", bookings.sweep);
+  adminRouter.get("/bookings", async (req, res) => {
+    const query = bookingListQuerySchema.parse(req.query);
+    const { rows, nextCursor } = await service.list(
+      { status: query.status },
+      { limit: query.limit, cursor: query.cursor },
+    );
+    sendData(
+      res,
+      rows.map((r) => toBookingDto(r.id, r.doc)),
+      200,
+      { nextCursor },
+    );
+  });
+  adminRouter.get("/bookings/:id", async (req, res) => {
+    const found = await service.get(String(req.params.id), principal(res));
+    sendData(res, toBookingDto(found.id, found.doc));
+  });
+  adminRouter.post("/bookings/:id/cancel", async (req, res) => {
+    const body = cancelSchema.parse(req.body ?? {});
+    const result = await service.cancel(
+      String(req.params.id),
+      principal(res),
+      body.alasan,
+    );
+    sendData(res, toBookingDto(result.id, result.doc));
+  });
+  adminRouter.post("/bookings/:id/complete", async (req, res) => {
+    const result = await service.complete(
+      String(req.params.id),
+      principal(res),
+    );
+    sendData(res, toBookingDto(result.id, result.doc));
+  });
 
-  return { publicRouter, customerRouter, adminRouter };
+  return { customerRouter, adminRouter, service };
 }

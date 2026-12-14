@@ -7,15 +7,15 @@ import { diffFields, writeAudit } from "../security/audit.js";
 import type { TokenIdentity } from "./auth.middleware.js";
 import type { BootstrapInput, UpdateProfileInput } from "./auth.schemas.js";
 
-const PROFILE_FIELDS = ["name", "phone", "institution", "address"] as const;
+const PROFILE_FIELDS = ["nama", "noHp", "instansi", "alamat"] as const;
 
 export function createAuthService(firestore: Firestore, now: () => Date) {
   const users = firestore.collection(COLLECTIONS.users);
 
   return {
     /**
-     * BR-ID-02/03/04: creates a CUSTOMER profile once. Repeated or concurrent calls
-     * return the existing profile; an existing ADMIN is never downgraded.
+     * BR-ACC-03/04: membuat profil customer satu kali. Panggilan ulang/bersamaan
+     * mengembalikan profil yang ada; admin tidak pernah diturunkan.
      */
     async bootstrap(
       identity: TokenIdentity,
@@ -34,26 +34,25 @@ export function createAuthService(firestore: Firestore, now: () => Date) {
         const snapshot = await tx.get(ref);
         if (snapshot.exists) {
           const existing = userSchema.parse(snapshot.data());
-          if (existing.role !== "CUSTOMER") {
+          if (existing.role !== "customer") {
             throw new AppError("ROLE_CONFLICT", "Akun ini bukan akun customer");
           }
-          if (!existing.isActive)
+          if (!existing.aktif)
             throw new AppError("ACCOUNT_DISABLED", "Akun dinonaktifkan");
           return { created: false, profile: existing };
         }
         const at = Timestamp.fromDate(now());
         const profile = userSchema.parse({
-          role: "CUSTOMER",
-          isActive: true,
-          name: input.name,
+          uid: identity.uid,
+          nama: input.nama,
           email,
-          phone: input.phone,
-          institution: input.institution ?? null,
-          address: input.address ?? null,
-          nameLower: input.name.toLowerCase(),
-          emailLower: email.toLowerCase(),
-          createdAt: at,
-          updatedAt: at,
+          noHp: input.noHp,
+          instansi: input.instansi ?? null,
+          alamat: input.alamat ?? null,
+          role: "customer",
+          aktif: true,
+          dibuatPada: at,
+          diubahPada: at,
           version: 1,
         });
         tx.create(ref, profile);
@@ -61,12 +60,12 @@ export function createAuthService(firestore: Firestore, now: () => Date) {
           firestore,
           tx,
           {
-            actorUid: identity.uid,
-            source: "CUSTOMER",
-            resourceType: "user",
-            resourceId: identity.uid,
-            action: "profile.bootstrap",
-            after: { role: "CUSTOMER", isActive: true },
+            aksi: "profil.registrasi",
+            entitas: "user",
+            entitasId: identity.uid,
+            aktorUid: identity.uid,
+            aktorRole: "customer",
+            sesudah: { role: "customer", aktif: true },
             correlationId,
           },
           at.toDate(),
@@ -75,10 +74,10 @@ export function createAuthService(firestore: Firestore, now: () => Date) {
       });
     },
 
-    /** Allowlisted self-service edit with optimistic concurrency (expectedVersion). */
+    /** Edit profil dengan allowlist dan optimistic concurrency (expectedVersion). */
     async updateProfile(
       uid: string,
-      source: "CUSTOMER" | "ADMIN",
+      role: UserDoc["role"],
       input: UpdateProfileInput,
       correlationId: string,
     ): Promise<UserDoc> {
@@ -92,15 +91,13 @@ export function createAuthService(firestore: Firestore, now: () => Date) {
           );
         }
         const current = userSchema.parse(snapshot.data());
-        if (!current.isActive)
+        if (!current.aktif)
           throw new AppError("ACCOUNT_DISABLED", "Akun dinonaktifkan");
         if (current.version !== input.expectedVersion) {
           throw new AppError(
             "VERSION_CONFLICT",
             "Profil sudah berubah, muat ulang lalu coba lagi",
-            {
-              currentVersion: current.version,
-            },
+            { currentVersion: current.version },
           );
         }
         const changes: Partial<Pick<UserDoc, (typeof PROFILE_FIELDS)[number]>> =
@@ -110,14 +107,13 @@ export function createAuthService(firestore: Firestore, now: () => Date) {
             Object.assign(changes, { [field]: input[field] });
         }
         const diff = diffFields(current, changes);
-        if (Object.keys(diff.after).length === 0) return current;
+        if (Object.keys(diff.sesudah).length === 0) return current;
 
         const at = now();
         const next = userSchema.parse({
           ...current,
           ...changes,
-          nameLower: (changes.name ?? current.name).toLowerCase(),
-          updatedAt: Timestamp.fromDate(at),
+          diubahPada: Timestamp.fromDate(at),
           version: current.version + 1,
         });
         tx.set(ref, next);
@@ -125,11 +121,11 @@ export function createAuthService(firestore: Firestore, now: () => Date) {
           firestore,
           tx,
           {
-            actorUid: uid,
-            source,
-            resourceType: "user",
-            resourceId: uid,
-            action: "profile.update",
+            aksi: "profil.ubah",
+            entitas: "user",
+            entitasId: uid,
+            aktorUid: uid,
+            aktorRole: role,
             ...diff,
             correlationId,
           },

@@ -1,6 +1,5 @@
 import PDFDocument from "pdfkit";
 import { formatWibDateTime } from "../../common/wib-time.js";
-import type { InvoiceDocument } from "./invoice-document.js";
 import {
   formatInteger,
   formatRupiah,
@@ -57,177 +56,153 @@ function footer(doc: PDFKit.PDFDocument, text: string) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Invoice (BR-RPT-09)
-// ---------------------------------------------------------------------------
+export interface InvoiceModel {
+  issuer: string;
+  kodeBooking: string;
+  status: string;
+  dicetak: Date;
+  customer: {
+    nama: string;
+    instansi: string | null;
+    noHp: string | null;
+    email: string;
+  };
+  perjalanan: {
+    berangkat: string;
+    pulang: string;
+    jumlahHari: number;
+    jumlahPeserta: number;
+    titikJemput: string | null;
+    tujuan: string | null;
+  };
+  rincian: {
+    namaPaket: string;
+    namaBus: string;
+    hargaPaket: number;
+    jumlahPeserta: number;
+    subtotalPaket: number;
+    tarifPerhari: number;
+    jumlahHari: number;
+    subtotalBus: number;
+    totalHarga: number;
+  };
+  totalDibayar: number;
+  sisaTagihan: number;
+  pembayaran: {
+    waktu: Date;
+    jenis: string;
+    metode: string;
+    nominal: number;
+    status: string;
+  }[];
+}
 
-export function renderInvoicePdf(model: InvoiceDocument): Promise<Buffer> {
+/** AC-10.1: invoice berisi data booking, rincian harga snapshot, dan riwayat pembayaran. */
+export function renderInvoicePdf(model: InvoiceModel): Promise<Buffer> {
   const doc = new PDFDocument({
     size: "A4",
     margin: 48,
     bufferPages: true,
-    info: {
-      Title: `${model.isReceipt ? "Invoice Lunas" : "Tagihan"} ${model.invoiceCode}`,
-      Author: model.issuer,
-    },
+    info: { Title: `Invoice ${model.kodeBooking}`, Author: model.issuer },
   });
   return toBuffer(doc, () => {
     const left = doc.page.margins.left;
     const width = doc.page.width - left - doc.page.margins.right;
-    const row = (
-      label: string,
-      value: string,
-      opts: { bold?: boolean } = {},
-    ) => {
+    const row = (label: string, value: string, bold = false) => {
       const y = doc.y;
       doc
-        .font(FONT)
+        .font(bold ? BOLD : FONT)
         .fontSize(9)
-        .fillColor("black")
-        .text(label, left, y, { width: width * 0.4 });
-      doc.font(opts.bold ? BOLD : FONT).text(value, left + width * 0.4, y, {
-        width: width * 0.6,
-        align: "right",
-      });
+        .text(label, left, y, { width: width * 0.55 });
+      doc
+        .font(bold ? BOLD : FONT)
+        .fontSize(9)
+        .text(value, left + width * 0.55, y, {
+          width: width * 0.45,
+          align: "right",
+        });
+      doc.y = Math.max(doc.y, y + 12);
+    };
+    const rule = () => {
+      doc
+        .moveDown(0.2)
+        .moveTo(left, doc.y)
+        .lineTo(left + width, doc.y)
+        .strokeColor("#999999")
+        .stroke();
       doc.moveDown(0.3);
     };
 
-    doc.font(BOLD).fontSize(16).text(model.issuer, left, doc.y);
-    doc
-      .font(BOLD)
-      .fontSize(12)
-      .text(`INVOICE ${model.kindLabel.toUpperCase()}`, { continued: false });
-    doc.moveDown(0.3);
-    // Standing banner: a bill must never look like a receipt.
-    const bannerY = doc.y;
-    const color =
-      model.standing === "PAID"
-        ? "#1b7f3b"
-        : model.standing === "UNPAID"
-          ? "#b26a00"
-          : "#a11b1b";
-    doc.rect(left, bannerY, width, 22).fill(color);
-    doc
-      .fillColor("white")
-      .font(BOLD)
-      .fontSize(11)
-      .text(`STATUS: ${model.standingLabel}`, left + 8, bannerY + 6, {
-        width: width - 16,
-      });
-    doc.fillColor("black");
-    doc.y = bannerY + 30;
-
-    row("No. invoice", model.invoiceCode, { bold: true });
-    row("Kode booking", model.bookingCode);
-    row("Diterbitkan", `${model.issuedAt} WIB`);
-    if (model.dueAt) row("Jatuh tempo", `${model.dueAt} WIB`);
-    row("Dicetak", `${model.printedAt} WIB`);
-    doc.moveDown(0.5);
+    doc.font(BOLD).fontSize(16).text(model.issuer, left);
+    doc.font(BOLD).fontSize(12).text("INVOICE");
+    doc.font(FONT).fontSize(9).fillColor(MUTED);
+    doc.text(`Kode booking: ${model.kodeBooking}`);
+    doc.text(`Status: ${model.status}`);
+    doc.text(`Dicetak: ${formatWibDateTime(model.dicetak)} WIB`);
+    doc.fillColor("black").moveDown(0.6);
 
     doc.font(BOLD).fontSize(10).text("Pemesan", left);
     doc.moveDown(0.2);
-    row("Nama", model.customer.name);
-    if (model.customer.institution) row("Instansi", model.customer.institution);
-    row("Telepon", model.customer.phone);
+    row("Nama", model.customer.nama);
+    if (model.customer.instansi) row("Instansi", model.customer.instansi);
+    row("Nomor HP", model.customer.noHp ?? "-");
     row("Email", model.customer.email);
     doc.moveDown(0.5);
 
     doc.font(BOLD).fontSize(10).text("Perjalanan", left);
     doc.moveDown(0.2);
-    row("Paket", model.packageName);
+    row("Paket", model.rincian.namaPaket);
+    row("Bus", model.rincian.namaBus);
     row(
-      "Bus",
-      `${model.bus.code} — ${model.bus.name} (${model.bus.type}, ${model.bus.capacity} kursi)`,
+      "Tanggal",
+      `${model.perjalanan.berangkat} s.d. ${model.perjalanan.pulang} (${model.perjalanan.jumlahHari} hari)`,
     );
-    row("Berangkat", `${model.trip.start} WIB`);
-    row("Selesai", `${model.trip.end} WIB`);
-    row("Penjemputan", model.trip.pickup);
-    row("Tujuan", model.trip.destination);
-    row("Peserta", `${model.trip.participants} orang`);
+    row("Jumlah peserta", formatInteger(model.perjalanan.jumlahPeserta));
+    if (model.perjalanan.titikJemput)
+      row("Titik jemput", model.perjalanan.titikJemput);
+    if (model.perjalanan.tujuan) row("Tujuan", model.perjalanan.tujuan);
     doc.moveDown(0.5);
 
-    // Price lines
     doc.font(BOLD).fontSize(10).text("Rincian harga", left);
-    doc.moveDown(0.3);
-    const cols = [0.46, 0.12, 0.21, 0.21];
-    const header = ["Uraian", "Jumlah", "Harga satuan", "Subtotal"];
-    const drawCells = (cells: string[], bold: boolean) => {
-      const y = doc.y;
-      let x = left;
-      cells.forEach((cell, i) => {
-        doc
-          .font(bold ? BOLD : FONT)
-          .fontSize(9)
-          .text(cell, x, y, {
-            width: width * cols[i] - 4,
-            align: i === 0 ? "left" : "right",
-          });
-        x += width * cols[i];
-      });
-      doc.y = Math.max(doc.y, y + 12);
-      doc.moveDown(0.2);
-    };
-    drawCells(header, true);
-    doc
-      .moveTo(left, doc.y)
-      .lineTo(left + width, doc.y)
-      .strokeColor("#999999")
-      .stroke();
-    doc.moveDown(0.2);
-    for (const line of model.lines) {
-      drawCells(
-        [
-          line.label,
-          formatInteger(line.quantity),
-          formatRupiah(line.unitAmount),
-          formatRupiah(line.lineTotal),
-        ],
-        false,
+    rule();
+    row(
+      `Harga paket ${formatRupiah(model.rincian.hargaPaket)} x ${formatInteger(model.rincian.jumlahPeserta)} peserta`,
+      formatRupiah(model.rincian.subtotalPaket),
+    );
+    row(
+      `Harga bus ${formatRupiah(model.rincian.tarifPerhari)} x ${formatInteger(model.rincian.jumlahHari)} hari`,
+      formatRupiah(model.rincian.subtotalBus),
+    );
+    rule();
+    row("Total harga", formatRupiah(model.rincian.totalHarga), true);
+    row("Total dibayar (terverifikasi)", formatRupiah(model.totalDibayar));
+    row("Sisa tagihan", formatRupiah(model.sisaTagihan), true);
+    doc.moveDown(0.6);
+
+    doc.font(BOLD).fontSize(10).text("Riwayat pembayaran", left);
+    rule();
+    if (model.pembayaran.length === 0) {
+      doc.font(FONT).fontSize(9).text("Belum ada pembayaran.", left);
+    }
+    for (const p of model.pembayaran) {
+      row(
+        `${formatWibDateTime(p.waktu)} WIB - ${p.jenis} via ${p.metode} (${p.status})`,
+        formatRupiah(p.nominal),
       );
     }
-    doc
-      .moveTo(left, doc.y)
-      .lineTo(left + width, doc.y)
-      .stroke();
-    doc.moveDown(0.4);
-    row("Subtotal bus", formatRupiah(model.subtotalBus));
-    row("Biaya tambahan", formatRupiah(model.feesTotal));
-    row("Total biaya sewa", formatRupiah(model.total), { bold: true });
-    row("Uang muka (DP)", formatRupiah(model.dpAmount));
-    row("Pelunasan", formatRupiah(model.balanceAmount));
-    doc.moveDown(0.3);
-    row(
-      `Jumlah invoice ini (${model.kindLabel})`,
-      formatRupiah(model.invoiceAmount),
-      { bold: true },
-    );
-    row("Total sudah dibayar (booking)", formatRupiah(model.paidTotal));
-    row("Sisa kewajiban (booking)", formatRupiah(model.outstanding));
-
-    if (model.payments.length > 0) {
-      doc.moveDown(0.5);
-      doc
-        .font(BOLD)
-        .fontSize(10)
-        .text("Pembayaran terverifikasi untuk invoice ini", left);
-      doc.moveDown(0.2);
-      for (const payment of model.payments) {
-        row(
-          `${payment.paidAt} WIB — ref. ${payment.orderId}`,
-          formatRupiah(payment.amount),
-        );
-      }
-    }
     doc.moveDown(0.6);
-    for (const note of model.notes) {
-      doc
-        .font(FONT)
-        .fontSize(8)
-        .fillColor(MUTED)
-        .text(note, left, doc.y, { width });
-    }
+    doc
+      .font(FONT)
+      .fontSize(8)
+      .fillColor(MUTED)
+      .text(
+        "Harga adalah snapshot saat booking dibuat. Pembayaran Menunggu/Ditolak tidak dihitung sebagai dibayar.",
+        left,
+        doc.y,
+        { width },
+      );
     doc.fillColor("black");
-    footer(doc, `${model.invoiceCode} — waktu dalam WIB (Asia/Jakarta)`);
+    footer(doc, `${model.kodeBooking} - waktu dalam WIB (Asia/Jakarta)`);
   });
 }
 

@@ -50,13 +50,13 @@ export async function provisionAdmin(
         firestore,
         tx,
         {
-          actorUid: null,
-          source: "SYSTEM",
-          resourceType: "user",
-          resourceId: uid,
-          action: "admin.provision",
-          before,
-          after: { role: "ADMIN", isActive: true },
+          aktorUid: null,
+          aktorRole: "system",
+          entitas: "user",
+          entitasId: uid,
+          aksi: "admin.provision",
+          sebelum: before,
+          sesudah: { role: "admin", aktif: true },
           correlationId,
         },
         input.now,
@@ -67,17 +67,16 @@ export async function provisionAdmin(
       tx.create(
         ref,
         userSchema.parse({
-          role: "ADMIN",
-          isActive: true,
-          name,
+          uid,
+          nama: name,
           email,
-          phone: null,
-          institution: null,
-          address: null,
-          nameLower: name.toLowerCase(),
-          emailLower: email.toLowerCase(),
-          createdAt: at,
-          updatedAt: at,
+          noHp: null,
+          instansi: null,
+          alamat: null,
+          role: "admin",
+          aktif: true,
+          dibuatPada: at,
+          diubahPada: at,
           version: 1,
         }),
       );
@@ -85,19 +84,19 @@ export async function provisionAdmin(
       return { uid, status: "created" };
     }
     const current = userSchema.parse(snapshot.data());
-    if (current.role === "ADMIN" && current.isActive)
+    if (current.role === "admin" && current.aktif)
       return { uid, status: "unchanged" };
     tx.set(
       ref,
       userSchema.parse({
         ...current,
-        role: "ADMIN",
-        isActive: true,
-        updatedAt: at,
+        role: "admin",
+        aktif: true,
+        diubahPada: at,
         version: current.version + 1,
       }),
     );
-    audit({ role: current.role, isActive: current.isActive });
+    audit({ role: current.role, aktif: current.aktif });
     return { uid, status: "promoted" };
   });
 }
