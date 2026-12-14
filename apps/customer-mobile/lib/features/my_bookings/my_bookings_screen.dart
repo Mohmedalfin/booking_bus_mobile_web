@@ -12,6 +12,7 @@ import 'booking_detail_screen.dart';
 const _filters = <(String label, String? status)>[
   ('Semua', null),
   ('Pending', 'Pending'),
+  ('DP Dibayar', 'DP Dibayar'),
   ('Lunas', 'Lunas'),
   ('Selesai', 'Selesai'),
   ('Dibatalkan', 'Dibatalkan'),

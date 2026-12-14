@@ -186,7 +186,12 @@ class _ActiveBookingCard extends StatelessWidget {
       future: AppScope.of(context).api.bookings(),
       builder: (context, snapshot) {
         final active = (snapshot.data?.items ?? const <Booking>[])
-            .where((b) => b.status == 'Pending' || b.status == 'Lunas')
+            .where(
+              (b) =>
+                  b.status == 'Pending' ||
+                  b.status == 'DP Dibayar' ||
+                  b.status == 'Lunas',
+            )
             .toList();
         if (active.isEmpty) return const SizedBox.shrink();
         final b = active.first;

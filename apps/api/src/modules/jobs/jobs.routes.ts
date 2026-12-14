@@ -9,22 +9,31 @@ import { expireBooking } from "../bookings/booking.service.js";
 
 const MAX_PER_RUN = 200;
 
-/** AC-07.4: membatalkan Pending yang melewati batas bayar dan tidak punya bukti menunggu. */
+/** AC-07.4/BR-PAY-11: membatalkan Pending (batas bayar) dan DP Dibayar (batas pelunasan) tanpa bukti menunggu. */
 export async function expirePending(
   firestore: Firestore,
   now: () => Date,
   correlationId: string,
 ) {
-  const due = await firestore
-    .collection(COLLECTIONS.bookings)
-    .where("status", "==", "Pending")
-    .where("batasBayar", "<=", now())
-    .limit(MAX_PER_RUN)
-    .get();
+  const bookings = firestore.collection(COLLECTIONS.bookings);
+  const [pending, dpDibayar] = await Promise.all([
+    bookings
+      .where("status", "==", "Pending")
+      .where("batasBayar", "<=", now())
+      .limit(MAX_PER_RUN)
+      .get(),
+    // BR-PAY-11: DP yang tidak dilunasi sampai batas pelunasan dibatalkan (DP hangus).
+    bookings
+      .where("status", "==", "DP Dibayar")
+      .where("batasPelunasan", "<=", now())
+      .limit(MAX_PER_RUN)
+      .get(),
+  ]);
+  const docs = [...pending.docs, ...dpDibayar.docs];
   let dibatalkan = 0;
   let dilewati = 0;
   let gagal = 0;
-  for (const doc of due.docs) {
+  for (const doc of docs) {
     try {
       const result = await expireBooking(firestore, now, doc.id, correlationId);
       if (result) dibatalkan += 1;
@@ -34,7 +43,7 @@ export async function expirePending(
       logger.error({ err: error, bookingId: doc.id }, "expirePending gagal");
     }
   }
-  return { diperiksa: due.size, dibatalkan, dilewati, gagal };
+  return { diperiksa: docs.length, dibatalkan, dilewati, gagal };
 }
 
 function secretMatches(provided: string, expected: string) {

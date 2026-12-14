@@ -32,8 +32,10 @@ class FirebaseAuthService implements AuthService {
   final FirebaseAuth _auth;
 
   static Future<FirebaseAuthService> initialize() async {
-    if (useFirebaseEmulator && !kDebugMode) {
-      throw StateError('Firebase emulator hanya untuk debug');
+    if (useFirebaseEmulator && kReleaseMode) {
+      throw StateError(
+        'Firebase emulator tidak boleh dipakai pada build release',
+      );
     }
     final app = await Firebase.initializeApp(
       name: useFirebaseEmulator ? 'mahendra-admin-emulator' : null,

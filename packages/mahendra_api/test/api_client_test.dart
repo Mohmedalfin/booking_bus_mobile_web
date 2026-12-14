@@ -274,6 +274,7 @@ void main() {
         expect(seen.url.path, '/api/v1/bookings/b1/payments');
         expect(seen, isA<http.MultipartRequest>());
         expect((seen as http.MultipartRequest).fields['metode'], 'Transfer');
+        expect((seen as http.MultipartRequest).fields['jenis'], 'Pelunasan');
         expect(payment.menunggu, isTrue);
         expect(payment.nominal, 44500000);
       },

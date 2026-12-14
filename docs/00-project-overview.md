@@ -31,8 +31,8 @@ Disetujui developer (sesi 14 Desember 2026), ringkas:
    akses klien selain yang diizinkan §03.
 3. **Harga**: `total = hargaPaket × jumlahPeserta + tarifPerhari × jumlahHari`.
    Tanpa biaya tambahan. Rincian disimpan sebagai snapshot.
-4. **Pembayaran**: satu kali bayar penuh sebagai default; `jenis` DP didukung oleh
-   skema tetapi tanpa persentase sampai PO memutuskan (DEC-R03).
+4. **Pembayaran**: DP 30% (dihitung server) atau bayar penuh; pelunasan paling lambat
+   H-7 sebelum berangkat. DP hanya ditawarkan bila berangkat ≥ 8 hari lagi.
 5. **Urutan booking**: kategori → paket → **tanggal** → bus yang tersedia → form →
    ringkasan → pembayaran.
 6. **Metode bayar** Transfer/QRIS/Cash hanya informasi tujuan bayar; customer
@@ -68,7 +68,7 @@ NF-01 Rules+App Check+throttling · NF-02 booking atomik · NF-03 satu fungsi ha
 
 ## 5. Di luar scope
 
-Payment gateway (Midtrans dll.), refund otomatis, DP persentase (sampai DEC-R03),
+Payment gateway (Midtrans dll.), refund otomatis, cicilan selain DP+pelunasan,
 notifikasi push/email, GPS tracking, multi-PO, tiket per kursi, promo/dynamic
 pricing, driver app, akuntansi penuh. Laporan pendapatan = rekap penerimaan
 terverifikasi, bukan laba.

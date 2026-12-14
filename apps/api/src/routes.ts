@@ -37,6 +37,9 @@ export interface ApiDependencies {
 const DEFAULT_BOOKING_CONFIG: BookingConfig = {
   maxRentalDays: 14,
   paymentDeadlineHours: 24,
+  enableDp: true,
+  dpPercent: 30,
+  pelunasanLeadDays: 7,
 };
 
 /** Memasang router tiap modul di /api/v1 (dipakai createApp.registerRoutes). */
@@ -53,7 +56,7 @@ export function registerApiRoutes(app: Express, deps: ApiDependencies) {
   const payments = createPaymentsRouters({
     firestore: deps.firestore,
     now,
-    config: deps.payments ?? { storage: null, enableDp: false },
+    config: deps.payments ?? { storage: null, enableDp: true },
   });
   const reports = createReportsRouters({ firestore: deps.firestore, now });
   const verify = authenticate(deps.auth);

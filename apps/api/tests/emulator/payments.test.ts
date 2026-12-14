@@ -36,7 +36,7 @@ beforeAll(async () => {
   db = openTestDatabase();
   storage = createMemoryProofStorage();
   app = createTestApp(db, undefined, () => clock, undefined, {
-    payments: { storage, enableDp: false },
+    payments: { storage, enableDp: true },
     jobSecret: JOB_SECRET,
   });
   const a = await signUp();
@@ -171,7 +171,7 @@ describe("AC-06 pembayaran", () => {
     ).toBe(200);
   });
 
-  it("validasi unggah: tipe/ukuran/metode/jenis, booking orang lain, DP nonaktif", async () => {
+  it("validasi unggah: tipe/ukuran/metode/jenis, booking orang lain, DP tanpa nominal klien", async () => {
     const b = await newBooking();
     expect(
       (

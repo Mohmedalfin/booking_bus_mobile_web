@@ -53,7 +53,7 @@ const _user = SessionUser(uid: 'u1', email: 'budi@test.id');
 }
 
 Future<void> _toReview(WidgetTester tester) async {
-  tester.view.physicalSize = const Size(800, 1600);
+  tester.view.physicalSize = const Size(2400, 4800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.tap(find.text('Study Tour'));
@@ -310,4 +310,111 @@ void main() {
     expect(find.text('Bayar sekarang'), findsNothing);
     expect(find.textContaining('Terverifikasi'), findsWidgets);
   });
+
+  // Skema DP (BR-PAY-09..11): total 7.000.000 → DP 30% = 2.100.000; nominal dari server.
+  const dp = 2100000;
+  const batasLunas = '2026-12-18T16:59:59.999Z';
+
+  Future<void> openDetail(
+    WidgetTester tester,
+    Map<String, dynamic> booking,
+    List<Map<String, dynamic>> payments,
+  ) async {
+    final api = fakeApi((r) => _api(r, booking: booking, payments: payments));
+    await tester.pumpWidget(
+      testApp(
+        auth: FakeAuth(user: _user),
+        api: api,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pesanan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('MB-261214-ABCDEF'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'Pending dengan DP: pilih skema DP atau Lunas, nominal dari server',
+    (tester) async {
+      tester.view.physicalSize = const Size(2400, 4800);
+      addTearDown(tester.view.reset);
+      await openDetail(
+        tester,
+        bookingJson(nominalDp: dp, batasPelunasan: batasLunas),
+        const [],
+      );
+      await tester.tap(find.text('Bayar sekarang'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Skema pembayaran'), findsOneWidget);
+      // DP terpilih lebih dulu: nominal = DP, sisa dan batas pelunasan diinformasikan.
+      expect(find.text('Rp2.100.000'), findsWidgets);
+      expect(find.textContaining('Sisa Rp4.900.000'), findsOneWidget);
+      expect(find.textContaining('18 Des 2026'), findsWidgets);
+
+      await tester.tap(find.textContaining('Bayar Lunas'));
+      await tester.pumpAndSettle();
+      expect(find.text('Rp7.000.000'), findsWidgets);
+    },
+  );
+
+  testWidgets('Pending tanpa DP (berangkat mendadak): hanya bayar lunas', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2400, 4800);
+    addTearDown(tester.view.reset);
+    await openDetail(tester, bookingJson(), const []);
+    await tester.tap(find.text('Bayar sekarang'));
+    await tester.pumpAndSettle();
+    expect(find.text('Skema pembayaran'), findsNothing);
+    expect(find.text('Rp7.000.000'), findsWidgets);
+  });
+
+  testWidgets(
+    'DP Dibayar: sisa dilunasi sebelum batas, tidak ada batalkan sendiri',
+    (tester) async {
+      tester.view.physicalSize = const Size(2400, 4800);
+      addTearDown(tester.view.reset);
+      await openDetail(
+        tester,
+        bookingJson(
+          status: 'DP Dibayar',
+          dibayar: dp,
+          nominalDp: dp,
+          batasPelunasan: batasLunas,
+        ),
+        [paymentJson(status: 'Diterima', jenis: 'DP')],
+      );
+      expect(find.text('DP Dibayar'), findsWidgets);
+      expect(find.textContaining('Lunasi sebelum 18 Des 2026'), findsWidgets);
+      expect(find.textContaining('Bukti DP Transfer'), findsWidgets);
+      expect(find.text('Batalkan pesanan'), findsNothing);
+
+      await tester.tap(find.text('Bayar pelunasan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pelunasan'), findsWidgets);
+      expect(find.text('Rp4.900.000'), findsWidgets);
+      expect(find.text('Skema pembayaran'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Dibatalkan: DP hangus dijelaskan; batal oleh PO dikembalikan manual',
+    (tester) async {
+      tester.view.physicalSize = const Size(2400, 4800);
+      addTearDown(tester.view.reset);
+      await openDetail(
+        tester,
+        bookingJson(
+          status: 'Dibatalkan',
+          dibayar: dp,
+          danaPembatalan: 'HANGUS',
+          alasanBatal: 'Melewati batas pelunasan',
+        ),
+        [paymentJson(status: 'Diterima', jenis: 'DP')],
+      );
+      expect(find.textContaining('tidak dikembalikan'), findsWidgets);
+    },
+  );
 }

@@ -34,6 +34,9 @@ const app = createApp({
       booking: {
         maxRentalDays: env.MAX_RENTAL_DAYS,
         paymentDeadlineHours: env.PAYMENT_DEADLINE_HOURS,
+        enableDp: env.ENABLE_DP,
+        dpPercent: env.DP_PERCENT,
+        pelunasanLeadDays: env.FULL_PAYMENT_LEAD_DAYS,
       },
     }),
 });

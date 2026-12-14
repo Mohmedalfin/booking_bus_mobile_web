@@ -53,7 +53,8 @@ const detailOf = async (A) => {
     await btn(C, 'Lanjut ke Ringkasan').click();
     await expectText(C, /Ringkasan Booking/);
     await btn(C, 'Lanjut Pembayaran').click();
-    await expectText(C, /Total Pembayaran/);
+    await expectText(C, /Skema pembayaran/);
+    await btn(C, /^Bayar Lunas/).click();
     await btn(C, /^Transfer Bank/).first().click();
     await btn(C, 'Bayar', { exact: true }).click();
     await expectText(C, /Unggah bukti pembayaran/);
@@ -82,7 +83,8 @@ const detailOf = async (A) => {
 
   await r.tc('TC-A04', 'Unggah ulang lalu admin menyetujui → booking Lunas di kedua sisi', async () => {
     await btn(C, 'Unggah ulang bukti').click();
-    await expectText(C, /Total Pembayaran/);
+    await expectText(C, /Skema pembayaran/);
+    await btn(C, /^Bayar Lunas/).click();
     await btn(C, /^Transfer Bank/).first().click();
     await btn(C, 'Bayar', { exact: true }).click();
     await upload(C, 'bukti-transfer.png');
@@ -146,6 +148,8 @@ const detailOf = async (A) => {
     await nav(A, 'Booking');
     await row(A, /Budi Santoso/).click();
     await btn(A, 'Batalkan', { exact: true }).click();
+    await expectText(A, /dikembalikan ke customer/);
+    await btn(A, 'Lanjutkan').click();
     await fill(A, 'Alasan pembatalan (wajib)', 'Armada rusak mendadak');
     await btn(A, 'Kirim').click();
     await expectText(A, /Alasan batal/);
@@ -197,6 +201,69 @@ const detailOf = async (A) => {
     await expectText(A, /Administrator/);
     return 'ok';
   }, A, true);
+
+  await r.tc('TC-A13', 'Skema DP: customer bayar DP 30% → admin menyetujui → booking DP Dibayar', async () => {
+    await C.getByRole('tab', { name: 'Beranda' }).click().catch(() => {});
+    await toBusList(C, 'Study Tour', 'Study Tour Bandung - Jogja', 28, 40);
+    await btn(C, 'Cek Bus Tersedia').click();
+    await expectText(C, /Paket dipilih/); await C.waitForTimeout(800);
+    await pickBusFor40(C);
+    await fill(C, 'Lokasi penjemputan', 'SMA Negeri 1 Semarang');
+    await btn(C, 'Lanjut ke Ringkasan').click();
+    await expectText(C, /Ringkasan Booking/);
+    await btn(C, 'Lanjut Pembayaran').click();
+    const pay = await expectText(C, /Skema pembayaran/);
+    if (!/Rp21\.750\.000/.test(pay)) throw new Error('nominal DP bukan 30%');
+    await btn(C, /^Transfer Bank/).first().click();
+    await btn(C, 'Bayar', { exact: true }).click();
+    await upload(C, 'bukti-transfer.png');
+    await btn(C, 'Kirim bukti').click();
+    await expectText(C, /Booking Berhasil/, 15000);
+
+    await nav(A, 'Dashboard'); await nav(A, 'Verifikasi Pembayaran');
+    await row(A, /Budi Santoso/).click();
+    const d = await expectText(A, /Nominal bukti/);
+    if (!/Jenis: DP|Jenis\s*DP/.test(d) && !/DP/.test(d)) throw new Error('jenis DP tidak tampil');
+    if (!/Rp21\.750\.000/.test(d)) throw new Error('nominal bukti salah');
+    await btn(A, 'Setujui', { exact: true }).click();
+    await expectText(A, /menjadi DP Dibayar/);
+    await btn(A, 'Setujui', { exact: true }).last().click();
+    await expectText(A, /Tidak ada bukti pada filter ini/);
+
+    await btn(C, 'Kembali ke Home').click();
+    await detailOf(C);
+    const cd = await expectText(C, /DP Dibayar/);
+    if (!/Lunasi sebelum 21 Des 2026/.test(cd)) throw new Error('batas pelunasan tidak tampil: ' + cd.slice(0, 300));
+    if (!/Terbayar Rp21\.750\.000/.test(cd)) throw new Error('terbayar salah');
+    if ((await btn(C, 'Batalkan pesanan').count()) !== 0) throw new Error('customer masih bisa membatalkan setelah DP');
+    await expectText(C, /Bayar pelunasan/);
+    return 'DP Rp21.750.000 disetujui; batas pelunasan 21 Des 2026';
+  }, C, true);
+
+  await r.tc('TC-A14', 'Pelunasan sisa tagihan → admin menyetujui → Lunas', async () => {
+    await btn(C, 'Bayar pelunasan').click();
+    const pay = await expectText(C, /Rp50\.750\.000/);
+    if (/Skema pembayaran/.test(pay)) throw new Error('skema DP tidak boleh muncul lagi');
+    await btn(C, /^Transfer Bank/).first().click();
+    await btn(C, 'Bayar', { exact: true }).click();
+    await upload(C, 'bukti-transfer.png');
+    await btn(C, 'Kirim bukti').click();
+    await expectText(C, /Booking Berhasil/, 15000);
+
+    await nav(A, 'Dashboard'); await nav(A, 'Verifikasi Pembayaran');
+    await row(A, /Budi Santoso/).click();
+    await expectText(A, /Sisa tagihan/);
+    await btn(A, 'Setujui', { exact: true }).click();
+    await expectText(A, /menjadi Lunas/);
+    await btn(A, 'Setujui', { exact: true }).last().click();
+    await expectText(A, /Tidak ada bukti pada filter ini/);
+
+    await btn(C, 'Kembali ke Home').click();
+    await detailOf(C);
+    const cd = await expectText(C, /Lunas/);
+    if (!/Terbayar Rp72\.500\.000/.test(cd)) throw new Error('terbayar bukan total');
+    return 'Lunas Rp72.500.000';
+  }, C, true);
 
   await b.close();
 })();

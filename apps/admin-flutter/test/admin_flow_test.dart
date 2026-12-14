@@ -10,12 +10,14 @@ Reply? _api(
   http.Request r, {
   String bookingStatus = 'Pending',
   List<http.Request>? log,
+  Map<String, dynamic>? booking,
+  Map<String, dynamic>? payment,
 }) {
   final path = r.url.path;
   if (path.endsWith('/me')) return ok(profileJson());
   if (path.endsWith('/admin/dashboard')) return ok(dashboardJson());
   if (path.endsWith('/admin/payments') && r.method == 'GET') {
-    return ok([paymentJson()]);
+    return ok([payment ?? paymentJson()]);
   }
   if (path.endsWith('/admin/payments/pay1/proof')) {
     return binary([0x25, 0x50, 0x44, 0x46], 'application/pdf');
@@ -23,10 +25,15 @@ Reply? _api(
   if (path.endsWith('/approve') || path.endsWith('/reject')) {
     return ok(paymentJson(status: 'Diterima'));
   }
-  if (path.endsWith('/admin/bookings/b1')) {
-    return ok(bookingJson(status: bookingStatus));
+  if (path.endsWith('/admin/bookings/b1/payments')) {
+    return ok([payment ?? paymentJson(status: 'Diterima')]);
   }
-  if (path.endsWith('/admin/bookings')) return ok([bookingJson()]);
+  if (path.endsWith('/admin/bookings/b1')) {
+    return ok(booking ?? bookingJson(status: bookingStatus));
+  }
+  if (path.endsWith('/admin/bookings')) {
+    return ok([booking ?? bookingJson()]);
+  }
   if (path.endsWith('/admin/buses') && r.method == 'GET') {
     return ok([busJson()]);
   }
@@ -198,6 +205,81 @@ void main() {
       expect(body['kapasitas'], 40);
       expect(body['tarifPerhari'], 2000000);
       expect(body['fasilitas'], ['AC', 'Toilet']);
+    },
+  );
+
+  // Skema DP: total 7.000.000 → DP 30% = 2.100.000.
+  testWidgets('antrean verifikasi menandai DP; setujui DP menjadi DP Dibayar', (
+    tester,
+  ) async {
+    await _bigScreen(tester);
+    final log = <http.Request>[];
+    await tester.pumpWidget(
+      testApp(
+        auth: FakeAuth(user: adminUser),
+        api: fakeApi(
+          (r) => _api(
+            r,
+            log: log,
+            booking: bookingJson(nominalDp: 2100000),
+            payment: paymentJson(jenis: 'DP', nominal: 2100000),
+          ),
+          log: log,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Verifikasi Pembayaran'));
+    await tester.pumpAndSettle();
+    expect(find.text('Jenis'), findsOneWidget);
+    expect(find.text('DP'), findsWidgets);
+    await tester.tap(find.text('BK-ABC123'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Setujui'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('menjadi DP Dibayar'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Setujui').last);
+    await tester.pumpAndSettle();
+    expect(
+      log.any((r) => r.method == 'POST' && r.url.path.endsWith('/approve')),
+      isTrue,
+    );
+  });
+
+  testWidgets(
+    'detail DP Dibayar: batas pelunasan, batal tersedia, selesai tidak',
+    (tester) async {
+      await _bigScreen(tester);
+      tester.view.physicalSize = const Size(1440, 2400);
+      await tester.pumpWidget(
+        testApp(
+          auth: FakeAuth(user: adminUser),
+          api: fakeApi(
+            (r) => _api(
+              r,
+              booking: bookingJson(
+                status: 'DP Dibayar',
+                dibayar: 2100000,
+                nominalDp: 2100000,
+                batasPelunasan: '2026-12-18T16:59:59.999Z',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Booking'));
+      await tester.pumpAndSettle();
+      expect(find.text('DP Dibayar'), findsWidgets);
+      await tester.tap(find.text('BK-ABC123'));
+      await tester.pumpAndSettle();
+      expect(find.text('Batas pelunasan'), findsOneWidget);
+      expect(find.text('18 Des 2026'), findsOneWidget);
+      expect(find.text('Rp4.900.000'), findsWidgets);
+      expect(find.text('Tandai Selesai'), findsNothing);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Batalkan'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('dikembalikan ke customer'), findsOneWidget);
     },
   );
 }

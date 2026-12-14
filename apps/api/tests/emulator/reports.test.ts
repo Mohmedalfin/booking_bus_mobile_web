@@ -31,7 +31,7 @@ let paid: { bookingId: string; total: number; kode: string };
 beforeAll(async () => {
   db = openTestDatabase();
   app = createTestApp(db, undefined, () => clock, undefined, {
-    payments: { storage: createMemoryProofStorage(), enableDp: false },
+    payments: { storage: createMemoryProofStorage(), enableDp: true },
   });
   const a = await signUp();
   await makeAdmin(db, a.uid, a.email);

@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { dateOnly, type BookingDoc } from "../../db/schemas/index.js";
+import {
+  bookingStatusSchema,
+  dateOnly,
+  type BookingDoc,
+} from "../../db/schemas/index.js";
 
 const optionalText = (max: number) =>
   z
@@ -47,7 +51,7 @@ export const cancelSchema = z.strictObject({
 });
 
 export const bookingListQuerySchema = z.strictObject({
-  status: z.enum(["Pending", "Lunas", "Selesai", "Dibatalkan"]).optional(),
+  status: bookingStatusSchema.optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
   cursor: z.string().max(500).optional(),
 });
@@ -70,6 +74,15 @@ export const toBookingDto = (id: string, doc: BookingDoc) => ({
   totalDibayar: doc.totalDibayar,
   sisaTagihan: Math.max(0, doc.totalHarga - doc.totalDibayar),
   status: doc.status,
+  nominalDp: doc.nominalDp,
+  batasPelunasan: doc.batasPelunasan?.toDate().toISOString() ?? null,
+  /** Nasib dana saat dibatalkan: admin/PO membatalkan → dikembalikan manual; selain itu hangus (DEC-R06). */
+  danaPembatalan:
+    doc.status === "Dibatalkan" && doc.totalDibayar > 0
+      ? doc.dibatalkanOleh === "admin"
+        ? "DIKEMBALIKAN_MANUAL"
+        : "HANGUS"
+      : null,
   batasBayar: doc.batasBayar.toDate().toISOString(),
   alasanBatal: doc.alasanBatal,
   dibatalkanOleh: doc.dibatalkanOleh,

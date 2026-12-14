@@ -54,7 +54,18 @@ class _BookingDetailDialogState extends State<_BookingDetailDialog> {
     }
   }
 
-  Future<void> _cancel() async {
+  Future<void> _cancel(Booking b) async {
+    if (b.totalDibayar > 0) {
+      // DEC-R06: pembatalan oleh PO berarti dana dikembalikan; prosesnya manual di luar sistem.
+      final ok = await confirm(
+        context,
+        title: 'Pembayaran sudah masuk',
+        message:
+            'Sudah terbayar ${formatRupiah(b.totalDibayar)}. Pembatalan oleh PO berarti dana dikembalikan ke customer (proses manual di luar sistem). Lanjutkan?',
+        action: 'Lanjutkan',
+      );
+      if (!ok || !mounted) return;
+    }
     final reason = await askText(
       context,
       title: 'Batalkan booking',
@@ -173,6 +184,21 @@ class _BookingDetailDialogState extends State<_BookingDetailDialog> {
                               'Batas bayar',
                               formatDateTime(b.batasBayar),
                             ),
+                          if (b.nominalDp != null)
+                            InfoRow('DP (30%)', formatRupiah(b.nominalDp!)),
+                          if (b.status == 'DP Dibayar' &&
+                              b.batasPelunasan != null)
+                            InfoRow(
+                              'Batas pelunasan',
+                              formatDate(b.batasPelunasan!),
+                            ),
+                          if (b.danaPembatalan != null)
+                            InfoRow(
+                              'Dana',
+                              b.danaPembatalan == 'HANGUS'
+                                  ? 'Hangus (tidak dikembalikan)'
+                                  : 'Dikembalikan ke customer (proses manual)',
+                            ),
                         ]),
                         _Section('Pembayaran', [
                           if (data.$2.isEmpty)
@@ -184,7 +210,7 @@ class _BookingDetailDialogState extends State<_BookingDetailDialog> {
                             ListTile(
                               contentPadding: EdgeInsets.zero,
                               title: Text(
-                                '${p.metode} · ${formatRupiah(p.nominal)}',
+                                '${p.jenis == 'DP' ? 'DP' : 'Pelunasan'} · ${p.metode} · ${formatRupiah(p.nominal)}',
                               ),
                               subtitle: Text(
                                 '${formatDateTime(p.dibuatPada)}${p.catatanAdmin == null ? '' : '\nCatatan: ${p.catatanAdmin}'}',
@@ -231,9 +257,11 @@ class _BookingDetailDialogState extends State<_BookingDetailDialog> {
                           label: const Text('Invoice PDF'),
                         ),
                         const Spacer(),
-                        if (b.status == 'Pending' || b.status == 'Lunas')
+                        if (b.status == 'Pending' ||
+                            b.status == 'DP Dibayar' ||
+                            b.status == 'Lunas')
                           OutlinedButton(
-                            onPressed: _busy ? null : _cancel,
+                            onPressed: _busy ? null : () => _cancel(b),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: AppColors.danger,
                               side: const BorderSide(color: AppColors.danger),

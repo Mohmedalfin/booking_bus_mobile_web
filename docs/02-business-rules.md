@@ -31,33 +31,39 @@ Versi 1.0.0-draft · 14 Desember 2026. Pemilik kontrak harga, status, jadwal, pe
 
 ## 4. Status booking (BR-STS)
 
-Status: `Pending`, `Lunas`, `Selesai`, `Dibatalkan`.
+Status: `Pending`, `DP Dibayar`, `Lunas`, `Selesai`, `Dibatalkan`.
 
 | Dari | Ke | Pemicu | Aktor | Syarat |
 | ---- | -- | ------ | ----- | ------ |
 | (baru) | Pending | Konfirmasi booking | Customer | BR-SCH-03 lolos |
+| Pending | DP Dibayar | Verifikasi payment `Diterima` jenis DP | Admin | `0 < totalDibayar < totalHarga`; `batasPelunasan` diisi |
 | Pending | Lunas | Verifikasi payment `Diterima` | Admin | `totalDibayar ≥ totalHarga` |
+| DP Dibayar | Lunas | Verifikasi payment Pelunasan `Diterima` | Admin | `totalDibayar ≥ totalHarga` |
+| DP Dibayar | Dibatalkan | Batal | Admin / Penjadwal | Penjadwal: lewat `batasPelunasan` dan tidak ada payment `Menunggu`; alasan wajib |
 | Pending | Dibatalkan | Batal | Customer pemilik / Admin / Penjadwal | Penjadwal: lewat `batasBayar` dan tidak ada payment `Menunggu` |
 | Lunas | Selesai | Tandai selesai | Admin | Hari ini (WIB) > `tanggalPulang` |
 | Lunas | Dibatalkan | Batal | Admin | Alasan wajib |
 
 - **BR-STS-01** Transisi lain ditolak 409 `INVALID_TRANSITION`. `Selesai` dan `Dibatalkan` terminal.
 - **BR-STS-02** Transisi dilakukan dalam transaksi bersama update `busDays` dan penulisan audit.
-- **BR-STS-03** Customer tidak dapat membatalkan booking `Lunas` (hubungi admin).
+- **BR-STS-03** Customer tidak dapat membatalkan booking `DP Dibayar` maupun `Lunas` (hubungi admin). Pembatalan oleh admin pada booking yang sudah ada pembayaran wajib beralasan.
 - **BR-STS-04** `batasBayar = dibuat + PAYMENT_DEADLINE_HOURS` (DEC-R05, default 24).
 - **BR-STS-05** Race: verifikasi dan pembatalan pada booking sama dijalankan dalam transaksi; pemenang ditentukan status terbaca; yang kalah menerima 409.
 
 ## 5. Pembayaran (BR-PAY)
 
 - **BR-PAY-01** Payment: `jenis` ∈ {`Pelunasan`, `DP`}, `metode` ∈ {`Transfer`, `QRIS`}, `status` ∈ {`Menunggu`, `Diterima`, `Ditolak`}.
-- **BR-PAY-02** Default MVP: customer membayar `nominal = sisa tagihan` (`totalHarga − totalDibayar`), `jenis=Pelunasan`. `jenis=DP` dinonaktifkan sampai DEC-R03 (flag `ENABLE_DP`, default false).
-- **BR-PAY-03** Hanya customer pemilik yang mengunggah bukti, hanya untuk booking `Pending`. Maksimal satu payment `Menunggu` per booking (dijamin penunjuk `pembayaranMenungguId` pada booking, diubah dalam transaksi).
+- **BR-PAY-02** Nominal selalu dihitung server, klien tidak mengirim nominal: `jenis=DP` → `nominalDp`; `jenis=Pelunasan` → sisa tagihan (`totalHarga − totalDibayar`). Flag `ENABLE_DP` (default true) mematikan DP bila false.
+- **BR-PAY-03** Hanya customer pemilik yang mengunggah bukti, hanya untuk booking `Pending` (DP atau lunas) dan `DP Dibayar` (pelunasan; ditolak 409 setelah `batasPelunasan`). Maksimal satu payment `Menunggu` per booking (dijamin penunjuk `pembayaranMenungguId` pada booking, diubah dalam transaksi).
 - **BR-PAY-04** Bukti: jpg/png/pdf ≤ 5 MB, divalidasi tipe isi, disimpan di Storage path `payments/{bookingId}/{paymentId}-{acak}.{ext}`; hanya server menulis; bukti dialirkan lewat API (`GET /payments/:id/proof`, hanya pemilik/admin, `nosniff`, tanpa URL publik).
 - **BR-PAY-05** Admin `Diterima`: `totalDibayar += nominal` dan evaluasi BR-STS dalam satu transaksi; payment yang sudah diputuskan tidak dapat diputuskan lagi (idempoten, 409).
 - **BR-PAY-06** Admin `Ditolak`: catatan wajib 3..500 karakter; booking tetap `Pending`; customer dapat upload ulang selama belum `Dibatalkan`.
 - **BR-PAY-07** Booking `Dibatalkan` tidak menerima payment baru. Payment `Menunggu` yang diputuskan setelah booking `Dibatalkan` ditolak 409; admin menangani manual dan mencatat di audit (pembayaran terlambat tidak menghidupkan booking).
 - **BR-PAY-08** Info tujuan bayar (rekening transfer, gambar QRIS, keterangan Cash) dikelola admin di pengaturan. Cash hanya tampilan, tanpa alur pembayaran di MVP.
-- **BR-PAY-09** Refund tidak diproses sistem (DEC-R06); pembatalan `Lunas` mencatat `alasan` dan jumlah `totalDibayar` untuk penanganan manual.
+- **BR-PAY-09** (DEC-R03) `nominalDp = min(total, ceil(total × DP_PERCENT / 100))`, default 30%, disimpan pada booking saat dibuat. Satu DP per booking; DP kedua atau DP pada status selain `Pending` ditolak 409.
+- **BR-PAY-10** DP hanya ditawarkan bila `tanggalBerangkat ≥ hari ini + FULL_PAYMENT_LEAD_DAYS + 1` (default 7, jadi berangkat ≥ 8 hari lagi). Selain itu `nominalDp = null` dan customer wajib bayar penuh (DP ditolak 422). `batasPelunasan` = akhir hari (WIB) `tanggalBerangkat − 7 hari`.
+- **BR-PAY-11** DP diterima → `DP Dibayar`, bus tetap terkunci. `batasBayar` DP tetap 24 jam (DEC-R05); setelah DP diterima `batasPelunasan = max(rencana, waktu verifikasi + 24 jam)` agar customer sempat melunasi. Booking `DP Dibayar` yang lewat `batasPelunasan` tanpa payment `Menunggu` dibatalkan sistem lewat job kedaluwarsa dan DP hangus.
+- **BR-PAY-12** (DEC-R06) Refund tidak diproses sistem. `danaPembatalan` pada DTO: `HANGUS` bila pembatalan oleh customer/sistem (kedaluwarsa); `DIKEMBALIKAN_MANUAL` bila admin/PO membatalkan; admin diminta konfirmasi dan alasan, `totalDibayar` dicatat di audit untuk penanganan manual.
 
 ## 6. Audit (BR-AUD)
 
@@ -87,5 +93,5 @@ Status: `Pending`, `Lunas`, `Selesai`, `Dibatalkan`.
 
 ## 10. Keputusan terbuka (perlu PO)
 
-DEC-R03 persentase DP · DEC-R05 batas bayar · DEC-R06 refund. Nilai default di atas hanya
+DEC-R05 batas bayar (DEC-R03 DP dan DEC-R06 refund sudah diputuskan, lihat 01 §5). Nilai default di atas hanya
 parameter konfigurasi sementara, bukan kebijakan PO.

@@ -59,8 +59,9 @@ class _PaymentReviewDialogState extends State<_PaymentReviewDialog> {
     final ok = await confirm(
       context,
       title: 'Setujui pembayaran?',
-      message:
-          'Nominal ${formatRupiah(widget.payment.nominal)} untuk ${widget.kodeBooking} akan dicatat dan booking menjadi Lunas.',
+      message: widget.payment.jenis == 'DP'
+          ? 'DP ${formatRupiah(widget.payment.nominal)} untuk ${widget.kodeBooking} akan dicatat dan booking menjadi DP Dibayar (bus terkunci sampai pelunasan).'
+          : 'Nominal ${formatRupiah(widget.payment.nominal)} untuk ${widget.kodeBooking} akan dicatat dan booking menjadi Lunas.',
       action: 'Setujui',
     );
     if (!ok || !mounted) return;
@@ -133,6 +134,7 @@ class _PaymentReviewDialogState extends State<_PaymentReviewDialog> {
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     children: [
                       InfoRow('Customer', widget.namaCustomer),
+                      InfoRow('Jenis', p.jenis == 'DP' ? 'DP' : 'Pelunasan'),
                       InfoRow('Metode', p.metode),
                       InfoRow(
                         'Nominal bukti',
@@ -182,7 +184,10 @@ class _PaymentReviewDialogState extends State<_PaymentReviewDialog> {
                         ),
                         const SizedBox(width: 12),
                         FilledButton(
-                          onPressed: (_busy || booking.status != 'Pending')
+                          onPressed:
+                              (_busy ||
+                                  (booking.status != 'Pending' &&
+                                      booking.status != 'DP Dibayar'))
                               ? null
                               : () => _approve(data.$1),
                           child: const Text('Setujui'),

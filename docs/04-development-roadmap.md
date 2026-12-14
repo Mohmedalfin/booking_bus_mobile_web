@@ -53,7 +53,8 @@ tidak ada rahasia dalam diff; dokumen pemilik diperbarui bila kontrak berubah; c
 | R3 | backend PASS, klien NOT_RUN | Lihat §8 |
 | R4 | PASS (customer) | lihat §9 |
 | R5 | PASS (admin Flutter Web) | lihat §10 |
-| R5–R7 | NOT_RUN | — |
+| DP | PASS (backend + customer + admin) | lihat §11 |
+| R6–R7 | NOT_RUN | — |
 
 Keputusan terbuka untuk PO: DEC-R03 (DP), DEC-R05 (batas bayar), DEC-R06 (refund) — lihat 01 §5.
 
@@ -107,3 +108,10 @@ Keputusan terbuka untuk PO: DEC-R03 (DP), DEC-R05 (batas bayar), DEC-R06 (refund
 - Tampilnya info pembayaran di layar customer belum diuji black-box (hanya tersimpan).
 - Android build belum dijalankan (R6).
 
+## 11. Catatan skema DP (14 Des 2026)
+
+- **Cakupan:** DEC-R03/R06 diputuskan: DP 30% server-side, pelunasan paling lambat akhir hari H-7 (WIB), DP hanya bila berangkat ≥ 8 hari lagi; status baru `DP Dibayar`; DP hangus bila tidak dilunasi/dibatalkan customer, dikembalikan manual bila PO membatalkan (BR-PAY-02, 09–12, BR-STS).
+- **Backend:** `domain/dp.ts`, field `nominalDp`/`batasPelunasan`/`danaPembatalan`, transisi `verifikasi-dp`, upload tanpa `nominal`, job kedaluwarsa dua tahap, kapasitas katalog menghitung `DP Dibayar`. Env `ENABLE_DP`, `DP_PERCENT`, `FULL_PAYMENT_LEAD_DAYS`.
+- **Customer/Admin:** pilihan skema DP/Lunas, nominal & batas pelunasan, bayar pelunasan, tanpa tombol batal setelah DP; admin: kartu/filter DP Dibayar, jenis pembayaran di antrean & review, konfirmasi pengembalian manual saat batal.
+- **Verifikasi:** emulator API 69 tes PASS (12 tes DP); Flutter customer 14, admin 8 PASS; black-box TC-C01–C08 dan TC-A01–A14 PASS.
+- **Batas:** kedaluwarsa otomatis hanya lewat endpoint job (tidak ada lazy-expire saat dibuka); penjadwalan nyata butuh Cloud Scheduler (R7). Indeks `batasPelunasan` belum di-deploy. DEC-R05 (24 jam) masih sementara.

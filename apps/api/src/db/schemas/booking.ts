@@ -3,6 +3,7 @@ import { dateOnly, rupiah, timestamp } from "./common.js";
 
 export const BOOKING_STATUS = [
   "Pending",
+  "DP Dibayar",
   "Lunas",
   "Selesai",
   "Dibatalkan",
@@ -39,6 +40,10 @@ export const bookingSchema = z.strictObject({
   rincianHarga: rincianHargaSchema,
   totalHarga: rupiah,
   totalDibayar: rupiah,
+  /** Nominal DP hitungan server saat booking dibuat; null = DP tidak ditawarkan (wajib lunas). */
+  nominalDp: rupiah.nullable().default(null),
+  /** Batas pelunasan (akhir hari H-n WIB); null bila DP tidak ditawarkan. */
+  batasPelunasan: timestamp.nullable().default(null),
   /** ID payment berstatus Menunggu (maks. satu, BR-PAY-03); null bila tidak ada. */
   pembayaranMenungguId: z.string().nullable(),
   status: bookingStatusSchema,
