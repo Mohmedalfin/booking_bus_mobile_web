@@ -42,6 +42,26 @@ cd apps\admin-flutter;   flutter pub get; cd ..\..
 
 Konfigurasi API memakai variabel lingkungan (contoh di `apps/api/.env.example`, hanya placeholder). Untuk emulator, nilai default di bawah sudah cukup; tidak perlu membuat file `.env`.
 
+## 3b. Git Bash / Linux / macOS (alternatif PowerShell) dan file `.env`
+
+Perintah `$env:X="y"` hanya jalan di **PowerShell**. Di **Git Bash** (prompt `MINGW64`), Linux, dan macOS, cara termudah yang berlaku untuk semua terminal: salin file contoh menjadi `.env` (sudah berisi nilai emulator yang benar, dibaca otomatis oleh API dan skrip seed). File `.env` tidak ikut commit.
+
+```bash
+cp apps/api/.env.example apps/api/.env
+```
+
+Setelah itu **tidak perlu** mengatur variabel lingkungan satu per satu; di Terminal 2 dan 3 cukup menjalankan perintah `npm` saja. Akun admin di Git Bash dibuat dengan curl:
+
+```bash
+curl -s -X POST "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=x" \
+  -H "content-type: application/json" \
+  -d '{"email":"admin.uji@example.test","password":"UjiAdmin#2026"}'
+npm run seed:demo -w @mahendra/api
+npm run provision:admin -w @mahendra/api -- --email admin.uji@example.test
+```
+
+Tulis perintah persis (jangan ada karakter tambahan di akhir email, mis. `~`) dan jangan menempel teks dengan `[200~` di depannya.
+
 ## 4. Menjalankan (4 terminal)
 
 ### Terminal 1 — Emulator
@@ -199,6 +219,7 @@ Tekan `Ctrl+C` di setiap terminal. Menyalakan ulang emulator = data kosong; ulan
 | Pilihan paket kosong | Seed belum dijalankan setelah emulator dinyalakan ulang (Terminal 2) |
 | Login admin: "akses ditolak" | `provision:admin` belum dijalankan setelah akun dibuat |
 | Customer web gagal memanggil API / CORS | Origin klien belum ada di `CORS_ORIGINS`; pakai `localhost` atau `127.0.0.1` konsisten dengan yang tercantum |
+| Profil customer gagal dimuat setelah emulator restart | Browser masih menyimpan sesi, tetapi akun Auth/profil emulator sudah hilang. Respons `GET /me` 401 mengeluarkan sesi dan kembali ke login; daftar ulang akun lokal dan lengkapi profil. Akun admin harus dibuat dan diprovision ulang. Error koneksi tetap menyediakan `Coba lagi` dan `Keluar`. |
 | API menolak start: "Emulator requires a demo project…" | `FIREBASE_PROJECT_ID` bukan `demo-*`, atau `NODE_ENV=production` |
 | `SocketException errno 1225` | Gunakan `-d web-server` (bukan `-d chrome`) atau build statis |
 | Bukti bayar hilang setelah API restart | Normal di emulator (disimpan di memori); unggah ulang |
