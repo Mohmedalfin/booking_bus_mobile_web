@@ -39,16 +39,21 @@ class _ProfileGateState extends State<_ProfileGate> {
   late Future<Profile?> _profile = _load();
 
   Future<Profile?> _load() async {
+    final scope = AppScope.of(context);
     try {
-      return await AppScope.of(context).api.me();
+      return await scope.api.me();
     } on ApiException catch (e) {
       if (e.code == 'PROFILE_NOT_PROVISIONED') return null;
+      // Auth emulator dapat direset sementara browser masih menyimpan sesi lama.
+      if (e.isUnauthenticated) await scope.auth.signOut();
       rethrow;
     }
   }
 
   void _retry() {
     final next = _load();
+    // FutureBuilder baru berlangganan saat rebuild; tangani error yang datang lebih awal.
+    next.ignore();
     setState(() {
       _profile = next;
     });
@@ -66,6 +71,15 @@ class _ProfileGateState extends State<_ProfileGate> {
         }
         if (snapshot.hasError) {
           return Scaffold(
+            appBar: AppBar(
+              title: const Text('Profil'),
+              actions: [
+                TextButton(
+                  onPressed: AppScope.of(context).auth.signOut,
+                  child: const Text('Keluar'),
+                ),
+              ],
+            ),
             body: ErrorRetry(
               message: _gateMessage(snapshot.error!),
               onRetry: _retry,

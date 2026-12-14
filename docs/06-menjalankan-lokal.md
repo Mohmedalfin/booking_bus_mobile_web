@@ -219,6 +219,7 @@ Tekan `Ctrl+C` di setiap terminal. Menyalakan ulang emulator = data kosong; ulan
 | Pilihan paket kosong | Seed belum dijalankan setelah emulator dinyalakan ulang (Terminal 2) |
 | Login admin: "akses ditolak" | `provision:admin` belum dijalankan setelah akun dibuat |
 | Customer web gagal memanggil API / CORS | Origin klien belum ada di `CORS_ORIGINS`; pakai `localhost` atau `127.0.0.1` konsisten dengan yang tercantum |
+| Profil customer gagal dimuat setelah emulator restart | Browser masih menyimpan sesi, tetapi akun Auth/profil emulator sudah hilang. Respons `GET /me` 401 mengeluarkan sesi dan kembali ke login; daftar ulang akun lokal dan lengkapi profil. Akun admin harus dibuat dan diprovision ulang. Error koneksi tetap menyediakan `Coba lagi` dan `Keluar`. |
 | API menolak start: "Emulator requires a demo project…" | `FIREBASE_PROJECT_ID` bukan `demo-*`, atau `NODE_ENV=production` |
 | `SocketException errno 1225` | Gunakan `-d web-server` (bukan `-d chrome`) atau build statis |
 | Bukti bayar hilang setelah API restart | Normal di emulator (disimpan di memori); unggah ulang |
