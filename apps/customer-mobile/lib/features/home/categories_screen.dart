@@ -8,15 +8,14 @@ import '../../core/ui/catalog_photo.dart';
 import '../catalog/category_packages_screen.dart';
 import '../my_bookings/booking_detail_screen.dart';
 
-const _terminalStatuses = {'Selesai', 'Dibatalkan', 'Kedaluwarsa'};
-
-IconData _categoryIcon(String slug) => switch (slug) {
-  'study-tour' => Icons.school_outlined,
-  'city-tour' => Icons.location_city_outlined,
-  'family-gathering' => Icons.family_restroom,
-  'ziarah' => Icons.mosque_outlined,
-  _ => Icons.directions_bus_outlined,
-};
+IconData _categoryIcon(String kategori) =>
+    switch (CatalogPhoto.categorySlug(kategori)) {
+      'study-tour' => Icons.school_outlined,
+      'city-tour' => Icons.location_city_outlined,
+      'family-gathering' => Icons.family_restroom,
+      'ziarah' => Icons.mosque_outlined,
+      _ => Icons.directions_bus_outlined,
+    };
 
 /// CU-02: beranda berisi kategori perjalanan dari data admin dan pesanan aktif.
 class CategoriesScreen extends StatelessWidget {
@@ -24,7 +23,7 @@ class CategoriesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AsyncView<List<Category>>(
+    return AsyncView<List<String>>(
       load: () => AppScope.of(context).api.categories(),
       isEmpty: (c) => c.isEmpty,
       emptyMessage: 'Belum ada kategori perjalanan.',
@@ -90,7 +89,7 @@ class _Banner extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Satu bus untuk satu perjalanan. Harga dihitung sistem dari tarif per hari.',
+                  'Pilih paket, tanggal, lalu bus yang tersedia. Total dihitung otomatis oleh sistem.',
                   style: TextStyle(color: Color(0xFFF3E6BD), fontSize: 12),
                 ),
               ],
@@ -106,13 +105,13 @@ class _Banner extends StatelessWidget {
 
 class _CategoryTile extends StatelessWidget {
   const _CategoryTile(this.category);
-  final Category category;
+  final String category;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: category.name,
+      label: category,
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () => Navigator.of(context).push(
@@ -125,9 +124,9 @@ class _CategoryTile extends StatelessWidget {
           children: [
             ExcludeSemantics(
               child: CatalogPhoto(
-                photoKey: CatalogPhoto.categoryPhotoKey(category.slug),
+                photoKey: CatalogPhoto.categoryPhotoKey(category),
                 radius: 16,
-                fallbackIcon: _categoryIcon(category.slug),
+                fallbackIcon: _categoryIcon(category),
               ),
             ),
             DecoratedBox(
@@ -148,7 +147,7 @@ class _CategoryTile extends StatelessWidget {
               child: Row(
                 children: [
                   Icon(
-                    _categoryIcon(category.slug),
+                    _categoryIcon(category),
                     color: AppColors.gold,
                     size: 20,
                   ),
@@ -156,7 +155,7 @@ class _CategoryTile extends StatelessWidget {
                   Expanded(
                     child: ExcludeSemantics(
                       child: Text(
-                        category.name,
+                        category,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -187,7 +186,7 @@ class _ActiveBookingCard extends StatelessWidget {
       future: AppScope.of(context).api.bookings(),
       builder: (context, snapshot) {
         final active = (snapshot.data?.items ?? const <Booking>[])
-            .where((b) => !_terminalStatuses.contains(b.displayStatus))
+            .where((b) => b.status == 'Pending' || b.status == 'Lunas')
             .toList();
         if (active.isEmpty) return const SizedBox.shrink();
         final b = active.first;
@@ -199,7 +198,7 @@ class _ActiveBookingCard extends StatelessWidget {
             ),
             leading: const Icon(Icons.schedule, color: AppColors.gold),
             title: Text('Pesanan aktif: ${active.length}'),
-            subtitle: Text('${b.code} · ${b.displayStatus}'),
+            subtitle: Text('${b.kodeBooking} · ${b.status}'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(

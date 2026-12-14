@@ -51,7 +51,9 @@ tidak ada rahasia dalam diff; dokumen pemilik diperbarui bila kontrak berubah; c
 | R1 | backend PASS, klien NOT_RUN | Lihat §6 |
 | R2 | backend PASS, klien NOT_RUN | Lihat §7 |
 | R3 | backend PASS, klien NOT_RUN | Lihat §8 |
-| R4–R7 | NOT_RUN | — |
+| R4 | PASS (customer) | lihat §9 |
+| R5 | PASS (admin Flutter Web) | lihat §10 |
+| R5–R7 | NOT_RUN | — |
 
 Keputusan terbuka untuk PO: DEC-R03 (DP), DEC-R05 (batas bayar), DEC-R06 (refund) — lihat 01 §5.
 
@@ -59,7 +61,7 @@ Keputusan terbuka untuk PO: DEC-R03 (DP), DEC-R05 (batas bayar), DEC-R06 (refund
 
 - **Cakupan:** auth/profil, master bus+paket (admin), katalog aktif, `availability`, `pricing/quote`, `createBooking` (transaksi `busDays`), batal (customer/admin), selesai (admin), audit, rules deny-all, seed demo, `.http`.
 - **Dihapus** (riwayat Git + tag lokal `legacy-v0.3.1`): Midtrans, policy/tariff/invoice/hold, scheduleGuards, modul payments/reports/fleet/customers/scheduling lama, `src/generated/prisma`, seed/skrip lama, uji lama. Modul pembayaran, laporan, kalender dibangun ulang di R2/R3.
-- **Klien lama** (`apps/customer-mobile`, `apps/admin-flutter`, `packages/mahendra_api`) dan `tools/blackbox` belum disesuaikan dan tidak kompatibel dengan API baru sampai R4–R6.
+- Klien customer, admin, paket Dart dan `tools/blackbox` sudah disesuaikan (R4–R5); R6 menjalankan E2E penuh dan build Android.
 - **Bukti:** `npm run typecheck`, `lint`, `build`, `format:check` PASS; unit 14/14; emulator 29/29 (auth, katalog, booking termasuk 10 request bersamaan → tepat 1 berhasil, rules, seed).
 - **Catatan:** tag `legacy-v0.3.1` hanya lokal (push tag ditolak jaringan sesi); titik kembali remote: commit `ff44e67^`.
 
@@ -76,3 +78,32 @@ Keputusan terbuka untuk PO: DEC-R03 (DP), DEC-R05 (batas bayar), DEC-R06 (refund
 - **Keputusan:** daftar customer memindai maksimal 2000 profil dan menyaring di memori (skala satu PO); laporan dibatasi 366 hari dan 5000 baris (persempit periode bila lebih); sel Excel berawalan `= + - @` dinetralkan; invoice memakai snapshot harga dan hanya menghitung pembayaran Diterima sebagai dibayar; maintenance minimal mulai hari ini, maksimal 60 hari.
 - **Bukti:** typecheck, lint, build, format:check PASS; unit 14/14; emulator 56/56 (maintenance tabrakan atomik, kalender konsisten dengan `busDays`, ekspor XLSX dibaca ulang, PDF `%PDF-`, otorisasi pemilik/admin).
 - **Belum:** font PDF bawaan Helvetica (cukup untuk Latin); tata letak invoice final menunggu data PO (logo, alamat) dan review UI.
+
+## 9. Catatan R4 — klien API + UI customer (14 Des 2026)
+
+- **Cakupan:** `packages/mahendra_api` ditulis ulang (model Indonesian-camelCase, uang integer, `CustomerApi` sesuai kontrak R1–R3; klien admin dihapus dan dibangun ulang di R5). Aplikasi customer: auth/profil, Beranda (4 kategori tetap, pesanan aktif), Daftar Paket, Detail Paket, **Pilih Tanggal** (baru; kembali terisi saran durasi paket, maks. 14 hari, peserta), Pilih Bus (hanya bus tersedia + total dari server), Form Booking (jadwal hanya baca), Ringkasan (Harga Paket + Harga Bus = Total; submit mengirim `expectedTotal`), Pembayaran (Transfer/QRIS/Cash; nominal = `sisaTagihan`), unggah bukti, Booking Berhasil, Riwayat (filter Pending/Lunas/Selesai/Dibatalkan), Detail (batas bayar, alasan batal, catatan penolakan admin, unggah ulang, invoice PDF, batal untuk Pending), Profil.
+- **Keputusan:** klien tidak menghitung harga final; 409 `PRICE_CHANGED`/`SCHEDULE_CONFLICT` ditampilkan sebagai pesan dan pengguna tetap di Ringkasan; data demo kini menyertakan info bayar fiktif (rekening "Bank Demo", QRIS demo) agar layar Pembayaran dapat diuji.
+- **Harness black-box** `tools/blackbox` dibangun ulang: `reset.sh` (emulator + seed-demo + admin uji + `src/server.ts`), `run-flutter.sh` (customer :7001), `customer.cjs` (8 TC). Suite lama (A–G) dan skrip bertumpu Midtrans/blackbox-server dihapus (ada di riwayat Git).
+- **Bukti:** `dart analyze` paket bersih; `dart test` paket 10/10; `flutter test` customer 10/10 (alur lengkap, expectedTotal, 409, penolakan admin, Lunas tanpa aksi); Flutter Web + API + emulator nyata: TC-C01..C08 PASS (daftar, Pilih Tanggal, rincian harga, bukti palsu/terlalu besar ditolak, unggah → Pending, bus tidak tersedia untuk customer lain pada tanggal sama, batal → bus tersedia kembali). Backend: `typecheck` PASS.
+- **Belum / diketahui:** `apps/admin-flutter` tidak dapat dikompilasi terhadap paket baru sampai R5 (klien admin dihapus); build APK Android dan uji perangkat nyata di R6; foto di `assets/photos` adalah materi pihak ketiga (ganti dengan foto armada milik PO sebelum produksi).
+
+## 10. Catatan R5 — Admin Flutter Web (14 Des 2026)
+
+**Scope:** F-02..F-10 admin dengan acuan mockup laporan BAB IV §4.1.2 (login, dashboard 4 kartu, kelola booking, profil).
+
+**Perubahan:**
+- Backend: `GET /admin/bookings` dan `/:id` menambah `namaCustomer`, `noHpCustomer` (uji emulator memeriksa BR-ACC-01).
+- `packages/mahendra_api`: `AdminApi` + `models/admin.dart`; `ApiClient.delete` dan respons 204; `aktif` pada `Bus`/`TravelPackage`.
+- `apps/admin-flutter` ditulis ulang: sidebar 11 menu (Dashboard, Booking, Verifikasi Pembayaran, Bus, Paket, Customer, Kalender, Maintenance, Laporan, Info Pembayaran, Profil), tema gelap-emas sama dengan customer.
+- `tools/blackbox/admin.cjs`: TC-A01..A12 lintas aplikasi (customer memesan → admin memverifikasi).
+
+**Verifikasi (14 Des 2026, Flutter Web + emulator Auth/Firestore):**
+- Black-box TC-A01..A12: PASS (login, antrean bukti, tolak+catatan, unggah ulang+setujui → Lunas di kedua sisi, cari+rincian harga+invoice PDF, kalender, maintenance, batal dengan alasan, laporan PDF/XLSX, info pembayaran, customer+profil).
+- `flutter test` admin 6/6, customer 10/10; `dart test` paket 13/13; emulator API 56/56; `typecheck`, `lint`, `format:check` PASS.
+
+**Limitasi:**
+- Belum ada unggah foto bus/paket (butuh Storage, R7); kunci QRIS diisi sebagai teks.
+- Daftar booking admin memuat hingga 500 baris dan memfilter di klien; pencarian customer di server (Enter).
+- Tampilnya info pembayaran di layar customer belum diuji black-box (hanya tersimpan).
+- Android build belum dijalankan (R6).
+

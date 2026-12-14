@@ -1,5 +1,5 @@
 #!/bin/bash
-# Menjalankan kedua klien Flutter (mode debug, emulator) pada port 7001 (customer) dan 7002 (admin).
+# Klien customer Flutter Web (debug, emulator) pada port 7001 dan admin pada 7002. 
 R="$(cd "$(dirname "$0")/../.." && pwd)"
 W="${BB_WORK:-$R/tools/blackbox/.work}"
 D="--no-web-resources-cdn --web-hostname 127.0.0.1 --no-pub --dart-define=USE_FIREBASE_EMULATOR=true"

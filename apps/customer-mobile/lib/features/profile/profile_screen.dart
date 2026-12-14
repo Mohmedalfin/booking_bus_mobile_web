@@ -18,7 +18,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late Profile _profile = widget.profile;
 
   String get _initials {
-    final parts = _profile.name.trim().split(RegExp(r'\s+'));
+    final parts = _profile.nama.trim().split(RegExp(r'\s+'));
     return parts.take(2).map((p) => p.isEmpty ? '' : p[0].toUpperCase()).join();
   }
 
@@ -75,7 +75,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(height: 10),
         Center(
           child: Text(
-            _profile.name,
+            _profile.nama,
             style: Theme.of(context).textTheme.titleLarge,
           ),
         ),
@@ -91,15 +91,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Column(
               children: [
-                _Field(Icons.phone_outlined, 'Nomor HP', _profile.phone ?? '-'),
+                _Field(Icons.phone_outlined, 'Nomor HP', _profile.noHp ?? '-'),
                 const Divider(),
                 _Field(
                   Icons.business_outlined,
                   'Instansi',
-                  _profile.institution ?? '-',
+                  _profile.instansi ?? '-',
                 ),
                 const Divider(),
-                _Field(Icons.place_outlined, 'Alamat', _profile.address ?? '-'),
+                _Field(Icons.place_outlined, 'Alamat', _profile.alamat ?? '-'),
               ],
             ),
           ),

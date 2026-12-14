@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/app_scope.dart';
 import '../../core/auth/auth_service.dart';
+import '../../core/theme.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -55,17 +56,29 @@ class _LoginScreenState extends State<LoginScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'Mahendra Booking — Admin',
-                    style: Theme.of(context).textTheme.headlineSmall,
+                  const Icon(
+                    Icons.directions_bus,
+                    size: 44,
+                    color: AppColors.gold,
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Mahendra Admin',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Masuk untuk mengelola booking, armada, dan pembayaran.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppColors.muted),
+                  ),
+                  const SizedBox(height: 24),
                   TextFormField(
                     controller: _email,
-                    decoration: const InputDecoration(
-                      labelText: 'Email',
-                      border: OutlineInputBorder(),
-                    ),
+                    decoration: const InputDecoration(labelText: 'Email'),
                     validator: (v) => (v == null || !v.contains('@'))
                         ? 'Masukkan email yang valid'
                         : null,
@@ -75,10 +88,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     controller: _password,
                     obscureText: true,
                     onFieldSubmitted: (_) => _submit(),
-                    decoration: const InputDecoration(
-                      labelText: 'Kata sandi',
-                      border: OutlineInputBorder(),
-                    ),
+                    decoration: const InputDecoration(labelText: 'Kata sandi'),
                     validator: (v) =>
                         (v == null || v.isEmpty) ? 'Wajib diisi' : null,
                   ),
@@ -86,9 +96,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 12),
                     Text(
                       _error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
+                      style: const TextStyle(color: AppColors.danger),
                     ),
                   ],
                   const SizedBox(height: 20),

@@ -1,5 +1,6 @@
 import 'package:mahendra_api/mahendra_api.dart';
 
+/// Pesan untuk admin dari kode error stabil server.
 String messageFor(Object error) {
   if (error is! ApiException) return 'Terjadi kesalahan. Coba lagi.';
   return switch (error.code) {
@@ -9,34 +10,19 @@ String messageFor(Object error) {
     'FORBIDDEN' || 'ACCOUNT_DISABLED' => 'Akun tidak memiliki akses.',
     'VERSION_CONFLICT' =>
       'Data sudah diubah pihak lain. Muat ulang lalu ulangi.',
-    'PROOF_NOT_PENDING' => 'Bukti ini sudah ditinjau.',
-    'PROOF_AMOUNT_MISMATCH' =>
-      'Nominal harus sama persis dengan invoice. Jika berbeda, tolak bukti dengan catatan.',
-    'INVALID_TRANSITION' => _transitionMessage(error.details),
+    'PAYMENT_ALREADY_DECIDED' => 'Bukti ini sudah ditinjau sebelumnya.',
+    'INVALID_TRANSITION' =>
+      'Status tidak mengizinkan aksi ini (mis. booking sudah dibatalkan atau belum lewat tanggal pulang).',
     'SCHEDULE_CONFLICT' =>
-      'Jadwal bentrok dengan pesanan atau maintenance lain.',
-    'VALIDATION_ERROR' ||
-    'INVALID_INTERVAL' ||
-    'INVALID_AMOUNT' => 'Data belum valid. Periksa kembali isian.',
-    'REPORT_TOO_LARGE' => 'Laporan terlalu besar. Persempit periode.',
-    'PAYMENT_METHOD_DISABLED' => 'Metode pembayaran ini tidak aktif.',
-    'PROVIDER_UNAVAILABLE' =>
-      'Penyimpanan bukti belum dikonfigurasi di server.',
+      'Jadwal bentrok dengan booking atau maintenance lain.',
+    'RESOURCE_INACTIVE' => 'Data ini sudah nonaktif.',
+    'DUPLICATE_KEY' => 'Data dengan nama tersebut sudah ada.',
+    'VALIDATION_ERROR' => 'Data belum valid. Periksa kembali isian.',
+    'INVALID_DATE_RANGE' => 'Rentang tanggal tidak valid.',
     'NOT_FOUND' => 'Data tidak ditemukan.',
     'RATE_LIMITED' => 'Terlalu banyak permintaan. Tunggu sebentar.',
+    'DEPENDENCY_UNAVAILABLE' =>
+      'Penyimpanan bukti belum dikonfigurasi di server.',
     _ => 'Terjadi kesalahan. Coba lagi.',
-  };
-}
-
-/// Server menyertakan `details.reason` pada penolakan transisi; tampilkan alasannya.
-String _transitionMessage(Object? details) {
-  final reason = details is Map ? details['reason'] : null;
-  return switch (reason) {
-    'BALANCE_UNPAID' =>
-      'Pelunasan belum diterima; perjalanan belum dapat dimulai.',
-    'TOO_EARLY' => 'Belum waktunya berangkat.',
-    'BUS_ON_TRIP' => 'Bus masih dalam perjalanan lain.',
-    'SLOT_NOT_ALLOCATED' => 'Alokasi bus tidak sah. Periksa kalender armada.',
-    _ => 'Status pesanan tidak mengizinkan aksi ini.',
   };
 }

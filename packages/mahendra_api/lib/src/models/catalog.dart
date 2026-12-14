@@ -1,168 +1,190 @@
-class Category {
-  const Category({
-    required this.id,
-    required this.name,
-    required this.slug,
-    required this.description,
-  });
-  factory Category.fromJson(Map<String, dynamic> j) => Category(
-    id: j['id'] as String,
-    name: j['name'] as String,
-    slug: j['slug'] as String,
-    description: j['description'] as String?,
-  );
-  final String id;
-  final String name;
-  final String slug;
-  final String? description;
-}
+/// Kategori tetap (BR-MST-01); server mengirim daftar nama.
+const List<String> kategoriTetap = [
+  'Study Tour',
+  'City Tour',
+  'Family Gathering',
+  'Ziarah',
+];
 
 class TravelPackage {
   const TravelPackage({
     required this.id,
-    required this.categoryId,
-    required this.name,
-    required this.description,
-    required this.routeScope,
-    required this.inclusions,
-    required this.startingDailyRate,
-    this.photoKey,
+    required this.nama,
+    required this.kategori,
+    required this.rute,
+    required this.deskripsi,
+    required this.durasiHari,
+    required this.hargaPaket,
+    required this.fotoKey,
+    this.aktif = true,
   });
-  factory TravelPackage.fromJson(Map<String, dynamic> j) => TravelPackage(
-    id: j['id'] as String,
-    categoryId: j['categoryId'] as String,
-    name: j['name'] as String,
-    description: j['description'] as String?,
-    routeScope: j['routeScope'] as String,
-    inclusions: [
-      for (final i in (j['inclusions'] as List<dynamic>? ?? const []))
-        i as String,
-    ],
-    startingDailyRate: j['startingDailyRate'] as String?,
-    photoKey: (j['photo'] as Map<String, dynamic>?)?['storageKey'] as String?,
+
+  factory TravelPackage.fromJson(Map<String, dynamic> json) => TravelPackage(
+    id: json['id'] as String,
+    nama: json['nama'] as String,
+    kategori: json['kategori'] as String,
+    rute: json['rute'] as String,
+    deskripsi: json['deskripsi'] as String? ?? '',
+    durasiHari: json['durasiHari'] as int,
+    hargaPaket: json['hargaPaket'] as int,
+    fotoKey: json['fotoKey'] as String?,
+    aktif: json['aktif'] as bool? ?? true,
   );
+
   final String id;
-  final String categoryId;
-  final String name;
-  final String? description;
-  final String routeScope;
-  final List<String> inclusions;
+  final String nama;
+  final String kategori;
+  final String rute;
+  final String deskripsi;
+  final int durasiHari;
 
-  /// "Mulai dari": biaya tambahan tidak termasuk (BR-PRC-12).
-  final String? startingDailyRate;
+  /// Harga per orang (BR-PRC-02).
+  final int hargaPaket;
+  final String? fotoKey;
 
-  /// Kunci foto (`asset:nama.jpg` untuk foto bawaan aplikasi); null bila belum ada.
-  final String? photoKey;
+  /// Hanya terisi dari endpoint admin; katalog customer selalu aktif.
+  final bool aktif;
 }
 
 class Bus {
   const Bus({
     required this.id,
-    required this.code,
-    required this.name,
-    required this.type,
-    required this.capacity,
-    required this.facilities,
-    this.photoKey,
+    required this.nama,
+    required this.kelas,
+    required this.kapasitas,
+    required this.fasilitas,
+    required this.tarifPerhari,
+    required this.fotoKey,
+    this.aktif = true,
   });
-  factory Bus.fromJson(Map<String, dynamic> j) => Bus(
-    id: j['id'] as String,
-    code: j['code'] as String,
-    name: j['name'] as String,
-    type: j['type'] as String,
-    capacity: j['capacity'] as int,
-    facilities: [
-      for (final f in (j['facilities'] as List<dynamic>? ?? const []))
-        f as String,
+
+  factory Bus.fromJson(Map<String, dynamic> json) => Bus(
+    id: json['id'] as String,
+    nama: json['nama'] as String,
+    kelas: json['kelas'] as String,
+    kapasitas: json['kapasitas'] as int,
+    fasilitas: [
+      for (final f in json['fasilitas'] as List<dynamic>) f as String,
     ],
-    photoKey: _firstPhotoKey(j['photos']),
+    tarifPerhari: json['tarifPerhari'] as int,
+    fotoKey: json['fotoKey'] as String?,
+    aktif: json['aktif'] as bool? ?? true,
   );
+
   final String id;
-  final String code;
-  final String name;
-  final String type;
-  final int capacity;
-  final List<String> facilities;
-  final String? photoKey;
+  final String nama;
+  final String kelas;
+  final int kapasitas;
+  final List<String> fasilitas;
+  final int tarifPerhari;
+  final String? fotoKey;
+  final bool aktif;
 }
 
-String? _firstPhotoKey(Object? photos) {
-  if (photos is! List<dynamic> || photos.isEmpty) return null;
-  return (photos.first as Map<String, dynamic>)['storageKey'] as String?;
-}
-
-/// Hasil cek ketersediaan; hanya alasan, tidak pernah siapa yang memegang bus (BR-SCH-11).
-class Availability {
-  const Availability({required this.available, required this.reasons});
-  factory Availability.fromJson(Map<String, dynamic> j) => Availability(
-    available: j['available'] as bool,
-    reasons: [
-      for (final r in (j['reasons'] as List<dynamic>? ?? const [])) r as String,
-    ],
-  );
-  final bool available;
-  final List<String> reasons;
-}
-
-class FeeOption {
-  const FeeOption({
-    required this.feeId,
-    required this.name,
-    required this.amount,
-    required this.basis,
-    required this.mandatory,
+/// Snapshot harga dari server (BR-PRC-05); klien hanya menampilkan.
+class RincianHarga {
+  const RincianHarga({
+    required this.namaPaket,
+    required this.namaBus,
+    required this.hargaPaket,
+    required this.jumlahPeserta,
+    required this.subtotalPaket,
+    required this.tarifPerhari,
+    required this.jumlahHari,
+    required this.subtotalBus,
+    required this.totalHarga,
   });
-  factory FeeOption.fromJson(Map<String, dynamic> j) => FeeOption(
-    feeId: j['feeId'] as String,
-    name: j['name'] as String,
-    amount: j['amount'] as String,
-    basis: j['basis'] as String,
-    mandatory: j['mandatory'] as bool,
+
+  factory RincianHarga.fromJson(Map<String, dynamic> json) => RincianHarga(
+    namaPaket: json['namaPaket'] as String,
+    namaBus: json['namaBus'] as String,
+    hargaPaket: json['hargaPaket'] as int,
+    jumlahPeserta: json['jumlahPeserta'] as int,
+    subtotalPaket: json['subtotalPaket'] as int,
+    tarifPerhari: json['tarifPerhari'] as int,
+    jumlahHari: json['jumlahHari'] as int,
+    subtotalBus: json['subtotalBus'] as int,
+    totalHarga: json['totalHarga'] as int,
   );
-  final String feeId;
-  final String name;
-  final String amount;
-  final String basis;
-  final bool mandatory;
+
+  final String namaPaket;
+  final String namaBus;
+  final int hargaPaket;
+  final int jumlahPeserta;
+  final int subtotalPaket;
+  final int tarifPerhari;
+  final int jumlahHari;
+  final int subtotalBus;
+  final int totalHarga;
 }
 
-class BusOption {
-  const BusOption({
-    required this.bus,
-    required this.dailyRate,
-    required this.fees,
-  });
-  factory BusOption.fromJson(Map<String, dynamic> j) {
-    final tariff = j['tariff'] as Map<String, dynamic>;
-    return BusOption(
-      bus: Bus.fromJson(j['bus'] as Map<String, dynamic>),
-      dailyRate: tariff['dailyRate'] as String,
-      fees: [
-        for (final f in (tariff['fees'] as List<dynamic>))
-          FeeOption.fromJson(f as Map<String, dynamic>),
-      ],
-    );
-  }
+/// Bus yang tersedia pada rentang tanggal. Harga dihitung setelah jumlah peserta
+/// diisi (kutipan di Form Booking), sehingga tidak ada pada daftar bus.
+class AvailableBus {
+  const AvailableBus({required this.bus});
+
+  factory AvailableBus.fromJson(Map<String, dynamic> json) =>
+      AvailableBus(bus: Bus.fromJson(json));
+
   final Bus bus;
-  final String dailyRate;
-  final List<FeeOption> fees;
 }
 
-class PackageDetail {
-  const PackageDetail({
-    required this.package,
-    required this.categoryName,
-    required this.busOptions,
-  });
-  factory PackageDetail.fromJson(Map<String, dynamic> j) => PackageDetail(
-    package: TravelPackage.fromJson(j),
-    categoryName: (j['category'] as Map<String, dynamic>)['name'] as String,
-    busOptions: [
-      for (final o in (j['busOptions'] as List<dynamic>))
-        BusOption.fromJson(o as Map<String, dynamic>),
+class Availability {
+  const Availability({required this.jumlahHari, required this.buses});
+
+  factory Availability.fromJson(Map<String, dynamic> json) => Availability(
+    jumlahHari: json['jumlahHari'] as int,
+    buses: [
+      for (final b in json['buses'] as List<dynamic>)
+        AvailableBus.fromJson(b as Map<String, dynamic>),
     ],
   );
-  final TravelPackage package;
-  final String categoryName;
-  final List<BusOption> busOptions;
+
+  final int jumlahHari;
+  final List<AvailableBus> buses;
+}
+
+class Quote {
+  const Quote({required this.rincianHarga, required this.tersedia});
+
+  factory Quote.fromJson(Map<String, dynamic> json) => Quote(
+    rincianHarga: RincianHarga.fromJson(
+      json['rincianHarga'] as Map<String, dynamic>,
+    ),
+    tersedia: json['tersedia'] as bool,
+  );
+
+  final RincianHarga rincianHarga;
+  final bool tersedia;
+}
+
+/// Pilihan perjalanan customer; tanggal berformat `YYYY-MM-DD` (WIB).
+class TripSearch {
+  const TripSearch({
+    required this.packageId,
+    required this.tanggalBerangkat,
+    required this.tanggalPulang,
+    this.jumlahPeserta,
+  });
+
+  final String packageId;
+  final String tanggalBerangkat;
+  final String tanggalPulang;
+
+  /// Diisi di Form Booking; null pada tahap pilih tanggal dan pilih bus.
+  final int? jumlahPeserta;
+
+  TripSearch withParticipants(int jumlah) => TripSearch(
+    packageId: packageId,
+    tanggalBerangkat: tanggalBerangkat,
+    tanggalPulang: tanggalPulang,
+    jumlahPeserta: jumlah,
+  );
+
+  Map<String, Object?> toJson() => {
+    'packageId': packageId,
+    'tanggalBerangkat': tanggalBerangkat,
+    'tanggalPulang': tanggalPulang,
+    if (jumlahPeserta != null) 'jumlahPeserta': jumlahPeserta,
+  };
 }

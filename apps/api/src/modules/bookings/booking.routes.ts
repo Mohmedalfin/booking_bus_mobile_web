@@ -1,6 +1,7 @@
 import { Router } from "express";
 import type { Firestore } from "firebase-admin/firestore";
 import { sendData } from "../../common/http.js";
+import { COLLECTIONS } from "../../db/collections.js";
 import { getAuthContext } from "../auth/auth.middleware.js";
 import { toBusDto } from "../catalog/catalog.schemas.js";
 import {
@@ -84,6 +85,27 @@ export function createBookingRouters(deps: {
     sendData(res, toBookingDto(result.id, result.doc));
   });
 
+  // Admin perlu nama/HP pemesan di tabel; satu getAll untuk seluruh halaman.
+  const contacts = async (userIds: string[]) => {
+    const unique = [...new Set(userIds)];
+    const snaps = unique.length
+      ? await deps.firestore.getAll(
+          ...unique.map((id) =>
+            deps.firestore.collection(COLLECTIONS.users).doc(id),
+          ),
+        )
+      : [];
+    return new Map(
+      snaps.map((s) => [
+        s.id,
+        {
+          namaCustomer: s.exists ? String(s.get("nama") ?? "") : "",
+          noHpCustomer: s.exists ? (s.get("noHp") ?? null) : null,
+        },
+      ]),
+    );
+  };
+
   const adminRouter = Router();
   adminRouter.get("/bookings", async (req, res) => {
     const query = bookingListQuerySchema.parse(req.query);
@@ -91,16 +113,24 @@ export function createBookingRouters(deps: {
       { status: query.status },
       { limit: query.limit, cursor: query.cursor },
     );
+    const who = await contacts(rows.map((r) => r.doc.userId));
     sendData(
       res,
-      rows.map((r) => toBookingDto(r.id, r.doc)),
+      rows.map((r) => ({
+        ...toBookingDto(r.id, r.doc),
+        ...who.get(r.doc.userId),
+      })),
       200,
       { nextCursor },
     );
   });
   adminRouter.get("/bookings/:id", async (req, res) => {
     const found = await service.get(String(req.params.id), principal(res));
-    sendData(res, toBookingDto(found.id, found.doc));
+    const who = await contacts([found.doc.userId]);
+    sendData(res, {
+      ...toBookingDto(found.id, found.doc),
+      ...who.get(found.doc.userId),
+    });
   });
   adminRouter.post("/bookings/:id/cancel", async (req, res) => {
     const body = cancelSchema.parse(req.body ?? {});

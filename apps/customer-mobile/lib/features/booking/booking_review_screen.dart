@@ -3,28 +3,29 @@ import 'package:mahendra_api/mahendra_api.dart';
 
 import '../../core/app_scope.dart';
 import '../../core/format.dart';
-import '../../core/ui/async_view.dart';
 import '../../core/theme.dart';
+import '../../core/ui/async_view.dart';
 import '../my_bookings/booking_detail_screen.dart';
 import '../payment/payment_screen.dart';
 
-/// Ringkasan harga dari server. Kunci idempotensi dibuat sekali di layar ini, sehingga
-/// ketukan ganda atau retry jaringan tidak membuat booking kedua.
+/// Ringkasan Booking: rincian harga dari server (snapshot). Submit mengirim `expectedTotal`;
+/// bila harga berubah server menolak 409 dan pengguna melihat pesannya. Tombol dikunci saat
+/// proses agar tidak terkirim ganda; server tetap menjamin satu bus per hari.
 class BookingReviewScreen extends StatefulWidget {
   const BookingReviewScreen({
     super.key,
-    required this.package,
-    required this.option,
-    required this.request,
+    required this.search,
+    required this.busId,
     required this.quote,
+    required this.profile,
     required this.pickup,
     required this.destination,
     required this.notes,
   });
-  final TravelPackage package;
-  final BusOption option;
-  final TripRequest request;
+  final TripSearch search;
+  final String busId;
   final Quote quote;
+  final Profile? profile;
   final String pickup;
   final String destination;
   final String notes;
@@ -34,37 +35,23 @@ class BookingReviewScreen extends StatefulWidget {
 }
 
 class _BookingReviewScreenState extends State<BookingReviewScreen> {
-  final _key = newIdempotencyKey();
   bool _busy = false;
-  Profile? _profile;
-
-  @override
-  void initState() {
-    super.initState();
-    // Hanya tampilan data pemesan; kegagalan memuat tidak menghalangi pemesanan.
-    Future<void>.microtask(() async {
-      try {
-        final me = await AppScope.of(context).api.me();
-        if (mounted) setState(() => _profile = me);
-      } catch (_) {}
-    });
-  }
 
   Future<void> _submit() async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final booking = await AppScope.of(context).api.submit(
-        widget.request,
-        pickup: widget.pickup,
-        destination: widget.destination,
-        notes: widget.notes,
-        quote: widget.quote,
-        idempotencyKey: _key,
+      final booking = await AppScope.of(context).api.createBooking(
+        widget.search,
+        busId: widget.busId,
+        titikJemput: widget.pickup,
+        tujuan: widget.destination,
+        catatan: widget.notes,
+        expectedTotal: widget.quote.rincianHarga.totalHarga,
       );
       if (!mounted) return;
       final navigator = Navigator.of(context);
-      // Booking sudah tersimpan (Pending + hold): detail jadi dasar, pembayaran di atasnya.
+      // Booking sudah tersimpan (Pending): detail jadi dasar, pembayaran di atasnya.
       navigator.pushAndRemoveUntil(
         MaterialPageRoute<void>(
           builder: (_) =>
@@ -74,8 +61,7 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
       );
       navigator.push(
         MaterialPageRoute<void>(
-          builder: (_) =>
-              PaymentScreen(bookingId: booking.id, invoiceKind: 'DP'),
+          builder: (_) => PaymentScreen(bookingId: booking.id),
         ),
       );
     } catch (e) {
@@ -87,9 +73,9 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final q = widget.quote;
-    final r = widget.request;
-    final me = _profile;
+    final r = widget.quote.rincianHarga;
+    final s = widget.search;
+    final me = widget.profile;
     return Scaffold(
       appBar: AppBar(title: const Text('Ringkasan Booking')),
       body: ListView(
@@ -111,43 +97,42 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
                   ),
                   const SizedBox(height: 10),
                   if (me != null) ...[
-                    _Row('Nama Customer', me.name),
-                    if (me.phone != null) _Row('Nomor HP', me.phone!),
+                    _Row('Nama Customer', me.nama),
+                    if (me.noHp != null) _Row('Nomor HP', me.noHp!),
                     _Row('Email', me.email),
                     const Divider(height: 20),
                   ],
-                  _Row('Paket', widget.package.name),
-                  _Row('Bus', widget.option.bus.name),
-                  _Row('Berangkat', formatDateTime(r.tripStart)),
-                  _Row('Kembali', formatDateTime(r.tripEnd)),
-                  _Row('Lama sewa', '${q.dayCount} hari kalender (WIB)'),
-                  _Row('Jumlah Peserta', '${r.participants}'),
+                  _Row('Paket', r.namaPaket),
+                  _Row('Bus', r.namaBus),
+                  _Row('Berangkat', formatDay(s.tanggalBerangkat)),
+                  _Row('Kembali', formatDay(s.tanggalPulang)),
+                  _Row('Lama sewa', '${r.jumlahHari} hari'),
+                  _Row('Jumlah Peserta', '${r.jumlahPeserta}'),
                   if (widget.pickup.isNotEmpty)
                     _Row('Penjemputan', widget.pickup),
                   if (widget.destination.isNotEmpty)
                     _Row('Tujuan', widget.destination),
                   if (widget.notes.isNotEmpty) _Row('Catatan', widget.notes),
-                  _Row('Metode Pembayaran', 'Dipilih di langkah berikutnya'),
-                  _Row('Status', 'Pending (menunggu pembayaran DP)'),
+                  _Row('Status', 'Pending (menunggu pembayaran)'),
                   const Divider(height: 20),
-                  for (final line in q.lines)
-                    _Row(
-                      '${line.label} (${line.quantity} × ${formatRupiah(line.unitAmount)})',
-                      formatRupiah(line.lineTotal),
-                    ),
+                  _Row(
+                    'Harga Paket (${formatRupiah(r.hargaPaket)} × ${r.jumlahPeserta} orang)',
+                    formatRupiah(r.subtotalPaket),
+                  ),
+                  _Row(
+                    'Harga Bus (${formatRupiah(r.tarifPerhari)} × ${r.jumlahHari} hari)',
+                    formatRupiah(r.subtotalBus),
+                  ),
                   const Divider(height: 20),
-                  _Row('Total', formatRupiah(q.total), bold: true),
-                  _Row('DP (dibayar sekarang)', formatRupiah(q.dpAmount)),
-                  _Row('Pelunasan', formatRupiah(q.balanceAmount)),
-                  _Row('Batas pelunasan', formatDateTime(q.balanceDueAt)),
+                  _Row('Total', formatRupiah(r.totalHarga), bold: true),
                 ],
               ),
             ),
           ),
           const SizedBox(height: 12),
           Text(
-            'Setelah dilanjutkan, bus ditahan ${q.holdMinutes} menit untuk pembayaran DP. '
-            'Jika tidak dibayar, pesanan kedaluwarsa otomatis.',
+            'Setelah pesanan diajukan, bus ditahan untuk Anda. Selesaikan pembayaran '
+            'dan unggah bukti sebelum batas waktu, atau pesanan dibatalkan otomatis.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 16),

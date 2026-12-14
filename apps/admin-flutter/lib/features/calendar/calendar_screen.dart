@@ -3,10 +3,12 @@ import 'package:mahendra_api/mahendra_api.dart';
 
 import '../../core/app_scope.dart';
 import '../../core/format.dart';
+import '../../core/theme.dart';
 import '../../core/ui/async_view.dart';
+import '../../core/ui/widgets.dart';
+import '../bookings/booking_detail.dart';
 
-/// AD kalender per bus per tanggal WIB (busDays) + maintenance. Tidak menampilkan data pelanggan lain
-/// selain kode pesanan.
+/// Kalender Armada: satu bus per tampilan, per bulan (F-08). Sumber: dokumen `busDays`.
 class CalendarScreen extends StatefulWidget {
   const CalendarScreen({super.key});
 
@@ -15,297 +17,216 @@ class CalendarScreen extends StatefulWidget {
 }
 
 class _CalendarScreenState extends State<CalendarScreen> {
-  DateTime _month = DateTime(
-    toWib(DateTime.now()).year,
-    toWib(DateTime.now()).month,
-  );
+  late DateTime _month = DateTime(todayWib().year, todayWib().month);
   String? _busId;
   int _generation = 0;
 
   void _shift(int delta) => setState(() {
     _month = DateTime(_month.year, _month.month + delta);
-    _generation++;
   });
-
-  void _reload() => setState(() => _generation++);
-
-  Future<void> _addMaintenance(AdminBus bus) async {
-    final range = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(_month.year, _month.month - 1),
-      lastDate: DateTime(_month.year + 2),
-      helpText: 'Periode maintenance ${bus.code} (WIB)',
-    );
-    if (range == null || !mounted) return;
-    final reason = await askText(
-      context,
-      title: 'Alasan maintenance',
-      label: 'Alasan',
-    );
-    if (reason == null || !mounted) return;
-    try {
-      // Rentang mencakup seluruh hari terakhir (sampai awal hari berikutnya, WIB).
-      await AppScope.of(context).api.createMaintenance(
-        bus.id,
-        start: wibDayStart(range.start),
-        end: wibDayStart(range.end.add(const Duration(days: 1))),
-        reason: reason,
-      );
-      if (mounted) showInfo(context, 'Maintenance dijadwalkan.');
-      _reload();
-    } catch (e) {
-      if (mounted) showError(context, e);
-    }
-  }
-
-  Future<void> _release(ScheduleDay day) async {
-    final reason = await askText(
-      context,
-      title: 'Akhiri maintenance',
-      label: 'Alasan',
-    );
-    if (reason == null || !mounted) return;
-    try {
-      await AppScope.of(
-        context,
-      ).api.releaseMaintenance(day.busId, day.maintenanceId!, reason: reason);
-      if (mounted) showInfo(context, 'Maintenance diakhiri.');
-      _reload();
-    } catch (e) {
-      if (mounted) showError(context, e);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
-    final api = AppScope.of(context).api;
-    return AsyncView<List<AdminBus>>(
-      load: api.buses,
-      isEmpty: (b) => b.isEmpty,
-      emptyMessage: 'Belum ada armada.',
-      builder: (context, buses, _) {
-        final bus = buses.firstWhere(
-          (b) => b.id == _busId,
-          orElse: () => buses.first,
-        );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Wrap(
-                spacing: 12,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
+    return PageFrame(
+      title: 'Kalender Armada',
+      subtitle: 'Ketersediaan harian per bus: booking dan maintenance.',
+      child: AsyncView<List<Bus>>(
+        load: () => AppScope.of(context).api.buses(),
+        isEmpty: (b) => b.isEmpty,
+        emptyMessage: 'Belum ada bus.',
+        builder: (context, buses, _) {
+          final busId = _busId ?? buses.first.id;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  IconButton(
-                    onPressed: () => _shift(-1),
-                    icon: const Icon(Icons.chevron_left),
-                    tooltip: 'Bulan sebelumnya',
-                  ),
-                  Text(
-                    ym(_month),
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  IconButton(
-                    onPressed: () => _shift(1),
-                    icon: const Icon(Icons.chevron_right),
-                    tooltip: 'Bulan berikutnya',
-                  ),
                   SizedBox(
-                    width: 280,
+                    width: 300,
                     child: DropdownButtonFormField<String>(
-                      initialValue: bus.id,
-                      decoration: const InputDecoration(
-                        labelText: 'Bus',
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
+                      initialValue: busId,
+                      decoration: const InputDecoration(labelText: 'Bus'),
                       items: [
                         for (final b in buses)
-                          DropdownMenuItem(
-                            value: b.id,
-                            child: Text('${b.code} · ${b.name}'),
-                          ),
+                          DropdownMenuItem(value: b.id, child: Text(b.nama)),
                       ],
-                      onChanged: (v) => setState(() {
-                        _busId = v;
-                        _generation++;
-                      }),
+                      onChanged: (v) => setState(() => _busId = v),
                     ),
                   ),
-                  FilledButton.icon(
-                    onPressed: () => _addMaintenance(bus),
-                    icon: const Icon(Icons.build_outlined),
-                    label: const Text('Tambah maintenance'),
+                  const SizedBox(width: 20),
+                  IconButton(
+                    tooltip: 'Bulan sebelumnya',
+                    onPressed: () => _shift(-1),
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  SizedBox(
+                    width: 170,
+                    child: Text(
+                      formatMonth(_month),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Bulan berikutnya',
+                    onPressed: () => _shift(1),
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                  const SizedBox(width: 12),
+                  const Wrap(
+                    spacing: 8,
+                    children: [
+                      StatusChip('Tersedia'),
+                      StatusChip('Terbooking'),
+                      StatusChip('Maintenance'),
+                    ],
                   ),
                 ],
               ),
-            ),
-            Expanded(
-              child: AsyncView<List<ScheduleDay>>(
-                key: ValueKey('${bus.id}-${ym(_month)}-$_generation'),
-                load: () => api.calendar(ym(_month), busId: bus.id),
-                builder: (context, days, reload) =>
-                    _MonthGrid(month: _month, days: days, onRelease: _release),
+              const SizedBox(height: 16),
+              Expanded(
+                child: AsyncView<CalendarMonth>(
+                  key: ValueKey('$busId-${ym(_month)}-$_generation'),
+                  load: () =>
+                      AppScope.of(context).api.calendar(busId, ym(_month)),
+                  builder: (context, cal, reload) => _Grid(
+                    month: _month,
+                    cal: cal,
+                    onBookingChanged: () => setState(() => _generation++),
+                  ),
+                ),
               ),
-            ),
-          ],
-        );
-      },
+            ],
+          );
+        },
+      ),
     );
   }
 }
 
-class _MonthGrid extends StatelessWidget {
-  const _MonthGrid({
+class _Grid extends StatelessWidget {
+  const _Grid({
     required this.month,
-    required this.days,
-    required this.onRelease,
+    required this.cal,
+    required this.onBookingChanged,
   });
   final DateTime month;
-  final List<ScheduleDay> days;
-  final void Function(ScheduleDay) onRelease;
+  final CalendarMonth cal;
+  final VoidCallback onBookingChanged;
 
-  static Color _color(BuildContext context, ScheduleDay? d) {
-    if (d == null) return Colors.transparent;
-    if (d.isMaintenance) return Colors.grey.shade400;
-    return switch (d.state) {
-      'HOLD' => Colors.amber.shade300,
-      'ALLOCATED' => Colors.blue.shade300,
-      'COMPLETED' => Colors.green.shade300,
-      _ => Colors.grey.shade300,
-    };
-  }
+  static const _weekdays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 
   @override
   Widget build(BuildContext context) {
-    final byDate = {for (final d in days) d.date: d};
-    final first = DateTime(month.year, month.month);
-    final count = DateTime(month.year, month.month + 1, 0).day;
-    final offset = (first.weekday + 6) % 7; // Senin = 0
-    const names = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              for (final n in names)
-                Expanded(
-                  child: Center(
-                    child: Text(
-                      n,
-                      style: Theme.of(context).textTheme.labelMedium,
+    final byDay = {for (final d in cal.days) d.tanggal: d};
+    final offset = DateTime(month.year, month.month, 1).weekday - 1;
+    final cells = <Widget>[
+      for (var i = 0; i < offset; i++) const SizedBox.shrink(),
+      for (final d in cal.days)
+        _DayCell(
+          day: d,
+          onTap: d.bookingId == null
+              ? null
+              : () async {
+                  final changed = await showBookingDetail(
+                    context,
+                    bookingId: d.bookingId!,
+                  );
+                  if (changed == true) onBookingChanged();
+                },
+        ),
+    ];
+    assert(byDay.length == cal.days.length);
+    return Column(
+      children: [
+        Row(
+          children: [
+            for (final w in _weekdays)
+              Expanded(
+                child: Center(
+                  child: Text(
+                    w,
+                    style: const TextStyle(
+                      color: AppColors.muted,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          GridView.count(
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: GridView.count(
             crossAxisCount: 7,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            childAspectRatio: 1.5,
-            children: [
-              for (var i = 0; i < offset; i++) const SizedBox.shrink(),
-              for (var day = 1; day <= count; day++)
-                _DayCell(
-                  label: '$day',
-                  entry: byDate[ymd(DateTime(month.year, month.month, day))],
-                  color: _color(
-                    context,
-                    byDate[ymd(DateTime(month.year, month.month, day))],
-                  ),
-                  onRelease: onRelease,
-                ),
-            ],
+            mainAxisSpacing: 6,
+            crossAxisSpacing: 6,
+            childAspectRatio: 1.45,
+            children: cells,
           ),
-          const SizedBox(height: 12),
-          const Wrap(
-            spacing: 16,
-            children: [
-              _Legend('Hold DP', Colors.amber),
-              _Legend('Dialokasikan', Colors.blue),
-              _Legend('Selesai', Colors.green),
-              _Legend('Maintenance', Colors.grey),
-            ],
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
 class _DayCell extends StatelessWidget {
-  const _DayCell({
-    required this.label,
-    required this.entry,
-    required this.color,
-    required this.onRelease,
-  });
-  final String label;
-  final ScheduleDay? entry;
-  final Color color;
-  final void Function(ScheduleDay) onRelease;
+  const _DayCell({required this.day, required this.onTap});
+  final CalendarDay day;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final e = entry;
-    final text = e == null
-        ? ''
-        : (e.isMaintenance
-              ? 'Maintenance'
-              : (e.bookingCode ?? e.display ?? e.state));
-    return Tooltip(
-      message: e == null
-          ? 'Tersedia'
-          : '${e.date}: $text${e.reason == null ? '' : ' — ${e.reason}'}',
-      child: InkWell(
-        onTap: e != null && e.isMaintenance && e.maintenanceId != null
-            ? () => onRelease(e)
-            : null,
-        child: Container(
-          margin: const EdgeInsets.all(2),
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: color,
-            border: Border.all(color: Theme.of(context).dividerColor),
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-              Expanded(
-                child: Text(
-                  text,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+    final color = StatusChip.colorOf(day.status);
+    final number = parseDay(day.tanggal).day;
+    final detail = switch (day.status) {
+      'Terbooking' => '${day.kodeBooking ?? ''} · ${day.namaCustomer ?? ''}',
+      'Maintenance' => day.keterangan ?? 'Maintenance',
+      _ => '',
+    };
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      onTap: onTap,
+      label:
+          '${formatDay(day.tanggal)}: ${day.status}${detail.isEmpty ? '' : ', $detail'}',
+      child: ExcludeSemantics(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: Ink(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: color.withValues(
+                alpha: day.status == 'Tersedia' ? 0.06 : 0.18,
               ),
-            ],
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: color.withValues(alpha: 0.4)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$number',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                if (detail.isNotEmpty)
+                  Expanded(
+                    child: Text(
+                      detail,
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 2,
+                      style: TextStyle(color: color, fontSize: 11),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
-}
-
-class _Legend extends StatelessWidget {
-  const _Legend(this.label, this.color);
-  final String label;
-  final MaterialColor color;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Container(width: 14, height: 14, color: color.shade300),
-      const SizedBox(width: 6),
-      Text(label),
-    ],
-  );
 }

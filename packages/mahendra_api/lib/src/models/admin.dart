@@ -1,176 +1,229 @@
+import 'booking.dart';
+import 'payment.dart';
+import 'profile.dart';
+
+/// Booking dengan identitas pemesan (hanya dari endpoint admin).
+class AdminBooking {
+  const AdminBooking({
+    required this.booking,
+    required this.namaCustomer,
+    required this.noHpCustomer,
+  });
+
+  factory AdminBooking.fromJson(Map<String, dynamic> json) => AdminBooking(
+    booking: Booking.fromJson(json),
+    namaCustomer: json['namaCustomer'] as String? ?? '',
+    noHpCustomer: json['noHpCustomer'] as String?,
+  );
+
+  final Booking booking;
+  final String namaCustomer;
+  final String? noHpCustomer;
+}
+
+/// Bukti pembayaran pada antrean verifikasi.
+class AdminPayment {
+  const AdminPayment({
+    required this.id,
+    required this.bookingId,
+    required this.kodeBooking,
+    required this.namaCustomer,
+    required this.payment,
+    required this.buktiContentType,
+  });
+
+  factory AdminPayment.fromJson(Map<String, dynamic> json) => AdminPayment(
+    id: json['id'] as String,
+    bookingId: json['bookingId'] as String,
+    kodeBooking: json['kodeBooking'] as String? ?? '',
+    namaCustomer: json['namaCustomer'] as String? ?? '',
+    payment: Payment.fromJson(json),
+    buktiContentType: json['buktiContentType'] as String?,
+  );
+
+  final String id;
+  final String bookingId;
+  final String kodeBooking;
+  final String namaCustomer;
+  final Payment payment;
+  final String? buktiContentType;
+
+  bool get bukanGambar => buktiContentType == 'application/pdf';
+}
+
+class CustomerAccount {
+  const CustomerAccount({
+    required this.profile,
+    required this.aktif,
+    required this.dibuatPada,
+    required this.riwayat,
+  });
+
+  factory CustomerAccount.fromJson(Map<String, dynamic> json) =>
+      CustomerAccount(
+        profile: Profile.fromJson(json),
+        aktif: json['aktif'] as bool? ?? true,
+        dibuatPada: DateTime.parse(json['dibuatPada'] as String),
+        riwayat: [
+          for (final b
+              in (json['riwayatBooking'] as List<dynamic>? ?? const []))
+            Booking.fromJson(b as Map<String, dynamic>),
+        ],
+      );
+
+  final Profile profile;
+  final bool aktif;
+  final DateTime dibuatPada;
+  final List<Booking> riwayat;
+}
+
 class Dashboard {
   const Dashboard({
-    required this.asOf,
-    required this.bookingsTotal,
-    required this.byStatus,
-    required this.awaitingDpLapsed,
-    required this.customers,
-    required this.fleetTotal,
-    required this.fleetOperational,
-    required this.packagesTotal,
-    required this.packagesPublished,
-    required this.receivedVerified,
-    required this.netReceived,
-    required this.unallocatedReceipts,
-    required this.outstandingConfirmed,
-    required this.openReconciliationCases,
+    required this.totalBooking,
+    required this.totalCustomer,
+    required this.totalArmada,
+    required this.totalPaket,
+    required this.pembayaranMenunggu,
+    required this.bookingPerStatus,
   });
 
-  factory Dashboard.fromJson(Map<String, dynamic> j) {
-    final bookings = j['bookings'] as Map<String, dynamic>;
-    final payments = j['payments'] as Map<String, dynamic>;
-    final fleet = j['fleet'] as Map<String, dynamic>;
-    final packages = j['packages'] as Map<String, dynamic>;
-    return Dashboard(
-      asOf: DateTime.parse(j['asOf'] as String),
-      bookingsTotal: bookings['total'] as int,
-      byStatus: {
-        for (final e in (bookings['byStatus'] as Map<String, dynamic>).entries)
-          e.key: e.value as int,
-      },
-      awaitingDpLapsed: bookings['awaitingDpLapsed'] as int,
-      customers: (j['customers'] as Map<String, dynamic>)['total'] as int,
-      fleetTotal: fleet['total'] as int,
-      fleetOperational: fleet['operational'] as int,
-      packagesTotal: packages['total'] as int,
-      packagesPublished: packages['published'] as int,
-      receivedVerified: payments['receivedVerified'] as String,
-      netReceived: payments['netReceived'] as String,
-      unallocatedReceipts: payments['unallocatedReceipts'] as String,
-      outstandingConfirmed: payments['outstandingConfirmed'] as String,
-      openReconciliationCases: payments['openReconciliationCases'] as int,
-    );
-  }
-
-  final DateTime asOf;
-  final int bookingsTotal;
-  final Map<String, int> byStatus;
-  final int awaitingDpLapsed;
-  final int customers;
-  final int fleetTotal;
-  final int fleetOperational;
-  final int packagesTotal;
-  final int packagesPublished;
-  final String receivedVerified;
-  final String netReceived;
-  final String unallocatedReceipts;
-  final String outstandingConfirmed;
-  final int openReconciliationCases;
-}
-
-/// Satu bus pada satu tanggal WIB di kalender (BR-SCH, busDays).
-class ScheduleDay {
-  const ScheduleDay({
-    required this.busDayId,
-    required this.busId,
-    required this.date,
-    required this.kind,
-    required this.state,
-    required this.display,
-    required this.maintenanceId,
-    required this.reason,
-    required this.bookingId,
-    required this.bookingCode,
-  });
-
-  factory ScheduleDay.fromJson(Map<String, dynamic> j) {
-    final booking = j['booking'] as Map<String, dynamic>?;
-    return ScheduleDay(
-      busDayId: j['busDayId'] as String,
-      busId: j['busId'] as String,
-      date: j['date'] as String,
-      kind: j['kind'] as String,
-      state: j['state'] as String,
-      display: j['display'] as String?,
-      maintenanceId: j['maintenanceId'] as String?,
-      reason: j['reason'] as String?,
-      bookingId: booking?['id'] as String?,
-      bookingCode: booking?['code'] as String?,
-    );
-  }
-
-  final String busDayId;
-  final String busId;
-
-  /// YYYY-MM-DD (WIB)
-  final String date;
-
-  /// BOOKING | MAINTENANCE
-  final String kind;
-
-  /// HOLD | ALLOCATED | BLOCKED | COMPLETED
-  final String state;
-  final String? display;
-  final String? maintenanceId;
-  final String? reason;
-  final String? bookingId;
-  final String? bookingCode;
-
-  bool get isMaintenance => kind == 'MAINTENANCE';
-}
-
-class AdminBus {
-  const AdminBus({
-    required this.id,
-    required this.code,
-    required this.name,
-    required this.type,
-    required this.capacity,
-    required this.plateNumber,
-    required this.operationalStatus,
-    required this.isPublished,
-    required this.version,
-  });
-  factory AdminBus.fromJson(Map<String, dynamic> j) => AdminBus(
-    id: j['id'] as String,
-    code: j['code'] as String,
-    name: j['name'] as String,
-    type: j['type'] as String,
-    capacity: j['capacity'] as int,
-    plateNumber: j['plateNumber'] as String?,
-    operationalStatus: j['operationalStatus'] as String,
-    isPublished: j['isPublished'] as bool,
-    version: j['version'] as int,
+  factory Dashboard.fromJson(Map<String, dynamic> json) => Dashboard(
+    totalBooking: json['totalBooking'] as int,
+    totalCustomer: json['totalCustomer'] as int,
+    totalArmada: json['totalArmada'] as int,
+    totalPaket: json['totalPaket'] as int,
+    pembayaranMenunggu: json['pembayaranMenunggu'] as int,
+    bookingPerStatus: {
+      for (final e
+          in (json['bookingPerStatus'] as Map<String, dynamic>).entries)
+        e.key: e.value as int,
+    },
   );
-  final String id;
-  final String code;
-  final String name;
-  final String type;
-  final int capacity;
-  final String? plateNumber;
-  final String operationalStatus;
-  final bool isPublished;
-  final int version;
+
+  final int totalBooking;
+  final int totalCustomer;
+  final int totalArmada;
+  final int totalPaket;
+  final int pembayaranMenunggu;
+  final Map<String, int> bookingPerStatus;
 }
 
-class ReconciliationCase {
-  const ReconciliationCase({
-    required this.id,
-    required this.reasonCode,
-    required this.bookingId,
+class CalendarDay {
+  const CalendarDay({
+    required this.tanggal,
     required this.status,
-    required this.resolution,
-    required this.createdAt,
-    required this.version,
+    this.keterangan,
+    this.maintenanceId,
+    this.bookingId,
+    this.kodeBooking,
+    this.statusBooking,
+    this.namaCustomer,
+    this.jumlahPeserta,
   });
-  factory ReconciliationCase.fromJson(Map<String, dynamic> j) =>
-      ReconciliationCase(
-        id: j['id'] as String,
-        reasonCode: j['reasonCode'] as String,
-        bookingId: j['bookingId'] as String?,
-        status: j['status'] as String,
-        resolution: j['resolution'] as String?,
-        createdAt: DateTime.parse(j['createdAt'] as String),
-        version: j['version'] as int,
-      );
-  final String id;
 
-  /// LATE_PAYMENT | AMOUNT_MISMATCH | DUPLICATE_CHARGE | UNKNOWN_REFERENCE | PAID_AFTER_CANCEL
-  final String reasonCode;
-  final String? bookingId;
+  factory CalendarDay.fromJson(Map<String, dynamic> json) => CalendarDay(
+    tanggal: json['tanggal'] as String,
+    status: json['status'] as String,
+    keterangan: json['keterangan'] as String?,
+    maintenanceId: json['maintenanceId'] as String?,
+    bookingId: json['bookingId'] as String?,
+    kodeBooking: json['kodeBooking'] as String?,
+    statusBooking: json['statusBooking'] as String?,
+    namaCustomer: json['namaCustomer'] as String?,
+    jumlahPeserta: json['jumlahPeserta'] as int?,
+  );
+
+  final String tanggal;
+
+  /// Tersedia | Terbooking | Maintenance.
   final String status;
-  final String? resolution;
-  final DateTime createdAt;
-  final int version;
-  bool get isOpen => status == 'OPEN';
+  final String? keterangan;
+  final String? maintenanceId;
+  final String? bookingId;
+  final String? kodeBooking;
+  final String? statusBooking;
+  final String? namaCustomer;
+  final int? jumlahPeserta;
 }
+
+class CalendarMonth {
+  const CalendarMonth({
+    required this.busId,
+    required this.namaBus,
+    required this.bulan,
+    required this.days,
+  });
+
+  factory CalendarMonth.fromJson(Map<String, dynamic> json) => CalendarMonth(
+    busId: json['busId'] as String,
+    namaBus: json['namaBus'] as String,
+    bulan: json['bulan'] as String,
+    days: [
+      for (final d in json['days'] as List<dynamic>)
+        CalendarDay.fromJson(d as Map<String, dynamic>),
+    ],
+  );
+
+  final String busId;
+  final String namaBus;
+  final String bulan;
+  final List<CalendarDay> days;
+}
+
+class Maintenance {
+  const Maintenance({
+    required this.id,
+    required this.busId,
+    required this.mulai,
+    required this.selesai,
+    required this.keterangan,
+  });
+
+  factory Maintenance.fromJson(Map<String, dynamic> json) => Maintenance(
+    id: json['id'] as String,
+    busId: json['busId'] as String,
+    mulai: json['mulai'] as String,
+    selesai: json['selesai'] as String,
+    keterangan: json['keterangan'] as String,
+  );
+
+  final String id;
+  final String busId;
+  final String mulai;
+  final String selesai;
+  final String keterangan;
+}
+
+class ReportSummary {
+  const ReportSummary({
+    required this.jumlahBooking,
+    required this.bookingPerStatus,
+    required this.jumlahPembayaranDiterima,
+    required this.pendapatanTerverifikasi,
+    required this.basis,
+  });
+
+  factory ReportSummary.fromJson(Map<String, dynamic> json) => ReportSummary(
+    jumlahBooking: json['jumlahBooking'] as int,
+    bookingPerStatus: {
+      for (final e
+          in (json['bookingPerStatus'] as Map<String, dynamic>).entries)
+        e.key: e.value as int,
+    },
+    jumlahPembayaranDiterima: json['jumlahPembayaranDiterima'] as int,
+    pendapatanTerverifikasi: json['pendapatanTerverifikasi'] as int,
+    basis: (json['periode'] as Map<String, dynamic>)['basis'] as String,
+  );
+
+  final int jumlahBooking;
+  final Map<String, int> bookingPerStatus;
+  final int jumlahPembayaranDiterima;
+  final int pendapatanTerverifikasi;
+  final String basis;
+}
+
+/// Input form bus/paket; field null tidak dikirim.
+Map<String, Object?> compact(Map<String, Object?> input) => {
+  for (final e in input.entries)
+    if (e.value != null) e.key: e.value,
+};

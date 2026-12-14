@@ -12,32 +12,21 @@ String messageFor(Object error) {
     'SCHEDULE_CONFLICT' =>
       'Bus tidak tersedia pada tanggal tersebut. Pilih tanggal atau bus lain.',
     'PRICE_CHANGED' =>
-      'Harga atau kebijakan berubah. Hitung ulang harga sebelum mengajukan.',
-    'HOLD_EXPIRED' => 'Batas pembayaran DP sudah lewat.',
+      'Harga berubah sejak ringkasan ditampilkan. Periksa ulang lalu ajukan lagi.',
     'VERSION_CONFLICT' => 'Data sudah berubah. Muat ulang lalu coba lagi.',
-    'INVOICE_NOT_PAYABLE' => 'Invoice ini tidak dapat dibayar saat ini.',
-    'PROOF_AMOUNT_MISMATCH' => 'Nominal harus sama persis dengan invoice.',
-    'PROOF_ALREADY_PENDING' =>
+    'PAYMENT_PENDING_EXISTS' =>
       'Bukti sebelumnya masih menunggu verifikasi admin.',
-    'PROOF_LIMIT_REACHED' =>
-      'Batas jumlah unggahan bukti tercapai. Hubungi admin.',
+    'RESOURCE_INACTIVE' => 'Paket atau bus ini sudah tidak tersedia.',
     'FILE_TOO_LARGE' => 'Ukuran file maksimal 5 MB.',
     'UNSUPPORTED_FILE_TYPE' => 'Hanya file JPG, PNG atau PDF yang diterima.',
-    'PAYMENT_METHOD_DISABLED' => 'Metode pembayaran ini tidak aktif.',
-    'PROVIDER_UNAVAILABLE' =>
-      'Layanan pembayaran belum tersedia. Coba lagi nanti.',
-    'VALIDATION_ERROR' ||
-    'INVALID_INTERVAL' ||
-    'INVALID_AMOUNT' => 'Data yang dimasukkan belum valid. Periksa kembali.',
+    'INVALID_TRANSITION' =>
+      'Status pesanan tidak mengizinkan tindakan ini. Muat ulang detail pesanan.',
+    'PAYLOAD_TOO_LARGE' => 'Ukuran file maksimal 5 MB.',
+    'INVALID_DATE_RANGE' =>
+      'Rentang tanggal tidak valid (tanggal lampau atau lebih dari 14 hari).',
+    'VALIDATION_ERROR' => 'Data yang dimasukkan belum valid. Periksa kembali.',
     'NOT_FOUND' => 'Data tidak ditemukan.',
     'FORBIDDEN' || 'ACCOUNT_DISABLED' => 'Akun tidak memiliki akses.',
     _ => 'Terjadi kesalahan. Coba lagi.',
   };
 }
-
-String reasonLabel(String reason) => switch (reason) {
-  'TOO_SOON' => 'Terlalu mendadak dari batas minimum pemesanan.',
-  'CAPACITY_INSUFFICIENT' => 'Kapasitas bus kurang dari jumlah peserta.',
-  'SCHEDULE_CONFLICT' => 'Bus sudah terpakai pada tanggal tersebut.',
-  _ => 'Tidak tersedia ($reason).',
-};

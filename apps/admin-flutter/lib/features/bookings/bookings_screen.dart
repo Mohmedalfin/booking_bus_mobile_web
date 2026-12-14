@@ -3,9 +3,12 @@ import 'package:mahendra_api/mahendra_api.dart';
 
 import '../../core/app_scope.dart';
 import '../../core/format.dart';
+import '../../core/theme.dart';
 import '../../core/ui/async_view.dart';
+import '../../core/ui/widgets.dart';
+import 'booking_detail.dart';
 
-/// AD pesanan: filter (satu per kali sesuai kontrak API), detail, mulai/selesai/batal.
+/// Kelola Booking: statistik per status, pencarian (kode/nama), tabel data.
 class BookingsScreen extends StatefulWidget {
   const BookingsScreen({super.key});
 
@@ -14,238 +17,157 @@ class BookingsScreen extends StatefulWidget {
 }
 
 class _BookingsScreenState extends State<BookingsScreen> {
-  String? _status;
-  final _code = TextEditingController();
-  String? _codeFilter;
-  Booking? _selected;
+  static const _maxPages = 10; // 500 booking per muat; skala satu PO.
   int _generation = 0;
+  String _query = '';
+  String? _status;
 
-  @override
-  void dispose() {
-    _code.dispose();
-    super.dispose();
+  Future<List<AdminBooking>> _loadAll() async {
+    final api = AppScope.of(context).api;
+    final all = <AdminBooking>[];
+    String? cursor;
+    for (var i = 0; i < _maxPages; i++) {
+      final page = await api.bookings(cursor: cursor);
+      all.addAll(page.items);
+      cursor = page.nextCursor;
+      if (cursor == null) break;
+    }
+    return all;
   }
-
-  void _refresh() => setState(() {
-    _generation++;
-    _selected = null;
-  });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        SizedBox(
-          width: 460,
-          child: Column(
+    return PageFrame(
+      title: 'Kelola Booking',
+      subtitle: 'Pantau seluruh pemesanan customer.',
+      actions: [
+        IconButton(
+          tooltip: 'Muat ulang',
+          onPressed: () => setState(() => _generation++),
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
+      child: AsyncView<List<AdminBooking>>(
+        key: ValueKey(_generation),
+        load: _loadAll,
+        builder: (context, all, reload) {
+          int count(String s) => all.where((b) => b.booking.status == s).length;
+          final q = _query.trim().toLowerCase();
+          final shown = all.where((b) {
+            if (_status != null && b.booking.status != _status) return false;
+            return q.isEmpty ||
+                b.booking.kodeBooking.toLowerCase().contains(q) ||
+                b.namaCustomer.toLowerCase().contains(q);
+          }).toList();
+          return ListView(
             children: [
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
+              LayoutBuilder(
+                builder: (context, c) => GridView(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: c.maxWidth > 900 ? 4 : 2,
+                    mainAxisSpacing: 14,
+                    crossAxisSpacing: 14,
+                    mainAxisExtent: 96,
+                  ),
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
                   children: [
-                    Expanded(
-                      child: DropdownButtonFormField<String?>(
-                        initialValue: _status,
-                        decoration: const InputDecoration(
-                          labelText: 'Status',
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                        items: [
-                          const DropdownMenuItem(
-                            value: null,
-                            child: Text('Semua'),
-                          ),
-                          for (final e in bookingStatusLabels.entries)
-                            DropdownMenuItem(
-                              value: e.key,
-                              child: Text(e.value),
-                            ),
-                        ],
-                        onChanged: (v) => setState(() {
-                          _status = v;
-                          _codeFilter = null;
-                          _code.clear();
-                          _generation++;
-                          _selected = null;
-                        }),
-                      ),
+                    StatCard(label: 'Total Booking', value: '${all.length}'),
+                    StatCard(label: 'Pending', value: '${count('Pending')}'),
+                    StatCard(
+                      label: 'Lunas',
+                      value: '${count('Lunas')}',
+                      accent: AppColors.success,
                     ),
-                    const SizedBox(width: 8),
-                    SizedBox(
-                      width: 150,
-                      child: TextField(
-                        controller: _code,
-                        decoration: const InputDecoration(
-                          labelText: 'Kode',
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                        onSubmitted: (v) => setState(() {
-                          _codeFilter = v.trim().isEmpty ? null : v.trim();
-                          _status = null;
-                          _generation++;
-                          _selected = null;
-                        }),
-                      ),
+                    StatCard(
+                      label: 'Selesai',
+                      value: '${count('Selesai')}',
+                      accent: AppColors.muted,
                     ),
                   ],
                 ),
               ),
-              Expanded(
-                child: AsyncView<ListPage<Booking>>(
-                  key: ValueKey('$_status-$_codeFilter-$_generation'),
-                  load: () => AppScope.of(
-                    context,
-                  ).api.bookings(status: _status, code: _codeFilter),
-                  isEmpty: (p) => p.items.isEmpty,
-                  emptyMessage: 'Tidak ada pesanan.',
-                  builder: (context, page, reload) => ListView(
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  SizedBox(
+                    width: 360,
+                    child: TextField(
+                      onChanged: (v) => setState(() => _query = v),
+                      decoration: const InputDecoration(
+                        labelText: 'Cari booking',
+                        hintText: 'Kode booking atau nama customer',
+                        prefixIcon: Icon(Icons.search),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Wrap(
+                    spacing: 8,
                     children: [
-                      for (final b in page.items)
-                        ListTile(
-                          selected: _selected?.id == b.id,
-                          title: Text('${b.code} · ${b.packageName}'),
-                          subtitle: Text(
-                            '${b.contactName} · ${formatDate(b.tripStart)} – ${formatDate(b.tripEnd)}\n${formatRupiah(b.total)}',
-                          ),
-                          isThreeLine: true,
-                          trailing: Text(
-                            bookingStatusLabels[b.effectiveStatus] ??
-                                b.effectiveStatus,
-                          ),
-                          onTap: () => setState(() => _selected = b),
+                      ChoiceChip(
+                        label: const Text('Semua'),
+                        selected: _status == null,
+                        onSelected: (_) => setState(() => _status = null),
+                      ),
+                      for (final s in bookingStatuses)
+                        ChoiceChip(
+                          label: Text(s),
+                          selected: _status == s,
+                          onSelected: (_) => setState(() => _status = s),
                         ),
                     ],
                   ),
-                ),
+                ],
               ),
+              const SizedBox(height: 14),
+              DataCard(
+                columns: const [
+                  'Kode',
+                  'Customer',
+                  'Paket',
+                  'Bus',
+                  'Berangkat',
+                  'Total',
+                  'Status',
+                ],
+                empty: 'Tidak ada booking yang cocok.',
+                rows: [
+                  for (final b in shown)
+                    DataRow(
+                      onSelectChanged: (_) async {
+                        final changed = await showBookingDetail(
+                          context,
+                          bookingId: b.booking.id,
+                        );
+                        if (changed == true && mounted) {
+                          setState(() => _generation++);
+                        }
+                      },
+                      cells: [
+                        DataCell(Text(b.booking.kodeBooking)),
+                        DataCell(Text(b.namaCustomer)),
+                        DataCell(
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 220),
+                            child: Text(
+                              b.booking.namaPaket,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                        DataCell(Text(b.booking.namaBus)),
+                        DataCell(Text(formatDay(b.booking.tanggalBerangkat))),
+                        DataCell(Text(formatRupiah(b.booking.totalHarga))),
+                        DataCell(StatusChip(b.booking.status)),
+                      ],
+                    ),
+                ],
+              ),
+              const SizedBox(height: 24),
             ],
-          ),
-        ),
-        const VerticalDivider(width: 1),
-        Expanded(
-          child: _selected == null
-              ? const Center(child: Text('Pilih pesanan.'))
-              : BookingDetailPanel(
-                  key: ValueKey(_selected!.id),
-                  bookingId: _selected!.id,
-                  onChanged: _refresh,
-                ),
-        ),
-      ],
-    );
-  }
-}
-
-class BookingDetailPanel extends StatefulWidget {
-  const BookingDetailPanel({
-    super.key,
-    required this.bookingId,
-    required this.onChanged,
-  });
-  final String bookingId;
-  final VoidCallback onChanged;
-
-  @override
-  State<BookingDetailPanel> createState() => _BookingDetailPanelState();
-}
-
-class _BookingDetailPanelState extends State<BookingDetailPanel> {
-  Future<void> _run(Future<Object?> Function() action, String done) async {
-    try {
-      await action();
-      if (!mounted) return;
-      showInfo(context, done);
-      widget.onChanged();
-    } catch (e) {
-      if (mounted) showError(context, e);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final api = AppScope.of(context).api;
-    return AsyncView<Booking>(
-      load: () => api.booking(widget.bookingId),
-      builder: (context, b, reload) => ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          Text(
-            '${b.code} · ${bookingStatusLabels[b.effectiveStatus] ?? b.effectiveStatus}',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          Text(
-            'Label customer: ${b.displayStatus} · pembayaran ${b.paymentStatus}',
-          ),
-          const SizedBox(height: 8),
-          Text('${b.contactName} · ${b.contactPhone}'),
-          Text(
-            '${b.packageName} · ${b.busName} (${b.busType}) · ${b.participants} peserta',
-          ),
-          Text(
-            '${formatDateTime(b.tripStart)} s.d. ${formatDateTime(b.tripEnd)}',
-          ),
-          Text('${b.pickup} → ${b.destination}'),
-          const Divider(height: 24),
-          for (final l in b.lines)
-            Text('${l.label}: ${formatRupiah(l.lineTotal)}'),
-          Text(
-            'Total ${formatRupiah(b.total)} · terbayar ${formatRupiah(b.appliedNet)} · sisa ${formatRupiah(b.outstanding)}',
-          ),
-          if (b.hasOpenReconciliation)
-            const Text('Ada kasus rekonsiliasi terbuka untuk pesanan ini.'),
-          for (final i in b.invoices)
-            Text('${i.code}: ${formatRupiah(i.amount)} (${i.status})'),
-          const Divider(height: 24),
-          Text('Riwayat', style: Theme.of(context).textTheme.titleSmall),
-          for (final h in b.history)
-            Text(
-              '${formatDateTime(h.at)} — ${h.toStatus}${h.reason == null ? '' : ' (${h.reason})'}',
-            ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            children: [
-              if (b.status == 'CONFIRMED')
-                FilledButton(
-                  onPressed: () => _run(
-                    () => api.startTrip(b.id, expectedVersion: b.version),
-                    'Perjalanan dimulai.',
-                  ),
-                  child: const Text('Mulai perjalanan'),
-                ),
-              if (b.status == 'IN_PROGRESS')
-                FilledButton(
-                  onPressed: () => _run(
-                    () => api.completeTrip(b.id, expectedVersion: b.version),
-                    'Perjalanan selesai.',
-                  ),
-                  child: const Text('Selesaikan perjalanan'),
-                ),
-              if (b.canCancel)
-                OutlinedButton(
-                  onPressed: () async {
-                    final reason = await askText(
-                      context,
-                      title: 'Batalkan pesanan',
-                      label: 'Alasan pembatalan',
-                    );
-                    if (reason == null) return;
-                    await _run(
-                      () => api.cancel(
-                        b.id,
-                        expectedVersion: b.version,
-                        reason: reason,
-                      ),
-                      'Pesanan dibatalkan.',
-                    );
-                  },
-                  child: const Text('Batalkan'),
-                ),
-            ],
-          ),
-        ],
+          );
+        },
       ),
     );
   }

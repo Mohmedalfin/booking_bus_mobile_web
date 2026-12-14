@@ -103,7 +103,7 @@ export function createBookingService(
       packageId: string;
       tanggalBerangkat: string;
       tanggalPulang: string;
-      jumlahPeserta: number;
+      jumlahPeserta?: number;
     }) {
       const jumlahHari = rangeOf(input);
       const pkgSnap = await firestore
@@ -122,7 +122,11 @@ export function createBookingService(
         .get();
       const candidates = busSnaps.docs
         .map((d) => ({ id: d.id, doc: busSchema.parse(d.data()) }))
-        .filter((b) => b.doc.kapasitas >= input.jumlahPeserta);
+        .filter(
+          (b) =>
+            input.jumlahPeserta === undefined ||
+            b.doc.kapasitas >= input.jumlahPeserta,
+        );
       const available = [];
       for (const bus of candidates) {
         const days = await firestore.getAll(...dayRefs(bus.id, dates));
@@ -130,7 +134,10 @@ export function createBookingService(
         available.push({
           id: bus.id,
           doc: bus.doc,
-          rincianHarga: priceOf(pkg, bus.doc, input.jumlahPeserta, jumlahHari),
+          rincianHarga:
+            input.jumlahPeserta === undefined
+              ? undefined
+              : priceOf(pkg, bus.doc, input.jumlahPeserta, jumlahHari),
         });
       }
       available.sort((a, b) => a.doc.tarifPerhari - b.doc.tarifPerhari);

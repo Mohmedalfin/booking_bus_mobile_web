@@ -8,17 +8,16 @@ import '../../core/ui/async_view.dart';
 import '../../core/ui/status_chip.dart';
 import 'booking_detail_screen.dart';
 
-/// Filter label tampilan (BR-ST-11); `null` = semua.
-const _filters = <(String label, Set<String>? statuses)>[
+/// Filter status; `null` = semua.
+const _filters = <(String label, String? status)>[
   ('Semua', null),
-  ('Pending', {'Pending'}),
-  ('DP Dibayar', {'DP Dibayar'}),
-  ('Lunas', {'Lunas'}),
-  ('Selesai', {'Selesai'}),
-  ('Dibatalkan', {'Dibatalkan', 'Kedaluwarsa'}),
+  ('Pending', 'Pending'),
+  ('Lunas', 'Lunas'),
+  ('Selesai', 'Selesai'),
+  ('Dibatalkan', 'Dibatalkan'),
 ];
 
-/// CU-09: riwayat pesanan milik sendiri.
+/// Riwayat pesanan milik sendiri.
 class MyBookingsScreen extends StatefulWidget {
   const MyBookingsScreen({super.key});
 
@@ -37,11 +36,9 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
       emptyMessage:
           'Belum ada pesanan. Pilih kategori di Beranda untuk mulai memesan.',
       builder: (context, page, reload) {
-        final statuses = _filters[_filter].$2;
+        final status = _filters[_filter].$2;
         final items = page.items
-            .where(
-              (b) => statuses == null || statuses.contains(b.displayStatus),
-            )
+            .where((b) => status == null || b.status == status)
             .toList();
         return RefreshIndicator(
           onRefresh: reload,
@@ -128,18 +125,18 @@ class _BookingCard extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    b.code,
+                    b.kodeBooking,
                     style: const TextStyle(
                       color: AppColors.gold,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  StatusChip(b.displayStatus),
+                  StatusChip(b.status),
                 ],
               ),
               const SizedBox(height: 8),
               Text(
-                b.packageName,
+                b.namaPaket,
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w500,
@@ -155,7 +152,7 @@ class _BookingCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    '${formatDate(b.tripStart)} – ${formatDate(b.tripEnd)}',
+                    formatDayRange(b.tanggalBerangkat, b.tanggalPulang),
                     style: const TextStyle(
                       color: AppColors.muted,
                       fontSize: 13,
@@ -172,7 +169,7 @@ class _BookingCard extends StatelessWidget {
                     style: TextStyle(color: AppColors.muted, fontSize: 13),
                   ),
                   Text(
-                    formatRupiah(b.total),
+                    formatRupiah(b.totalHarga),
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ],

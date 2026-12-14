@@ -22,8 +22,12 @@ class CatalogPhoto extends StatelessWidget {
   final double radius;
   final IconData fallbackIcon;
 
-  /// Foto kategori mengikuti slug (kategori belum punya field foto di backend).
-  static String categoryPhotoKey(String slug) => 'asset:cat-$slug.jpg';
+  /// Foto kategori mengikuti nama tetap kategori ("Study Tour" → cat-study-tour.jpg).
+  static String categoryPhotoKey(String kategori) =>
+      'asset:cat-${categorySlug(kategori)}.jpg';
+
+  static String categorySlug(String kategori) =>
+      kategori.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '-');
 
   @override
   Widget build(BuildContext context) {

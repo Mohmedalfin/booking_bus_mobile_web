@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -124,6 +123,9 @@ class ApiClient {
     ),
   );
 
+  Future<ApiEnvelope> delete(String path) =>
+      _send(() async => _http.delete(_uri(path), headers: await _headers()));
+
   /// Unduh biner (PDF/XLSX/bukti) tanpa menampilkan URL publik.
   Future<BinaryResponse> download(
     String path, {
@@ -186,6 +188,7 @@ class ApiClient {
   }
 
   ApiEnvelope _parse(http.Response response) {
+    if (response.bodyBytes.isEmpty) return const ApiEnvelope(null, {});
     try {
       final decoded =
           jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
@@ -233,17 +236,11 @@ class ApiEnvelope {
   final Map<String, dynamic> meta;
 
   Map<String, dynamic> get map => data! as Map<String, dynamic>;
+  List<dynamic> get list => data! as List<dynamic>;
   String? get nextCursor => meta['nextCursor'] as String?;
 
+  /// Daftar `data: [...]` dengan `meta.nextCursor`.
   ListPage<T> page<T>(T Function(Map<String, dynamic>) parse) => ListPage([
-    for (final item in (map['items'] as List<dynamic>))
-      parse(item as Map<String, dynamic>),
+    for (final item in list) parse(item as Map<String, dynamic>),
   ], nextCursor);
-}
-
-/// Kunci idempotensi acak untuk submit/checkout; dibuat sekali per niat pengguna.
-String newIdempotencyKey() {
-  final random = Random.secure();
-  final bytes = List<int>.generate(18, (_) => random.nextInt(256));
-  return base64Url.encode(bytes).replaceAll('=', '');
 }

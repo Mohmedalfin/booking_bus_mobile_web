@@ -15,13 +15,13 @@ class EditProfileScreen extends StatefulWidget {
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final _form = GlobalKey<FormState>();
-  late final _name = TextEditingController(text: widget.profile.name);
-  late final _phone = TextEditingController(text: widget.profile.phone ?? '');
+  late final _name = TextEditingController(text: widget.profile.nama);
+  late final _phone = TextEditingController(text: widget.profile.noHp ?? '');
   late final _institution = TextEditingController(
-    text: widget.profile.institution ?? '',
+    text: widget.profile.instansi ?? '',
   );
   late final _address = TextEditingController(
-    text: widget.profile.address ?? '',
+    text: widget.profile.alamat ?? '',
   );
   bool _busy = false;
 
@@ -41,10 +41,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       final updated = await AppScope.of(context).api.updateMe(
         expectedVersion: widget.profile.version,
         changes: {
-          'name': _name.text.trim(),
-          'phone': _phone.text.trim(),
-          'institution': _institution.text.trim(),
-          'address': _address.text.trim(),
+          'nama': _name.text.trim(),
+          'noHp': _phone.text.trim(),
+          'instansi': _institution.text.trim(),
+          'alamat': _address.text.trim(),
         },
       );
       if (mounted) Navigator.of(context).pop(updated);

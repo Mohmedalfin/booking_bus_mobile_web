@@ -4,11 +4,12 @@ import 'package:mahendra_api/mahendra_api.dart';
 
 import '../../core/app_scope.dart';
 import '../../core/format.dart';
+import '../../core/theme.dart';
 import '../../core/ui/async_view.dart';
 import 'payment_screen.dart';
 
-/// Pembayaran manual (BR-PAY-17): unggah bukti transfer lalu tunggu verifikasi admin.
-/// Nominal ditetapkan server (invoice); klien hanya menampilkannya.
+/// Bagian pembayaran pada detail pesanan: riwayat bukti beserta catatan admin, dan tombol
+/// bayar / unggah ulang selama pesanan Pending dan tidak ada bukti yang sedang diperiksa.
 class PaymentSection extends StatefulWidget {
   const PaymentSection({
     super.key,
@@ -23,37 +24,37 @@ class PaymentSection extends StatefulWidget {
 }
 
 class _PaymentSectionState extends State<PaymentSection> {
-  late Future<List<PaymentProof>> _proofs = _load();
+  late Future<List<Payment>> _payments = _load();
 
-  Future<List<PaymentProof>> _load() =>
-      AppScope.of(context).api.proofs(widget.booking.id);
+  Future<List<Payment>> _load() =>
+      AppScope.of(context).api.payments(widget.booking.id);
 
   void _refresh() {
     final next = _load();
     setState(() {
-      _proofs = next;
+      _payments = next;
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final b = widget.booking;
-    final open = [
-      for (final i in b.invoices)
-        if (i.isOpen) i,
-    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('Pembayaran', style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 4),
-        for (final i in b.invoices)
+        Text(
+          'Terbayar ${formatRupiah(b.totalDibayar)} · sisa tagihan ${formatRupiah(b.sisaTagihan)}',
+        ),
+        if (b.menungguPembayaran)
           Text(
-            '${i.kind == 'DP' ? 'DP' : 'Pelunasan'}: ${formatRupiah(i.amount)} — ${_invoiceLabel(i)}',
+            'Batas pembayaran ${formatDateTime(b.batasBayar)}',
+            style: const TextStyle(color: AppColors.muted, fontSize: 13),
           ),
         const SizedBox(height: 8),
-        FutureBuilder<List<PaymentProof>>(
-          future: _proofs,
+        FutureBuilder<List<Payment>>(
+          future: _payments,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
               return const LinearProgressIndicator();
@@ -64,36 +65,34 @@ class _PaymentSectionState extends State<PaymentSection> {
                 onRetry: _refresh,
               );
             }
-            final proofs = snapshot.requireData;
+            final payments = snapshot.requireData;
+            final waiting = payments.any((p) => p.menunggu);
+            final rejected = payments.isNotEmpty && payments.first.ditolak;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final p in proofs) _ProofTile(proof: p),
-                for (final invoice in open)
-                  if (!proofs.any((p) => p.kind == invoice.kind && p.isPending))
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: OutlinedButton.icon(
-                        icon: const Icon(Icons.payments_outlined),
-                        label: Text(
-                          'Bayar ${invoice.kind == 'DP' ? 'DP' : 'pelunasan'}',
-                        ),
-                        onPressed: () async {
-                          await Navigator.of(context).push<void>(
-                            MaterialPageRoute<void>(
-                              builder: (_) => PaymentScreen(
-                                bookingId: b.id,
-                                invoiceKind: invoice.kind,
-                              ),
-                            ),
-                          );
-                          if (mounted) {
-                            _refresh();
-                            await widget.onChanged();
-                          }
-                        },
+                for (final p in payments) _ProofTile(payment: p),
+                if (b.menungguPembayaran && !waiting)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.payments_outlined),
+                      label: Text(
+                        rejected ? 'Unggah ulang bukti' : 'Bayar sekarang',
                       ),
+                      onPressed: () async {
+                        await Navigator.of(context).push<void>(
+                          MaterialPageRoute<void>(
+                            builder: (_) => PaymentScreen(bookingId: b.id),
+                          ),
+                        );
+                        if (mounted) {
+                          _refresh();
+                          await widget.onChanged();
+                        }
+                      },
                     ),
+                  ),
               ],
             );
           },
@@ -101,80 +100,68 @@ class _PaymentSectionState extends State<PaymentSection> {
       ],
     );
   }
-
-  String _invoiceLabel(InvoiceSummary i) => switch (i.status) {
-    'PAID' => 'lunas',
-    'OPEN' =>
-      i.dueAt == null
-          ? 'menunggu pembayaran'
-          : 'bayar sebelum ${formatDateTime(i.dueAt!)}',
-    'EXPIRED' => 'kedaluwarsa',
-    _ => 'dibatalkan',
-  };
 }
 
 class _ProofTile extends StatelessWidget {
-  const _ProofTile({required this.proof});
-  final PaymentProof proof;
+  const _ProofTile({required this.payment});
+  final Payment payment;
 
   @override
   Widget build(BuildContext context) {
-    final (label, color) = switch (proof.status) {
-      'APPROVED' => ('Terverifikasi', const Color(0xFF1B7F3B)),
-      'REJECTED' => ('Ditolak', const Color(0xFF8A1C1C)),
-      _ => ('Menunggu verifikasi admin', const Color(0xFF8A5A00)),
+    final (label, color) = switch (payment.status) {
+      'Diterima' => ('Terverifikasi', AppColors.success),
+      'Ditolak' => ('Ditolak', AppColors.danger),
+      _ => ('Menunggu verifikasi admin', AppColors.gold),
     };
     return Padding(
       padding: const EdgeInsets.only(top: 4),
-      child: Text.rich(
-        TextSpan(
-          children: [
+      child: Semantics(
+        container: true,
+        label:
+            'Bukti ${payment.metode} ${formatRupiah(payment.nominal)}: $label${payment.catatanAdmin == null ? '' : '. Catatan admin: ${payment.catatanAdmin}'}',
+        child: ExcludeSemantics(
+          child: Text.rich(
             TextSpan(
-              text:
-                  'Bukti ${proof.kind == 'DP' ? 'DP' : 'pelunasan'} (${formatRupiah(proof.declaredAmount)}): ',
+              children: [
+                TextSpan(
+                  text:
+                      'Bukti ${payment.metode} (${formatRupiah(payment.nominal)}): ',
+                ),
+                TextSpan(
+                  text: label,
+                  style: TextStyle(color: color, fontWeight: FontWeight.w600),
+                ),
+                if (payment.catatanAdmin != null)
+                  TextSpan(text: '\nCatatan admin: ${payment.catatanAdmin}'),
+              ],
             ),
-            TextSpan(
-              text: label,
-              style: TextStyle(color: color, fontWeight: FontWeight.w600),
-            ),
-            if (proof.reviewNote != null)
-              TextSpan(text: '\nCatatan admin: ${proof.reviewNote}'),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// Memilih berkas (JPG/PNG/PDF ≤ 5 MB), menampilkan nominal invoice, mengunggah.
+/// Memilih berkas (JPG/PNG/PDF ≤ 5 MB) lalu mengunggah. Nominal ditetapkan server.
 class UploadProofScreen extends StatefulWidget {
   const UploadProofScreen({
     super.key,
     required this.booking,
-    required this.invoice,
-    this.methodLabel,
+    required this.metode,
   });
   final Booking booking;
-  final InvoiceSummary invoice;
 
-  /// Metode yang dipilih di halaman pembayaran (informasi tampilan saja).
-  final String? methodLabel;
+  /// `Transfer` atau `QRIS`.
+  final String metode;
 
   @override
   State<UploadProofScreen> createState() => _UploadProofScreenState();
 }
 
 class _UploadProofScreenState extends State<UploadProofScreen> {
-  final _sender = TextEditingController();
   PlatformFile? _file;
   bool _busy = false;
   String? _fileError;
-
-  @override
-  void dispose() {
-    _sender.dispose();
-    super.dispose();
-  }
 
   Future<void> _choose() async {
     final result = await FilePicker.platform.pickFiles(
@@ -199,11 +186,9 @@ class _UploadProofScreenState extends State<UploadProofScreen> {
     try {
       await AppScope.of(context).api.uploadProof(
         widget.booking.id,
-        kind: widget.invoice.kind,
+        metode: widget.metode,
         bytes: file.bytes!,
         filename: file.name,
-        amount: widget.invoice.amount,
-        senderName: _sender.text.trim(),
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -223,22 +208,20 @@ class _UploadProofScreenState extends State<UploadProofScreen> {
   Widget build(BuildContext context) {
     final file = _file;
     return Scaffold(
-      appBar: AppBar(title: const Text('Unggah bukti transfer')),
+      appBar: AppBar(title: const Text('Unggah bukti pembayaran')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            'Nominal yang harus ditransfer',
+            'Nominal yang harus dibayar',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           Text(
-            formatRupiah(widget.invoice.amount),
+            formatRupiah(widget.booking.sisaTagihan),
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 4),
-          const Text('Nominal harus sama persis dengan invoice.'),
-          if (widget.methodLabel != null)
-            Text('Metode pembayaran: ${widget.methodLabel}'),
+          Text('Metode pembayaran: ${widget.metode}'),
           const SizedBox(height: 16),
           OutlinedButton.icon(
             onPressed: _busy ? null : _choose,
@@ -254,16 +237,7 @@ class _UploadProofScreenState extends State<UploadProofScreen> {
               _fileError!,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _sender,
-            maxLength: 120,
-            decoration: const InputDecoration(
-              labelText: 'Nama pengirim (opsional)',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           FilledButton(
             onPressed: (_busy || file == null || _fileError != null)
                 ? null
