@@ -22,7 +22,8 @@ export const availabilityQuerySchema = z.strictObject({
   packageId: tripFields.packageId,
   tanggalBerangkat: dateOnly,
   tanggalPulang: dateOnly,
-  jumlahPeserta: z.coerce.number().int().min(1).max(100),
+  /** Opsional: tanpa peserta, kapasitas tidak difilter dan harga tidak dihitung (diisi di Form Booking). */
+  jumlahPeserta: z.coerce.number().int().min(1).max(100).optional(),
 });
 
 export const quoteSchema = z.strictObject({

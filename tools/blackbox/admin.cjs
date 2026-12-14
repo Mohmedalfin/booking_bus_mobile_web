@@ -2,7 +2,7 @@
 // Prasyarat: ./reset.sh dan ./run-flutter.sh (customer :7001, admin :7002).
 const fs = require('fs');
 const { chromium, newPage, SP, recorder, boot, btn, fill } = require('./lib.cjs');
-const { state, text, expectText, register, toBusList, busCards, upload } = require('./customer.cjs');
+const { state, text, expectText, register, toBusList, busCards, upload, pickBusFor40 } = require('./customer.cjs');
 const CUST = 'http://127.0.0.1:7001', ADM = 'http://127.0.0.1:7002';
 const ADMIN = { email: 'admin.uji@example.test', pass: 'UjiAdmin#2026' };
 const nav = (p, name) => p.getByRole('button', { name, exact: true }).click();
@@ -48,8 +48,7 @@ const detailOf = async (A) => {
     await btn(C, 'Cek Bus Tersedia').click();
     await expectText(C, /Paket dipilih/); await C.waitForTimeout(800);
     S.busesFor28 = await busCards(C).count();
-    await busCards(C).first().click();
-    await expectText(C, /Form Booking/);
+    await pickBusFor40(C);
     await fill(C, 'Lokasi penjemputan', 'SMA Negeri 1 Semarang');
     await btn(C, 'Lanjut ke Ringkasan').click();
     await expectText(C, /Ringkasan Booking/);

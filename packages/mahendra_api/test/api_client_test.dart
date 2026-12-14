@@ -153,7 +153,6 @@ void main() {
         });
         expect(result.jumlahHari, 3);
         expect(result.buses.single.bus.fasilitas, ['AC', 'Toilet']);
-        expect(result.buses.single.rincianHarga.totalHarga, 44500000);
       },
     );
 

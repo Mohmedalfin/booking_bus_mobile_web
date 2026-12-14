@@ -100,7 +100,7 @@ Header `Authorization: Bearer <ID token>`; tulis sensitif menerima `Idempotency-
 | ---- | -------- | ----- |
 | Auth/Profil | `POST /auth/register`, `GET/PATCH /me` | publik / user |
 | Katalog | `GET /categories`, `GET /packages?kategori=`, `GET /packages/:id` | user |
-| Ketersediaan | `GET /availability?packageId&from&to&peserta` → bus tersedia + harga | user |
+| Ketersediaan | `GET /availability?packageId&tanggalBerangkat&tanggalPulang[&jumlahPeserta]` → bus tersedia; `jumlahPeserta` opsional (tanpa itu: tanpa filter kapasitas dan tanpa harga; peserta diisi di Form Booking, harga dari `/pricing/quote`) | user |
 | Harga | `POST /pricing/quote` | user |
 | Booking | `POST /bookings`, `GET /bookings` (milik), `GET /bookings/:id`, `POST /bookings/:id/cancel` | customer |
 | Pembayaran | `GET /payment-instructions`, `POST /bookings/:id/payments` (multipart: `file`, `metode`), `GET /bookings/:id/payments`, `GET /payments/:id/proof` | customer |

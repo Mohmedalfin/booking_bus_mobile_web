@@ -90,6 +90,27 @@ describe("F-03/04/05 ketersediaan, harga, booking", () => {
     expect(row.rincianHarga.totalHarga).toBe(39_000_000);
   });
 
+  it("availability tanpa jumlahPeserta: semua bus kosong tampil, tanpa harga (peserta diisi di Form Booking)", async () => {
+    const packageId = await insertPackage(db);
+    const big = await insertBus(db, { nama: "Bus Besar", kapasitas: 50 });
+    const small = await insertBus(db, { nama: "Bus Kecil", kapasitas: 10 });
+    const res = await request(app)
+      .get("/api/v1/availability")
+      .query({
+        packageId,
+        tanggalBerangkat: "2026-12-20",
+        tanggalPulang: "2026-12-22",
+      })
+      .set(bearer(bob.token));
+    expect(res.status).toBe(200);
+    const rows = res.body.data.buses as {
+      id: string;
+      rincianHarga?: unknown;
+    }[];
+    expect(rows.map((b) => b.id)).toEqual(expect.arrayContaining([big, small]));
+    expect(rows.every((b) => b.rincianHarga === undefined)).toBe(true);
+  });
+
   it("AC-05.1/05.2 quote memakai hitungHarga dan melaporkan ketersediaan", async () => {
     const packageId = await insertPackage(db, { hargaPaket: 1_550_000 });
     const busId = await insertBus(db, { tarifPerhari: 4_500_000 });

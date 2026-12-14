@@ -70,16 +70,20 @@ Future<void> _toReview(WidgetTester tester) async {
   // Tanggal kembali terisi saran durasi paket (2 hari).
   expect(find.textContaining('Lama sewa: 2 hari'), findsOneWidget);
 
-  await tester.enterText(
-    find.widgetWithText(TextFormField, 'Jumlah peserta'),
-    '40',
-  );
+  // Jumlah peserta tidak lagi diisi di Pilih Tanggal.
+  expect(find.widgetWithText(TextFormField, 'Jumlah peserta'), findsNothing);
   await tester.tap(find.text('Cek Bus Tersedia'));
   await tester.pumpAndSettle();
   expect(find.text('Bus Satu'), findsOneWidget);
   await tester.tap(find.widgetWithText(FilledButton, 'Pilih Bus'));
   await tester.pumpAndSettle();
 
+  // Daftar bus tidak menampilkan total harga; peserta diisi di Form Booking.
+  expect(find.textContaining('total (bus'), findsNothing);
+  await tester.enterText(
+    find.widgetWithText(TextFormField, 'Jumlah peserta'),
+    '40',
+  );
   await tester.enterText(
     find.widgetWithText(TextFormField, 'Lokasi penjemputan'),
     'Sekolah',

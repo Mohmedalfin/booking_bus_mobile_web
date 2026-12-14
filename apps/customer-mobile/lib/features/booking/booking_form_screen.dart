@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mahendra_api/mahendra_api.dart';
 
 import '../../core/app_scope.dart';
@@ -29,6 +30,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
   final _pickup = TextEditingController();
   final _destination = TextEditingController();
   final _notes = TextEditingController();
+  final _participants = TextEditingController();
   bool _busy = false;
   Profile? _profile;
 
@@ -48,7 +50,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_pickup, _destination, _notes]) {
+    for (final c in [_pickup, _destination, _notes, _participants]) {
       c.dispose();
     }
     super.dispose();
@@ -56,11 +58,14 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
 
   Future<void> _continue() async {
     if (!_form.currentState!.validate()) return;
+    final search = widget.search.withParticipants(
+      int.parse(_participants.text.trim()),
+    );
     setState(() => _busy = true);
     try {
       final quote = await AppScope.of(
         context,
-      ).api.quote(widget.search, widget.option.bus.id);
+      ).api.quote(search, widget.option.bus.id);
       if (!mounted) return;
       if (!quote.tersedia) {
         showError(
@@ -75,7 +80,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => BookingReviewScreen(
-            search: widget.search,
+            search: search,
             busId: widget.option.bus.id,
             quote: quote,
             profile: _profile,
@@ -131,11 +136,6 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                       'Tanggal',
                       formatDayRange(s.tanggalBerangkat, s.tanggalPulang),
                     ),
-                    _InfoRow('Peserta', '${s.jumlahPeserta} orang'),
-                    _InfoRow(
-                      'Total',
-                      formatRupiah(widget.option.rincianHarga.totalHarga),
-                    ),
                   ],
                 ),
               ),
@@ -165,6 +165,27 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                       if (_profile!.instansi != null)
                         _ReadonlyField('Instansi', _profile!.instansi!),
                     ],
+                    TextFormField(
+                      controller: _participants,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: InputDecoration(
+                        labelText: 'Jumlah peserta',
+                        helperText: 'Maksimal ${bus.kapasitas} (kapasitas bus)',
+                        border: const OutlineInputBorder(),
+                      ),
+                      validator: (v) {
+                        final n = int.tryParse((v ?? '').trim());
+                        if (n == null || n < 1) {
+                          return 'Masukkan jumlah peserta';
+                        }
+                        if (n > bus.kapasitas) {
+                          return 'Melebihi kapasitas bus (${bus.kapasitas})';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 12),
                     TextFormField(
                       controller: _pickup,
                       decoration: const InputDecoration(

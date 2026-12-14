@@ -36,7 +36,6 @@ async function toBusList(p, category, pkg, day, people) {
   await btn(p, 'Pilih Tanggal', { exact: true }).click();
   await expectText(p, /Jadwal Perjalanan/);
   await pickDay(p, 'Tanggal berangkat', day);
-  await fill(p, /Jumlah peserta/, String(people));
 }
 
 
@@ -46,7 +45,20 @@ const upload = async (p, file) => {
   await fc.setFiles(FX + file);
 };
 
-module.exports = { state, text, expectText, register, toBusList, rupiah, URL, FX, busCards, upload };
+// Bus termurah (31 seat) tidak cukup untuk 40 peserta: Form Booking menolak, lalu pilih bus berikutnya.
+async function pickBusFor40(p) {
+  await busCards(p).first().click();
+  await expectText(p, /Form Booking/);
+  await fill(p, /Jumlah peserta/, '40');
+  await btn(p, 'Lanjut ke Ringkasan').click();
+  await expectText(p, /Melebihi kapasitas bus \(31\)/);
+  await p.getByRole('button', { name: 'Back' }).click();
+  await expectText(p, /Paket dipilih/);
+  await busCards(p).nth(1).click();
+  await expectText(p, /Form Booking/);
+  await fill(p, /Jumlah peserta/, '40');
+}
+module.exports = { state, text, expectText, register, toBusList, rupiah, URL, FX, busCards, upload, pickBusFor40 };
 
 if (require.main === module) (async () => {
   const b = await chromium.launch();
@@ -65,19 +77,21 @@ if (require.main === module) (async () => {
 
   await r.tc('TC-C02', 'Pilih Tanggal: kembali terisi saran durasi paket, hanya bus tersedia yang tampil', async () => {
     await toBusList(A, 'Study Tour', 'Study Tour Bandung - Jogja', 28, 40);
+    if (await A.getByRole('textbox', { name: /Jumlah peserta/ }).count()) throw new Error('jumlah peserta masih ada di Pilih Tanggal');
     await expectText(A, /Tanggal kembali: 30 Des 2026/);
     await expectText(A, /Lama sewa: 3 hari/);
     await btn(A, 'Cek Bus Tersedia').click();
     await expectText(A, /Paket dipilih/);
     await A.waitForTimeout(800);
+    const bt = await text(A);
+    if (/total \(bus|Rp\d/.test(bt.split('Paket dipilih')[1] || '')) throw new Error('kartu bus masih menampilkan harga');
     S.buses = await busCards(A).count();
     if (S.buses < 2) throw new Error('daftar bus terlalu sedikit: ' + S.buses);
     return S.buses + ' bus tersedia';
   }, A, true);
 
   await r.tc('TC-C03', 'Form Booking lalu Ringkasan: rincian = paket×peserta + tarif×hari', async () => {
-    await busCards(A).first().click();
-    await expectText(A, /Form Booking/);
+    await pickBusFor40(A);
     await fill(A, 'Lokasi penjemputan', 'SMA Negeri 1 Semarang');
     await btn(A, 'Lanjut ke Ringkasan').click();
     const t = await expectText(A, /Ringkasan Booking/);

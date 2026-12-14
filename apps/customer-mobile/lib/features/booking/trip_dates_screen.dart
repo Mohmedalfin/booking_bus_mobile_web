@@ -7,7 +7,8 @@ import '../../core/theme.dart';
 import '../../core/ui/async_view.dart';
 import '../catalog/bus_picker_screen.dart';
 
-/// Pilih Tanggal: rentang sewa (inklusif, WIB, maks. [maxRentalDays] hari) dan jumlah peserta.
+/// Pilih Tanggal: rentang sewa (inklusif, WIB, maks. [maxRentalDays] hari).
+/// Jumlah peserta diisi kemudian di Form Booking.
 /// Tanggal kembali terisi saran dari durasi paket, tetapi dapat diubah. Hanya bus yang
 /// tersedia pada rentang ini yang ditampilkan di langkah berikutnya.
 class TripDatesScreen extends StatefulWidget {
@@ -25,7 +26,6 @@ const maxRentalDays = 14;
 
 class _TripDatesScreenState extends State<TripDatesScreen> {
   final _form = GlobalKey<FormState>();
-  final _participants = TextEditingController();
   DateTime? _from;
   DateTime? _to;
   bool _busy = false;
@@ -34,7 +34,6 @@ class _TripDatesScreenState extends State<TripDatesScreen> {
 
   @override
   void dispose() {
-    _participants.dispose();
     super.dispose();
   }
 
@@ -89,7 +88,6 @@ class _TripDatesScreenState extends State<TripDatesScreen> {
       packageId: widget.package.id,
       tanggalBerangkat: dayString(_from!),
       tanggalPulang: dayString(_to!),
-      jumlahPeserta: int.parse(_participants.text.trim()),
     );
     setState(() => _busy = true);
     try {
@@ -199,21 +197,6 @@ class _TripDatesScreenState extends State<TripDatesScreen> {
                         color: AppColors.muted,
                         fontSize: 12,
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _participants,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Jumlah peserta',
-                      ),
-                      validator: (v) {
-                        final n = int.tryParse((v ?? '').trim());
-                        if (n == null || n < 1) {
-                          return 'Masukkan jumlah peserta';
-                        }
-                        return null;
-                      },
                     ),
                   ],
                 ),

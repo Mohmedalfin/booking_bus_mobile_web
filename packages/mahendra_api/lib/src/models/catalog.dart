@@ -118,19 +118,15 @@ class RincianHarga {
   final int totalHarga;
 }
 
-/// Bus yang tersedia pada rentang tanggal beserta harga totalnya.
+/// Bus yang tersedia pada rentang tanggal. Harga dihitung setelah jumlah peserta
+/// diisi (kutipan di Form Booking), sehingga tidak ada pada daftar bus.
 class AvailableBus {
-  const AvailableBus({required this.bus, required this.rincianHarga});
+  const AvailableBus({required this.bus});
 
-  factory AvailableBus.fromJson(Map<String, dynamic> json) => AvailableBus(
-    bus: Bus.fromJson(json),
-    rincianHarga: RincianHarga.fromJson(
-      json['rincianHarga'] as Map<String, dynamic>,
-    ),
-  );
+  factory AvailableBus.fromJson(Map<String, dynamic> json) =>
+      AvailableBus(bus: Bus.fromJson(json));
 
   final Bus bus;
-  final RincianHarga rincianHarga;
 }
 
 class Availability {
@@ -168,18 +164,27 @@ class TripSearch {
     required this.packageId,
     required this.tanggalBerangkat,
     required this.tanggalPulang,
-    required this.jumlahPeserta,
+    this.jumlahPeserta,
   });
 
   final String packageId;
   final String tanggalBerangkat;
   final String tanggalPulang;
-  final int jumlahPeserta;
+
+  /// Diisi di Form Booking; null pada tahap pilih tanggal dan pilih bus.
+  final int? jumlahPeserta;
+
+  TripSearch withParticipants(int jumlah) => TripSearch(
+    packageId: packageId,
+    tanggalBerangkat: tanggalBerangkat,
+    tanggalPulang: tanggalPulang,
+    jumlahPeserta: jumlah,
+  );
 
   Map<String, Object?> toJson() => {
     'packageId': packageId,
     'tanggalBerangkat': tanggalBerangkat,
     'tanggalPulang': tanggalPulang,
-    'jumlahPeserta': jumlahPeserta,
+    if (jumlahPeserta != null) 'jumlahPeserta': jumlahPeserta,
   };
 }

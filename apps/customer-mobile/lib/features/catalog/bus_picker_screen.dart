@@ -56,7 +56,7 @@ class BusPickerScreen extends StatelessWidget {
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     Text(
-                      '${formatDayRange(search.tanggalBerangkat, search.tanggalPulang)} · ${availability.jumlahHari} hari · ${search.jumlahPeserta} peserta',
+                      '${formatDayRange(search.tanggalBerangkat, search.tanggalPulang)} · ${availability.jumlahHari} hari',
                       style: const TextStyle(
                         color: AppColors.muted,
                         fontSize: 12,
@@ -73,8 +73,8 @@ class BusPickerScreen extends StatelessWidget {
               padding: EdgeInsets.all(24),
               child: Center(
                 child: Text(
-                  'Tidak ada bus yang tersedia untuk tanggal dan jumlah peserta ini. '
-                  'Ubah tanggal atau jumlah peserta.',
+                  'Tidak ada bus yang tersedia untuk tanggal ini. '
+                  'Ubah tanggal perjalanan.',
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -111,7 +111,6 @@ class _BusCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final bus = option.bus;
     final facilities = [bus.kelas, ...bus.fasilitas.take(3)].join(' • ');
-    final total = option.rincianHarga.totalHarga;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(10),
@@ -126,8 +125,7 @@ class _BusCard extends StatelessWidget {
                 children: [
                   Semantics(
                     container: true,
-                    label:
-                        '${bus.nama}, kapasitas ${bus.kapasitas} seat, ${formatRupiah(bus.tarifPerhari)} per hari, total ${formatRupiah(total)}',
+                    label: '${bus.nama}, kapasitas ${bus.kapasitas} seat.',
                     child: ExcludeSemantics(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -153,28 +151,6 @@ class _BusCard extends StatelessWidget {
                             style: const TextStyle(
                               color: AppColors.muted,
                               fontSize: 13,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text.rich(
-                            TextSpan(
-                              children: [
-                                TextSpan(
-                                  text: formatRupiah(total),
-                                  style: const TextStyle(
-                                    color: AppColors.gold,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                TextSpan(
-                                  text:
-                                      ' total (bus ${formatRupiah(bus.tarifPerhari)}/hari)',
-                                  style: const TextStyle(
-                                    color: AppColors.muted,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
                             ),
                           ),
                         ],

@@ -63,7 +63,8 @@ class CustomerApi {
             'packageId': search.packageId,
             'tanggalBerangkat': search.tanggalBerangkat,
             'tanggalPulang': search.tanggalPulang,
-            'jumlahPeserta': '${search.jumlahPeserta}',
+            if (search.jumlahPeserta != null)
+              'jumlahPeserta': '${search.jumlahPeserta}',
           },
         )).map,
       );
