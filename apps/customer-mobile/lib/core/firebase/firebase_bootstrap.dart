@@ -24,8 +24,9 @@ Future<FirebaseAuth> initializeFirebase({
     _ensureProject(app, DefaultFirebaseOptions.cloudProjectId);
     return FirebaseAuth.instanceFor(app: app);
   }
-  if (!kDebugMode) {
-    throw StateError('Firebase emulator is debug-only');
+  // Emulator hanya untuk debug/profile lokal; build release tidak pernah boleh memakainya.
+  if (kReleaseMode) {
+    throw StateError('Firebase emulator is not allowed in release builds');
   }
   final app = await Firebase.initializeApp(
     name: emulatorAppName,
