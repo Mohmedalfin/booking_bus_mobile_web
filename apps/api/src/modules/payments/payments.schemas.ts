@@ -11,7 +11,6 @@ import {
 export const uploadFieldsSchema = z.strictObject({
   metode: z.enum(PAYMENT_METODE),
   jenis: z.enum(PAYMENT_JENIS).default("Pelunasan"),
-  nominal: z.coerce.number().int().min(1).optional(),
 });
 
 export const rejectSchema = z.strictObject({

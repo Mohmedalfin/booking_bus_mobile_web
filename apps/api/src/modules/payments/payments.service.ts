@@ -116,7 +116,6 @@ export function createPaymentsService(
       input: {
         metode: "Transfer" | "QRIS";
         jenis: "Pelunasan" | "DP";
-        nominal?: number;
         bytes: Buffer;
         declaredType: string;
       },
@@ -125,21 +124,12 @@ export function createPaymentsService(
       if (input.jenis === "DP" && !config.enableDp) {
         throw new AppError(
           "VALIDATION_ERROR",
-          "Pembayaran DP belum diaktifkan",
+          "Pembayaran DP tidak diaktifkan",
         );
-      }
-      if (input.jenis === "Pelunasan" && input.nominal !== undefined) {
-        throw new AppError(
-          "VALIDATION_ERROR",
-          "Nominal pelunasan ditentukan server",
-        );
-      }
-      if (input.jenis === "DP" && input.nominal === undefined) {
-        throw new AppError("VALIDATION_ERROR", "Nominal DP wajib diisi");
       }
       const file = inspectProofFile(input.bytes, input.declaredType);
       const early = await loadBookingFor(bookingId, principal);
-      if (early.status !== "Pending") {
+      if (early.status !== "Pending" && early.status !== "DP Dibayar") {
         throw new AppError(
           "INVALID_TRANSITION",
           "Booking tidak lagi menunggu pembayaran",
@@ -158,7 +148,7 @@ export function createPaymentsService(
           if (booking.userId !== principal.uid) {
             throw new AppError("NOT_FOUND", "Booking tidak ditemukan");
           }
-          if (booking.status !== "Pending") {
+          if (booking.status !== "Pending" && booking.status !== "DP Dibayar") {
             throw new AppError(
               "INVALID_TRANSITION",
               "Booking tidak lagi menunggu pembayaran",
@@ -171,7 +161,30 @@ export function createPaymentsService(
             );
           }
           const sisa = booking.totalHarga - booking.totalDibayar;
-          const nominal = input.jenis === "DP" ? input.nominal! : sisa;
+          const at = now();
+          // BR-PAY-09: nominal selalu dari server — DP persentase tetap, pelunasan = sisa.
+          let nominal = sisa;
+          if (input.jenis === "DP") {
+            if (booking.status !== "Pending") {
+              throw new AppError("INVALID_TRANSITION", "DP sudah dibayar");
+            }
+            if (booking.nominalDp === null) {
+              throw new AppError(
+                "VALIDATION_ERROR",
+                "DP tidak tersedia untuk booking ini; bayar lunas",
+              );
+            }
+            nominal = booking.nominalDp;
+          } else if (
+            booking.status === "DP Dibayar" &&
+            booking.batasPelunasan !== null &&
+            booking.batasPelunasan.toMillis() <= at.getTime()
+          ) {
+            throw new AppError(
+              "INVALID_TRANSITION",
+              "Batas pelunasan sudah terlewat",
+            );
+          }
           if (nominal < 1 || nominal > sisa) {
             throw new AppError(
               "VALIDATION_ERROR",
@@ -179,7 +192,6 @@ export function createPaymentsService(
               { sisaTagihan: sisa },
             );
           }
-          const at = now();
           const stamp = Timestamp.fromDate(at);
           const payment = paymentSchema.parse({
             bookingId,
@@ -214,6 +226,7 @@ export function createPaymentsService(
               sesudah: {
                 bookingId,
                 nominal,
+                jenis: input.jenis,
                 metode: input.metode,
                 status: "Menunggu",
               },
@@ -340,11 +353,11 @@ export function createPaymentsService(
         const bookingRef = bookings.doc(payment.bookingId);
         const bookingSnap = await tx.get(bookingRef);
         const booking = bookingSchema.parse(bookingSnap.data());
-        if (booking.status !== "Pending") {
+        if (booking.status !== "Pending" && booking.status !== "DP Dibayar") {
           // BR-PAY-07: pembayaran terlambat tidak menghidupkan booking; admin menolak manual.
           throw new AppError(
             "INVALID_TRANSITION",
-            "Booking sudah tidak Pending; tolak pembayaran dan tangani dana secara manual",
+            "Booking sudah tidak menunggu pembayaran; tolak pembayaran dan tangani dana secara manual",
             { statusBooking: booking.status },
           );
         }
@@ -352,9 +365,22 @@ export function createPaymentsService(
         const stamp = Timestamp.fromDate(at);
         const totalDibayar = booking.totalDibayar + payment.nominal;
         const lunas = totalDibayar >= booking.totalHarga;
+        // BR-STS: lunas → Lunas; DP (belum lunas) dari Pending → DP Dibayar.
         const status = lunas
           ? nextStatus(booking.status, "verifikasi", "admin")
-          : booking.status;
+          : booking.status === "Pending"
+            ? nextStatus(booking.status, "verifikasi-dp", "admin")
+            : booking.status;
+        // Bila H-n sudah lewat saat DP disetujui, beri tenggang 24 jam agar tidak langsung hangus.
+        const batasPelunasan =
+          status === "DP Dibayar" && booking.status === "Pending"
+            ? Timestamp.fromMillis(
+                Math.max(
+                  booking.batasPelunasan?.toMillis() ?? 0,
+                  at.getTime() + 24 * 3_600_000,
+                ),
+              )
+            : booking.batasPelunasan;
         tx.update(paymentRef, {
           status: "Diterima",
           diverifikasiOleh: principal.uid,
@@ -364,6 +390,7 @@ export function createPaymentsService(
         tx.update(bookingRef, {
           totalDibayar,
           status,
+          batasPelunasan,
           pembayaranMenungguId: null,
           diubahPada: stamp,
         });
@@ -387,7 +414,7 @@ export function createPaymentsService(
             firestore,
             tx,
             {
-              aksi: "booking.lunas",
+              aksi: status === "Lunas" ? "booking.lunas" : "booking.dp-dibayar",
               entitas: "booking",
               entitasId: payment.bookingId,
               aktorUid: principal.uid,

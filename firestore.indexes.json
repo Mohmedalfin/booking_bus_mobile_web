@@ -9,6 +9,8 @@
       { "fieldPath": "dibuatPada", "order": "DESCENDING" } ] },
     { "collectionGroup": "bookings", "queryScope": "COLLECTION", "fields": [
       { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "batasBayar", "order": "ASCENDING" } ] },
+    { "collectionGroup": "bookings", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "batasPelunasan", "order": "ASCENDING" } ] },
     { "collectionGroup": "payments", "queryScope": "COLLECTION", "fields": [
       { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "dibuatPada", "order": "DESCENDING" } ] },
     { "collectionGroup": "payments", "queryScope": "COLLECTION", "fields": [

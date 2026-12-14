@@ -30,8 +30,15 @@ const schema = z
     PAYMENT_DEADLINE_HOURS: z.coerce.number().int().min(1).max(720).default(24),
     // BR-TIME-04
     MAX_RENTAL_DAYS: z.coerce.number().int().min(1).max(60).default(14),
-    // DEC-R03: jenis DP dinonaktifkan sampai PO memutuskan.
-    ENABLE_DP: flag,
+    // DEC-R03 (disetujui): skema DP aktif; flag tetap tersedia untuk mematikan DP.
+    ENABLE_DP: z
+      .enum(["true", "false"])
+      .default("true")
+      .transform((v) => v === "true"),
+    // DP = persentase dari total (BR-PAY-09).
+    DP_PERCENT: z.coerce.number().int().min(1).max(99).default(30),
+    // Pelunasan paling lambat H-[n] sebelum berangkat (BR-PAY-10).
+    FULL_PAYMENT_LEAD_DAYS: z.coerce.number().int().min(1).max(60).default(7),
     // Bucket privat bukti bayar (R2); kosong = upload menjawab 503.
     PROOF_STORAGE_BUCKET: optionalSecret(z.string().min(3).max(222)),
     // Rahasia job terjadwal /internal/jobs/* (R2); kosong = endpoint nonaktif.

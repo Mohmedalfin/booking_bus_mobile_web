@@ -2,7 +2,11 @@ import { AppError } from "../common/errors.js";
 import type { BookingStatus } from "../db/schemas/index.js";
 
 export type Actor = "customer" | "admin" | "system";
-export type TransitionTrigger = "verifikasi" | "batal" | "selesai";
+export type TransitionTrigger =
+  | "verifikasi-dp"
+  | "verifikasi"
+  | "batal"
+  | "selesai";
 
 interface Rule {
   from: BookingStatus;
@@ -13,7 +17,20 @@ interface Rule {
 
 // BR-STS: tabel transisi tunggal. Transisi di luar tabel ditolak.
 const RULES: readonly Rule[] = [
+  {
+    from: "Pending",
+    to: "DP Dibayar",
+    trigger: "verifikasi-dp",
+    actors: ["admin"],
+  },
   { from: "Pending", to: "Lunas", trigger: "verifikasi", actors: ["admin"] },
+  { from: "DP Dibayar", to: "Lunas", trigger: "verifikasi", actors: ["admin"] },
+  {
+    from: "DP Dibayar",
+    to: "Dibatalkan",
+    trigger: "batal",
+    actors: ["admin", "system"],
+  },
   {
     from: "Pending",
     to: "Dibatalkan",

@@ -24,6 +24,11 @@ import {
   releasesSchedule,
   type Actor,
 } from "../../domain/booking-status.js";
+import {
+  batasPelunasanRencana,
+  dpDitawarkan,
+  hitungDp,
+} from "../../domain/dp.js";
 import { hitungHarga } from "../../domain/pricing.js";
 import { writeAudit } from "../security/audit.js";
 import { decodeCursor, encodeCursor } from "../security/pagination.js";
@@ -32,6 +37,10 @@ import type { CreateBookingInput } from "./booking.schemas.js";
 export interface BookingConfig {
   maxRentalDays: number;
   paymentDeadlineHours: number;
+  /** Skema DP (DEC-R03): persentase dan batas pelunasan H-n. */
+  enableDp: boolean;
+  dpPercent: number;
+  pelunasanLeadDays: number;
 }
 
 export interface Principal {
@@ -221,6 +230,14 @@ export function createBookingService(
 
             const at = now();
             const stamp = Timestamp.fromDate(at);
+            // BR-PAY-09/10: DP dihitung server; hanya bila berangkat cukup jauh.
+            const dp =
+              config.enableDp &&
+              dpDitawarkan(
+                toWibDate(at),
+                input.tanggalBerangkat,
+                config.pelunasanLeadDays,
+              );
             const bookingRef = bookings.doc();
             const booking = bookingSchema.parse({
               kodeBooking: kode,
@@ -237,6 +254,17 @@ export function createBookingService(
               rincianHarga,
               totalHarga: rincianHarga.totalHarga,
               totalDibayar: 0,
+              nominalDp: dp
+                ? hitungDp(rincianHarga.totalHarga, config.dpPercent)
+                : null,
+              batasPelunasan: dp
+                ? Timestamp.fromDate(
+                    batasPelunasanRencana(
+                      input.tanggalBerangkat,
+                      config.pelunasanLeadDays,
+                    ),
+                  )
+                : null,
               pembayaranMenungguId: null,
               status: "Pending",
               batasBayar: Timestamp.fromMillis(
@@ -403,8 +431,9 @@ export async function cancelBooking(
 }
 
 /**
- * Pembatalan otomatis (AC-07.4): hanya bila masih Pending, melewati batasBayar, dan
- * tidak ada payment Menunggu — dicek ulang di dalam transaksi. null = dilewati.
+ * Pembatalan otomatis (AC-07.4): Pending melewati batasBayar, atau DP Dibayar melewati
+ * batasPelunasan (BR-PAY-11); keduanya hanya bila tidak ada payment Menunggu — dicek ulang
+ * di dalam transaksi. null = dilewati.
  */
 export function expireBooking(
   firestore: Firestore,
@@ -412,16 +441,28 @@ export function expireBooking(
   id: string,
   correlationId: string,
 ) {
+  const due = (booking: BookingDoc) => {
+    if (booking.pembayaranMenungguId !== null) return false;
+    const nowMs = now().getTime();
+    if (booking.status === "Pending") {
+      return booking.batasBayar.toMillis() <= nowMs;
+    }
+    return (
+      booking.status === "DP Dibayar" &&
+      booking.batasPelunasan !== null &&
+      booking.batasPelunasan.toMillis() <= nowMs
+    );
+  };
   return cancelInternal(
     firestore,
     now,
     id,
     { role: "system", uid: null, correlationId },
-    "Melewati batas waktu pembayaran",
     (booking) =>
-      booking.status === "Pending" &&
-      booking.pembayaranMenungguId === null &&
-      booking.batasBayar.toMillis() <= now().getTime(),
+      booking.status === "DP Dibayar"
+        ? "Melewati batas pelunasan"
+        : "Melewati batas waktu pembayaran",
+    due,
   );
 }
 
@@ -430,7 +471,7 @@ async function cancelInternal(
   now: () => Date,
   id: string,
   principal: Principal | { role: "system"; uid: null; correlationId: string },
-  alasan: string | undefined,
+  alasan: string | undefined | ((booking: BookingDoc) => string),
   onlyIf?: (booking: BookingDoc) => boolean,
 ): Promise<{ id: string; doc: BookingDoc } | null> {
   return runDomainTransaction(firestore, async (tx) => {
@@ -445,10 +486,11 @@ async function cancelInternal(
     }
     const actor: Actor = principal.role;
     const to = nextStatus(current.status, "batal", actor);
-    if (current.status === "Lunas" && !alasan) {
+    const alasanFinal = typeof alasan === "function" ? alasan(current) : alasan;
+    if (current.totalDibayar > 0 && !alasanFinal) {
       throw new AppError(
         "VALIDATION_ERROR",
-        "Alasan wajib untuk membatalkan booking Lunas",
+        "Alasan wajib untuk membatalkan booking yang sudah dibayar",
       );
     }
     const dates = datesInRange(current.tanggalBerangkat, current.tanggalPulang);
@@ -462,7 +504,7 @@ async function cancelInternal(
     const next = bookingSchema.parse({
       ...current,
       status: to,
-      alasanBatal: alasan ?? null,
+      alasanBatal: alasanFinal ?? null,
       dibatalkanOleh: actor,
       diubahPada: Timestamp.fromDate(at),
     });
@@ -483,7 +525,7 @@ async function cancelInternal(
         aktorRole: actor,
         sebelum: { status: current.status },
         sesudah: { status: to, totalDibayar: current.totalDibayar },
-        catatan: alasan ?? null,
+        catatan: alasanFinal ?? null,
         correlationId: principal.correlationId,
       },
       at,

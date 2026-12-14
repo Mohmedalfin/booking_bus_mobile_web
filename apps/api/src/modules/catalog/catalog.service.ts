@@ -184,7 +184,9 @@ export function createCatalogService(firestore: Firestore, now: () => Date) {
             .map((d) => bookingSchema.parse(d.data()))
             .filter(
               (b) =>
-                (b.status === "Pending" || b.status === "Lunas") &&
+                (b.status === "Pending" ||
+                  b.status === "DP Dibayar" ||
+                  b.status === "Lunas") &&
                 b.tanggalPulang >= today,
             )
         : [];

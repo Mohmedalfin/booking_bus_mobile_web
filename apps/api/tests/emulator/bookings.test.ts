@@ -384,6 +384,7 @@ describe("F-07 status, pembatalan, kepemilikan", () => {
     expect(adminView.body.data.namaCustomer.length).toBeGreaterThan(0);
     const adminList = await request(app)
       .get("/api/v1/admin/bookings")
+      .query({ limit: 50 })
       .set(bearer(admin.token));
     expect(
       adminList.body.data.find((b: { id: string }) => b.id === id).namaCustomer,
