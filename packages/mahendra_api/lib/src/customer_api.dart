@@ -121,10 +121,12 @@ class CustomerApi {
         (await _client.get('/payment-instructions')).map,
       );
 
-  /// Unggah bukti (F-06); nominal ditentukan server (sisa tagihan).
+  /// Unggah bukti (F-06). [jenis] `DP` atau `Pelunasan`; nominal selalu ditentukan
+  /// server (DP = persentase tetap, Pelunasan = sisa tagihan), tidak pernah dikirim klien.
   Future<Payment> uploadProof(
     String bookingId, {
     required String metode,
+    String jenis = 'Pelunasan',
     required Uint8List bytes,
     required String filename,
   }) async {
@@ -147,7 +149,7 @@ class CustomerApi {
         bytes: bytes,
         filename: filename,
         contentType: contentType,
-        fields: {'metode': metode},
+        fields: {'metode': metode, 'jenis': jenis},
       )).map,
     );
   }

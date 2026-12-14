@@ -11,7 +11,7 @@ class StatusChip extends StatelessWidget {
     'Lunas' || 'Diterima' || 'Tersedia' || 'Aktif' => AppColors.success,
     'Selesai' || 'Nonaktif' => AppColors.muted,
     'Dibatalkan' || 'Ditolak' => AppColors.danger,
-    'Maintenance' => AppColors.info,
+    'Maintenance' || 'DP Dibayar' => AppColors.info,
     _ => AppColors.gold, // Pending, Menunggu, Terbooking
   };
 

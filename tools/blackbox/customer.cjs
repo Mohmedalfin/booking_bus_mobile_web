@@ -109,7 +109,14 @@ if (require.main === module) (async () => {
 
   await r.tc('TC-C04', 'Bukti palsu (bukan gambar) ditolak di klien/server', async () => {
     await btn(A, 'Lanjut Pembayaran').click();
-    await expectText(A, /Total Pembayaran/);
+    const pay = await expectText(A, /Skema pembayaran/);
+    // 30% × Rp72.500.000 = Rp21.750.000; nominal dihitung server, sisa dilunasi sebelum H-7.
+    if (!/Bayar DP · Rp21\.750\.000/.test(pay) && !/Bayar DP Rp21\.750\.000/.test(pay)) throw new Error('tawaran DP salah: ' + pay.slice(0, 300));
+    if (!/Sisa Rp50\.750\.000/.test(pay)) throw new Error('sisa DP salah');
+    if (!/Bayar Lunas/.test(pay)) throw new Error('opsi lunas hilang');
+    await btn(A, /^Bayar Lunas/).click();
+    await expectText(A, /Rp72\.500\.000/);
+    await btn(A, /^Bayar DP/).click();
     await btn(A, /^Transfer Bank/).first().click();
     await btn(A, 'Bayar', { exact: true }).click();
     await expectText(A, /Unggah bukti pembayaran/);
@@ -134,6 +141,7 @@ if (require.main === module) (async () => {
     await btn(A, /BK-/).first().click();
     const d = await expectText(A, /Menunggu verifikasi admin/);
     if (!/Pending/.test(d)) throw new Error('status bukan Pending');
+    if (!/Bukti DP Transfer/.test(d)) throw new Error('bukti DP tidak tercatat sebagai DP');
     return S.code;
   }, A, true);
 

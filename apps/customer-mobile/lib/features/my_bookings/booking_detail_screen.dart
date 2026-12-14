@@ -82,6 +82,13 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                 icon: const Icon(Icons.download),
                 label: const Text('Unduh invoice'),
               ),
+              if (b.menungguPelunasan) ...[
+                const SizedBox(height: 12),
+                const Text(
+                  'Pembatalan setelah DP dilakukan oleh admin PO. Hubungi admin bila ada kendala; DP yang sudah dibayar tidak dikembalikan jika pembatalan dari Anda.',
+                  style: TextStyle(color: AppColors.muted, fontSize: 13),
+                ),
+              ],
               if (b.menungguPembayaran) ...[
                 const SizedBox(height: 16),
                 OutlinedButton(
@@ -133,7 +140,7 @@ class _SubmittedBanner extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               const Text(
-                'Pesanan diajukan. Selesaikan pembayaran sebelum batas waktu agar bus tetap ditahan.',
+                'Pesanan diajukan. Bayar DP atau lunas sebelum batas waktu agar bus tetap ditahan.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.muted),
               ),

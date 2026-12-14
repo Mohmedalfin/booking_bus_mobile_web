@@ -18,6 +18,12 @@ const _months = [
 DateTime toWib(DateTime instant) => instant.toUtc().add(wibOffset);
 String _two(int v) => v.toString().padLeft(2, '0');
 
+/// Tanggal (tanpa jam) menurut WIB.
+String formatDate(DateTime instant) {
+  final w = toWib(instant);
+  return '${w.day} ${_months[w.month - 1]} ${w.year}';
+}
+
 String formatDateTime(DateTime instant) {
   final w = toWib(instant);
   return '${w.day} ${_months[w.month - 1]} ${w.year}, ${_two(w.hour)}.${_two(w.minute)} WIB';
@@ -63,4 +69,10 @@ const monthNames = [
 
 String formatMonth(DateTime d) => '${monthNames[d.month - 1]} ${d.year}';
 
-const bookingStatuses = ['Pending', 'Lunas', 'Selesai', 'Dibatalkan'];
+const bookingStatuses = [
+  'Pending',
+  'DP Dibayar',
+  'Lunas',
+  'Selesai',
+  'Dibatalkan',
+];

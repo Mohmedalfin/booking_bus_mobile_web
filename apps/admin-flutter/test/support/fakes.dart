@@ -138,6 +138,9 @@ Map<String, dynamic> rincianJson() => {
 Map<String, dynamic> bookingJson({
   String status = 'Pending',
   int dibayar = 0,
+  int? nominalDp,
+  String? batasPelunasan,
+  String? danaPembatalan,
 }) => {
   'id': 'b1',
   'kodeBooking': 'BK-ABC123',
@@ -158,6 +161,9 @@ Map<String, dynamic> bookingJson({
   'totalDibayar': dibayar,
   'sisaTagihan': 7000000 - dibayar,
   'status': status,
+  'nominalDp': nominalDp,
+  'batasPelunasan': batasPelunasan,
+  'danaPembatalan': danaPembatalan,
   'batasBayar': '2026-12-15T02:00:00.000Z',
   'alasanBatal': null,
   'dibatalkanOleh': null,
@@ -165,13 +171,17 @@ Map<String, dynamic> bookingJson({
   'diubahPada': '2026-12-14T02:00:00.000Z',
 };
 
-Map<String, dynamic> paymentJson({String status = 'Menunggu'}) => {
+Map<String, dynamic> paymentJson({
+  String status = 'Menunggu',
+  String jenis = 'Pelunasan',
+  int nominal = 7000000,
+}) => {
   'id': 'pay1',
   'bookingId': 'b1',
   'kodeBooking': 'BK-ABC123',
   'namaCustomer': 'Budi Santoso',
-  'jenis': 'Pelunasan',
-  'nominal': 7000000,
+  'jenis': jenis,
+  'nominal': nominal,
   'metode': 'Transfer',
   'status': status,
   'catatanAdmin': null,

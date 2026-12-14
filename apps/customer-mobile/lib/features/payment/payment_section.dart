@@ -9,7 +9,8 @@ import '../../core/ui/async_view.dart';
 import 'payment_screen.dart';
 
 /// Bagian pembayaran pada detail pesanan: riwayat bukti beserta catatan admin, dan tombol
-/// bayar / unggah ulang selama pesanan Pending dan tidak ada bukti yang sedang diperiksa.
+/// bayar / unggah ulang selama pesanan masih dapat dibayar (Pending atau DP Dibayar) dan
+/// tidak ada bukti yang sedang diperiksa.
 class PaymentSection extends StatefulWidget {
   const PaymentSection({
     super.key,
@@ -52,6 +53,18 @@ class _PaymentSectionState extends State<PaymentSection> {
             'Batas pembayaran ${formatDateTime(b.batasBayar)}',
             style: const TextStyle(color: AppColors.muted, fontSize: 13),
           ),
+        if (b.menungguPelunasan && b.batasPelunasan != null)
+          Text(
+            'Lunasi sebelum ${formatDate(b.batasPelunasan!)}. Jika tidak, pesanan dibatalkan dan DP tidak dikembalikan.',
+            style: const TextStyle(color: AppColors.gold, fontSize: 13),
+          ),
+        if (b.status == 'Dibatalkan' && b.danaPembatalan != null)
+          Text(
+            b.danaPembatalan == 'HANGUS'
+                ? 'Pesanan dibatalkan; pembayaran yang sudah masuk tidak dikembalikan.'
+                : 'Pesanan dibatalkan oleh PO; pembayaran Anda akan dikembalikan oleh admin (proses manual).',
+            style: const TextStyle(color: AppColors.muted, fontSize: 13),
+          ),
         const SizedBox(height: 8),
         FutureBuilder<List<Payment>>(
           future: _payments,
@@ -72,13 +85,17 @@ class _PaymentSectionState extends State<PaymentSection> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (final p in payments) _ProofTile(payment: p),
-                if (b.menungguPembayaran && !waiting)
+                if (b.dapatDibayar && !waiting)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.payments_outlined),
                       label: Text(
-                        rejected ? 'Unggah ulang bukti' : 'Bayar sekarang',
+                        rejected
+                            ? 'Unggah ulang bukti'
+                            : (b.menungguPelunasan
+                                  ? 'Bayar pelunasan'
+                                  : 'Bayar sekarang'),
                       ),
                       onPressed: () async {
                         await Navigator.of(context).push<void>(
@@ -118,14 +135,14 @@ class _ProofTile extends StatelessWidget {
       child: Semantics(
         container: true,
         label:
-            'Bukti ${payment.metode} ${formatRupiah(payment.nominal)}: $label${payment.catatanAdmin == null ? '' : '. Catatan admin: ${payment.catatanAdmin}'}',
+            'Bukti ${payment.jenis == 'DP' ? 'DP' : 'pelunasan'} ${payment.metode} ${formatRupiah(payment.nominal)}: $label${payment.catatanAdmin == null ? '' : '. Catatan admin: ${payment.catatanAdmin}'}',
         child: ExcludeSemantics(
           child: Text.rich(
             TextSpan(
               children: [
                 TextSpan(
                   text:
-                      'Bukti ${payment.metode} (${formatRupiah(payment.nominal)}): ',
+                      'Bukti ${payment.jenis == 'DP' ? 'DP' : 'pelunasan'} ${payment.metode} (${formatRupiah(payment.nominal)}): ',
                 ),
                 TextSpan(
                   text: label,
@@ -148,8 +165,14 @@ class UploadProofScreen extends StatefulWidget {
     super.key,
     required this.booking,
     required this.metode,
+    required this.jenis,
+    required this.nominal,
   });
   final Booking booking;
+
+  /// `DP` atau `Pelunasan`; nominal hanya ditampilkan, server yang menetapkan.
+  final String jenis;
+  final int nominal;
 
   /// `Transfer` atau `QRIS`.
   final String metode;
@@ -187,6 +210,7 @@ class _UploadProofScreenState extends State<UploadProofScreen> {
       await AppScope.of(context).api.uploadProof(
         widget.booking.id,
         metode: widget.metode,
+        jenis: widget.jenis,
         bytes: file.bytes!,
         filename: file.name,
       );
@@ -217,11 +241,13 @@ class _UploadProofScreenState extends State<UploadProofScreen> {
             style: Theme.of(context).textTheme.bodySmall,
           ),
           Text(
-            formatRupiah(widget.booking.sisaTagihan),
+            formatRupiah(widget.nominal),
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 4),
-          Text('Metode pembayaran: ${widget.metode}'),
+          Text(
+            'Pembayaran: ${widget.jenis == 'DP' ? 'DP' : 'Pelunasan'} · ${widget.metode}',
+          ),
           const SizedBox(height: 16),
           OutlinedButton.icon(
             onPressed: _busy ? null : _choose,

@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
-/// Status booking (Pending, Lunas, Selesai, Dibatalkan) dengan warna konsisten; teks tetap terbaca tanpa warna.
+/// Status booking (Pending, DP Dibayar, Lunas, Selesai, Dibatalkan) dengan warna konsisten; teks tetap terbaca tanpa warna.
 class StatusChip extends StatelessWidget {
   const StatusChip(this.label, {super.key});
   final String label;
 
   static Color _color(String label) => switch (label) {
     'Lunas' => AppColors.success,
+    'DP Dibayar' => AppColors.info,
     'Selesai' => AppColors.muted,
     'Dibatalkan' => AppColors.danger,
     _ => AppColors.gold,

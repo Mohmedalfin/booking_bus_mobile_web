@@ -64,7 +64,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
               LayoutBuilder(
                 builder: (context, c) => GridView(
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: c.maxWidth > 900 ? 4 : 2,
+                    crossAxisCount: c.maxWidth > 1100
+                        ? 5
+                        : (c.maxWidth > 700 ? 3 : 2),
                     mainAxisSpacing: 14,
                     crossAxisSpacing: 14,
                     mainAxisExtent: 96,
@@ -74,6 +76,11 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   children: [
                     StatCard(label: 'Total Booking', value: '${all.length}'),
                     StatCard(label: 'Pending', value: '${count('Pending')}'),
+                    StatCard(
+                      label: 'DP Dibayar',
+                      value: '${count('DP Dibayar')}',
+                      accent: AppColors.info,
+                    ),
                     StatCard(
                       label: 'Lunas',
                       value: '${count('Lunas')}',
@@ -102,21 +109,24 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     ),
                   ),
                   const SizedBox(width: 16),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      ChoiceChip(
-                        label: const Text('Semua'),
-                        selected: _status == null,
-                        onSelected: (_) => setState(() => _status = null),
-                      ),
-                      for (final s in bookingStatuses)
+                  Expanded(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
                         ChoiceChip(
-                          label: Text(s),
-                          selected: _status == s,
-                          onSelected: (_) => setState(() => _status = s),
+                          label: const Text('Semua'),
+                          selected: _status == null,
+                          onSelected: (_) => setState(() => _status = null),
                         ),
-                    ],
+                        for (final s in bookingStatuses)
+                          ChoiceChip(
+                            label: Text(s),
+                            selected: _status == s,
+                            onSelected: (_) => setState(() => _status = s),
+                          ),
+                      ],
+                    ),
                   ),
                 ],
               ),

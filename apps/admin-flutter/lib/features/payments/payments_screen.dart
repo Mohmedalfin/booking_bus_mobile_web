@@ -60,6 +60,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                 columns: const [
                   'Kode Booking',
                   'Customer',
+                  'Jenis',
                   'Metode',
                   'Nominal',
                   'Diunggah',
@@ -83,6 +84,9 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                       cells: [
                         DataCell(Text(p.kodeBooking)),
                         DataCell(Text(p.namaCustomer)),
+                        DataCell(
+                          Text(p.payment.jenis == 'DP' ? 'DP' : 'Pelunasan'),
+                        ),
                         DataCell(Text(p.payment.metode)),
                         DataCell(Text(formatRupiah(p.payment.nominal))),
                         DataCell(Text(formatDateTime(p.payment.dibuatPada))),

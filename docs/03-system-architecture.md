@@ -133,7 +133,7 @@ lewat use case batal yang sama (sistem sebagai aktor), idempoten.
 
 ## 9. Environment dan pengujian
 
-- Env: `FIREBASE_MODE=emulator|cloud`, `GCLOUD_PROJECT`, `CORS_ORIGINS`, `PAYMENT_DEADLINE_HOURS`, `MAX_RENTAL_DAYS`, `ENABLE_DP`. `.env.example` placeholder saja.
+- Env: `FIREBASE_MODE=emulator|cloud`, `GCLOUD_PROJECT`, `CORS_ORIGINS`, `PAYMENT_DEADLINE_HOURS`, `MAX_RENTAL_DAYS`, `ENABLE_DP` (default true), `DP_PERCENT` (30), `FULL_PAYMENT_LEAD_DAYS` (7). Booking menyimpan `nominalDp`, `batasPelunasan`; upload bukti memakai `jenis` (DP|Pelunasan) tanpa `nominal`; job `expire-pending` juga membatalkan `DP Dibayar` lewat `batasPelunasan`; indeks status+`batasPelunasan`. `.env.example` placeholder saja.
 - Emulator Auth+Firestore(+Storage) project `demo-mahendra-booking`; seed demo hanya emulator.
 - Uji: unit (`domain/*`), integrasi emulator (transaksi, konkurensi, Rules), klien Dart, black-box Playwright 20 TC.
 - Uji wajib konkurensi: N submit paralel pada bus/hari sama → tepat 1 berhasil; rollback tidak meninggalkan `busDays` yatim; batal melepas hari; verifikasi ganda idempoten.

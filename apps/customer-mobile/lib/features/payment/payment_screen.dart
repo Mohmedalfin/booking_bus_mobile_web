@@ -56,6 +56,14 @@ class _PaymentBody extends StatefulWidget {
 class _PaymentBodyState extends State<_PaymentBody> {
   PaymentMethod? _method;
 
+  /// BR-PAY-09: bila DP ditawarkan, DP dipilih lebih dulu; nominal tetap dari server.
+  late bool _payDp = widget.booking.menawarkanDp;
+
+  /// Jenis pembayaran yang dikirim ke server; nominalnya tidak dikirim klien.
+  String get _jenis => _payDp ? 'DP' : 'Pelunasan';
+  int get _amount =>
+      _payDp ? widget.booking.nominalDp! : widget.booking.sisaTagihan;
+
   List<PaymentMethod> get _methods => [
     if (widget.info.transfer.isNotEmpty) PaymentMethod.bank,
     if (widget.info.qris != null) PaymentMethod.qris,
@@ -69,6 +77,8 @@ class _PaymentBodyState extends State<_PaymentBody> {
       MaterialPageRoute<bool>(
         builder: (_) => UploadProofScreen(
           booking: widget.booking,
+          jenis: _jenis,
+          nominal: _amount,
           metode: method == PaymentMethod.bank ? 'Transfer' : 'QRIS',
         ),
       ),
@@ -86,7 +96,7 @@ class _PaymentBodyState extends State<_PaymentBody> {
   @override
   Widget build(BuildContext context) {
     final b = widget.booking;
-    if (!b.menungguPembayaran || b.sisaTagihan <= 0) {
+    if (!b.dapatDibayar || b.sisaTagihan <= 0) {
       return const _Notice(
         'Tidak ada tagihan yang perlu dibayar untuk pesanan ini.',
       );
@@ -106,16 +116,16 @@ class _PaymentBodyState extends State<_PaymentBody> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Total Pembayaran',
-                  style: TextStyle(
+                Text(
+                  b.menungguPelunasan ? 'Pelunasan' : 'Total Pembayaran',
+                  style: const TextStyle(
                     color: AppColors.gold,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  formatRupiah(b.sisaTagihan),
+                  formatRupiah(_amount),
                   style: const TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.w700,
@@ -127,9 +137,42 @@ class _PaymentBodyState extends State<_PaymentBody> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Bayar sebelum ${formatDateTime(b.batasBayar)}',
+                  b.menungguPelunasan
+                      ? 'Lunasi sebelum ${formatDate(b.batasPelunasan!)}'
+                      : 'Bayar sebelum ${formatDateTime(b.batasBayar)}',
                   style: const TextStyle(fontSize: 13),
                 ),
+                if (b.menungguPelunasan)
+                  Text(
+                    'DP terbayar ${formatRupiah(b.totalDibayar)} dari total ${formatRupiah(b.totalHarga)}',
+                    style: const TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 13,
+                    ),
+                  ),
+                if (b.menawarkanDp) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Skema pembayaran',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  _SchemeTile(
+                    title: 'Bayar DP',
+                    amount: b.nominalDp!,
+                    note:
+                        'Sisa ${formatRupiah(b.totalHarga - b.nominalDp!)} dilunasi paling lambat ${formatDate(b.batasPelunasan!)}',
+                    selected: _payDp,
+                    onTap: () => setState(() => _payDp = true),
+                  ),
+                  _SchemeTile(
+                    title: 'Bayar Lunas',
+                    amount: b.sisaTagihan,
+                    note: 'Selesai dalam satu kali pembayaran',
+                    selected: !_payDp,
+                    onTap: () => setState(() => _payDp = false),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 if (methods.isEmpty)
                   const Text(
@@ -153,7 +196,7 @@ class _PaymentBodyState extends State<_PaymentBody> {
             key: ValueKey(_method),
             method: _method!,
             info: widget.info,
-            amount: b.sisaTagihan,
+            amount: _amount,
           ),
         ],
         const SizedBox(height: 16),
@@ -177,6 +220,73 @@ class _PaymentBodyState extends State<_PaymentBody> {
       ],
     );
   }
+}
+
+class _SchemeTile extends StatelessWidget {
+  const _SchemeTile({
+    required this.title,
+    required this.amount,
+    required this.note,
+    required this.selected,
+    required this.onTap,
+  });
+  final String title;
+  final int amount;
+  final String note;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Semantics(
+      container: true,
+      button: true,
+      selected: selected,
+      label: '$title ${formatRupiah(amount)}. $note',
+      onTap: onTap,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Ink(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected ? AppColors.gold : AppColors.border,
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: ExcludeSemantics(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$title · ${formatRupiah(amount)}',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        note,
+                        style: const TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (selected)
+                  const Icon(Icons.check_circle, color: AppColors.gold),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _Notice extends StatelessWidget {

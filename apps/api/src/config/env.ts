@@ -4,10 +4,6 @@ import { z } from "zod";
 const localHost = z
   .string()
   .regex(/^(127\.0\.0\.1|localhost):[1-9][0-9]{0,4}$/);
-const flag = z
-  .enum(["true", "false"])
-  .default("false")
-  .transform((v) => v === "true");
 // String kosong di .env berarti "tidak diatur".
 const optionalSecret = <T extends z.ZodType>(inner: T) =>
   z.preprocess((v) => (v === "" ? undefined : v), inner.optional());

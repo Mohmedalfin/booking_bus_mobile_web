@@ -110,8 +110,8 @@ Setiap layar: loading, empty, error+retry, disabled/pending, success.
 | --- | --- | ------ |
 | DEC-R01 | Rebuild terarah, server tepercaya untuk tulis kritis | Disetujui |
 | DEC-R02 | Rumus harga paket×peserta + bus×hari, tanpa biaya tambahan | Disetujui |
-| DEC-R03 | Persentase/aturan DP | **Terbuka (PO)** — default bayar penuh |
+| DEC-R03 | Persentase/aturan DP | **Diputuskan 14 Des 2026** — DP 30%, pelunasan paling lambat H-7 (BR-PAY-02, 09–11) |
 | DEC-R04 | Tanggal dulu, lalu bus tersedia | Disetujui |
 | DEC-R05 | Batas bayar Pending (`PAYMENT_DEADLINE_HOURS`) | **Terbuka (PO)** — default sementara 24 jam |
-| DEC-R06 | Kebijakan refund pembatalan Lunas | **Terbuka (PO)** — di luar sistem, dicatat di audit |
+| DEC-R06 | Kebijakan refund pembatalan Lunas | **Diputuskan 14 Des 2026** — DP hangus bila customer tidak melunasi/membatalkan; bila PO yang membatalkan, dana dikembalikan manual di luar sistem (BR-PAY-12) |
 | DEC-R07 | Durasi paket vs rentang tanggal | Asumsi: durasiHari = saran default tanggal pulang, rentang boleh diubah ≤ `MAX_RENTAL_DAYS` (14) |
