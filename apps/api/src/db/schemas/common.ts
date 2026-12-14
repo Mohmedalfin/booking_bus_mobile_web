@@ -1,31 +1,22 @@
 import { Timestamp } from "firebase-admin/firestore";
 import { z } from "zod";
-import { idrSchema } from "../../common/money.js";
+import { isDateOnly } from "../../common/dates.js";
 
-export { idrSchema };
+export const timestamp = z.instanceof(Timestamp);
+/** Nominal rupiah bilangan bulat aman (BR-PRC-03). */
+export const rupiah = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
+/** "YYYY-MM-DD" hari kalender WIB. */
+export const dateOnly = z.string().refine(isDateOnly, "Tanggal tidak valid");
 
-export const timestampSchema = z.instanceof(Timestamp);
-export const docIdSchema = z
-  .string()
-  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/, "ID dokumen tidak valid");
-export const uidSchema = z.string().min(1).max(128);
-export const text = (max: number) => z.string().trim().min(1).max(max);
-export const optionalText = (max: number) =>
-  z.string().trim().max(max).nullable();
-export const wibDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-export const wibMonthSchema = z.string().regex(/^\d{4}-\d{2}$/);
-export const versionSchema = z.number().int().min(1);
-export const intervalSchema = z
-  .strictObject({ start: timestampSchema, end: timestampSchema })
-  .refine(
-    (i) => i.start.toMillis() < i.end.toMillis(),
-    "start harus sebelum end",
-  );
-export const sourceSchema = z.enum(["CUSTOMER", "ADMIN", "SYSTEM", "PROVIDER"]);
+export const KATEGORI = [
+  "Study Tour",
+  "City Tour",
+  "Family Gathering",
+  "Ziarah",
+] as const;
+export const kategoriSchema = z.enum(KATEGORI);
+export type Kategori = z.infer<typeof kategoriSchema>;
 
-/** Fields every mutable document carries (database-design.md §2). */
-export const mutableFields = {
-  createdAt: timestampSchema,
-  updatedAt: timestampSchema,
-  version: versionSchema,
-};
+export const ROLES = ["customer", "admin"] as const;
+export const roleSchema = z.enum(ROLES);
+export type Role = z.infer<typeof roleSchema>;

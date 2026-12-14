@@ -83,7 +83,7 @@ export function requireProfile(firestore: Firestore): RequestHandler {
       );
     }
     const profile = userSchema.parse(snapshot.data());
-    if (!profile.isActive)
+    if (!profile.aktif)
       throw new AppError("ACCOUNT_DISABLED", "Akun dinonaktifkan");
     const context: AuthContext = { ...identity, profile };
     res.locals.auth = context;

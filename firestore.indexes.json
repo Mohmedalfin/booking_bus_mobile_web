@@ -1,55 +1,18 @@
 {
   "indexes": [
     { "collectionGroup": "bookings", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "customerUid", "order": "ASCENDING" }, { "fieldPath": "submittedAt", "order": "DESCENDING" } ] },
+      { "fieldPath": "userId", "order": "ASCENDING" }, { "fieldPath": "dibuatPada", "order": "DESCENDING" } ] },
     { "collectionGroup": "bookings", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "submittedAt", "order": "DESCENDING" } ] },
+      { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "dibuatPada", "order": "DESCENDING" } ] },
     { "collectionGroup": "bookings", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "paymentSummary.status", "order": "ASCENDING" }, { "fieldPath": "submittedAt", "order": "DESCENDING" } ] },
-    { "collectionGroup": "bookings", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "busId", "order": "ASCENDING" }, { "fieldPath": "trip.start", "order": "DESCENDING" } ] },
-    { "collectionGroup": "bookings", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "submittedWibDate", "order": "ASCENDING" } ] },
-    { "collectionGroup": "bookings", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "holdExpiresAt", "order": "ASCENDING" } ] },
-    { "collectionGroup": "refunds", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "refundedWibDate", "order": "ASCENDING" } ] },
-    { "collectionGroup": "invoices", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "dueAt", "order": "ASCENDING" } ] },
-    { "collectionGroup": "paymentAttempts", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "providerExpiresAt", "order": "ASCENDING" } ] },
-    { "collectionGroup": "paymentReceipts", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "bookingId", "order": "ASCENDING" }, { "fieldPath": "paidAt", "order": "DESCENDING" } ] },
-    { "collectionGroup": "reconciliationCases", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
-    { "collectionGroup": "paymentProofs", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "submittedAt", "order": "DESCENDING" } ] },
-    { "collectionGroup": "users", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "role", "order": "ASCENDING" }, { "fieldPath": "nameLower", "order": "ASCENDING" } ] },
-    { "collectionGroup": "users", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "role", "order": "ASCENDING" }, { "fieldPath": "emailLower", "order": "ASCENDING" } ] },
-    { "collectionGroup": "users", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "role", "order": "ASCENDING" }, { "fieldPath": "phone", "order": "ASCENDING" } ] },
-    { "collectionGroup": "buses", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "operationalStatus", "order": "ASCENDING" }, { "fieldPath": "code", "order": "ASCENDING" } ] },
-    { "collectionGroup": "categories", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "sortOrder", "order": "ASCENDING" }, { "fieldPath": "name", "order": "ASCENDING" } ] },
-    { "collectionGroup": "categories", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "isPublished", "order": "ASCENDING" }, { "fieldPath": "sortOrder", "order": "ASCENDING" },
-      { "fieldPath": "name", "order": "ASCENDING" } ] },
-    { "collectionGroup": "packages", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "categoryId", "order": "ASCENDING" }, { "fieldPath": "name", "order": "ASCENDING" } ] },
-    { "collectionGroup": "packages", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "isPublished", "order": "ASCENDING" }, { "fieldPath": "name", "order": "ASCENDING" } ] },
-    { "collectionGroup": "buses", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "isPublished", "order": "ASCENDING" }, { "fieldPath": "operationalStatus", "order": "ASCENDING" },
-      { "fieldPath": "code", "order": "ASCENDING" } ] },
-    { "collectionGroup": "packages", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "categoryId", "order": "ASCENDING" }, { "fieldPath": "isPublished", "order": "ASCENDING" },
-      { "fieldPath": "name", "order": "ASCENDING" } ] },
-    { "collectionGroup": "auditLogs", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "resourceType", "order": "ASCENDING" }, { "fieldPath": "resourceId", "order": "ASCENDING" },
-      { "fieldPath": "at", "order": "DESCENDING" } ] }
+      { "fieldPath": "userId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" },
+      { "fieldPath": "dibuatPada", "order": "DESCENDING" } ] },
+    { "collectionGroup": "payments", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "dibuatPada", "order": "DESCENDING" } ] },
+    { "collectionGroup": "payments", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "bookingId", "order": "ASCENDING" }, { "fieldPath": "dibuatPada", "order": "DESCENDING" } ] },
+    { "collectionGroup": "busDays", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "busId", "order": "ASCENDING" }, { "fieldPath": "tanggal", "order": "ASCENDING" } ] }
   ],
   "fieldOverrides": []
 }

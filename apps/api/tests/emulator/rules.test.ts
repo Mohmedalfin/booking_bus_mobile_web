@@ -9,7 +9,7 @@ import { collection, doc, getDoc, getDocs, setDoc } from "firebase/firestore";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { PROJECT_ID } from "./helpers.js";
 
-// DB-AC-10 (emulator part): clients never touch Firestore directly; everything goes
+// NF-01 (emulator part): clients never touch Firestore directly; everything goes
 // through the API. Admin SDK bypasses Rules, so this only proves the client path.
 let env: RulesTestEnvironment;
 
@@ -34,7 +34,7 @@ const contexts = () => ({
     .authenticatedContext("rules-customer", { email: "c@test.local" })
     .firestore(),
   adminClaim: env
-    .authenticatedContext("rules-admin", { admin: true, role: "ADMIN" })
+    .authenticatedContext("rules-admin", { admin: true, role: "admin" })
     .firestore(),
 });
 
@@ -44,11 +44,11 @@ describe("firestore.rules deny-all", () => {
       const db = contexts()[name];
       await assertFails(getDoc(doc(db, "users/rules-customer")));
       await assertFails(
-        setDoc(doc(db, "users/rules-customer"), { role: "ADMIN" }),
+        setDoc(doc(db, "users/rules-customer"), { role: "admin" }),
       );
       await assertFails(getDocs(collection(db, "bookings")));
       await assertFails(
-        setDoc(doc(db, "scheduleGuards/any-bus"), { version: 1 }),
+        setDoc(doc(db, "busDays/any-bus_2026-12-20"), { version: 1 }),
       );
       await assertFails(getDoc(doc(db, "auditLogs/x")));
     });

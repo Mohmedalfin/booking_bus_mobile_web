@@ -3,22 +3,22 @@ import {
   type Firestore,
   type Transaction,
 } from "firebase-admin/firestore";
-import { canonicalJson, COLLECTIONS } from "../../db/collections.js";
+import { COLLECTIONS } from "../../db/collections.js";
 import { auditLogSchema } from "../../db/schemas/index.js";
 
 export interface AuditEntry {
-  actorUid: string | null;
-  source: "CUSTOMER" | "ADMIN" | "SYSTEM" | "PROVIDER";
-  resourceType: string;
-  resourceId: string;
-  action: string;
-  before?: Record<string, unknown> | null;
-  after?: Record<string, unknown> | null;
-  reason?: string | null;
+  aksi: string;
+  entitas: string;
+  entitasId: string;
+  aktorUid: string | null;
+  aktorRole: "customer" | "admin" | "system";
+  sebelum?: Record<string, unknown> | null;
+  sesudah?: Record<string, unknown> | null;
+  catatan?: string | null;
   correlationId: string;
 }
 
-/** BR-SEC-03: append-only audit written in the same transaction as the action. */
+/** BR-AUD-01: audit append-only ditulis dalam transaksi yang sama dengan aksinya. */
 export function writeAudit(
   firestore: Firestore,
   tx: Transaction,
@@ -29,33 +29,33 @@ export function writeAudit(
   tx.create(
     ref,
     auditLogSchema.parse({
-      actorUid: entry.actorUid,
-      source: entry.source,
-      resourceType: entry.resourceType,
-      resourceId: entry.resourceId,
-      action: entry.action,
-      before: entry.before ?? null,
-      after: entry.after ?? null,
-      reason: entry.reason ?? null,
+      aksi: entry.aksi,
+      entitas: entry.entitas,
+      entitasId: entry.entitasId,
+      aktorUid: entry.aktorUid,
+      aktorRole: entry.aktorRole,
+      sebelum: entry.sebelum ?? null,
+      sesudah: entry.sesudah ?? null,
+      catatan: entry.catatan ?? null,
       correlationId: entry.correlationId,
-      at: Timestamp.fromDate(now),
+      waktu: Timestamp.fromDate(now),
     }),
   );
   return ref;
 }
 
-/** Only the fields that changed (deep compare), so audit rows never copy whole documents. */
+/** Hanya field yang berubah (perbandingan dalam), agar audit tidak menyalin seluruh dokumen. */
 export function diffFields(
   before: Record<string, unknown>,
   after: Record<string, unknown>,
 ) {
-  const changedBefore: Record<string, unknown> = {};
-  const changedAfter: Record<string, unknown> = {};
+  const sebelum: Record<string, unknown> = {};
+  const sesudah: Record<string, unknown> = {};
   for (const key of Object.keys(after)) {
-    if (canonicalJson(before[key]) !== canonicalJson(after[key])) {
-      changedBefore[key] = before[key] ?? null;
-      changedAfter[key] = after[key] ?? null;
+    if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) {
+      sebelum[key] = before[key] ?? null;
+      sesudah[key] = after[key] ?? null;
     }
   }
-  return { before: changedBefore, after: changedAfter };
+  return { sebelum, sesudah };
 }

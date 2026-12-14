@@ -10,7 +10,6 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:emulator": "vitest run tests/emulator",
-    "seed:emulator": "tsx scripts/seed-emulator.ts",
     "seed:demo": "tsx scripts/seed-demo.ts",
     "provision:admin": "tsx scripts/provision-admin.ts"
   },

@@ -19,7 +19,7 @@ export function createAuthController(service: AuthService) {
       res.locals.requestId,
     );
     res.status(result.created ? 201 : 200).json({
-      data: toProfileDto(identity.uid, result.profile),
+      data: toProfileDto(result.profile),
       meta: { requestId: res.locals.requestId },
     });
   };
@@ -27,7 +27,7 @@ export function createAuthController(service: AuthService) {
   const me: RequestHandler = (_req, res) => {
     const context = getAuthContext(res);
     res.json({
-      data: toProfileDto(context.uid, context.profile),
+      data: toProfileDto(context.profile),
       meta: { requestId: res.locals.requestId },
     });
   };
@@ -37,12 +37,12 @@ export function createAuthController(service: AuthService) {
     const input = updateProfileSchema.parse(req.body);
     const updated = await service.updateProfile(
       context.uid,
-      context.profile.role === "ADMIN" ? "ADMIN" : "CUSTOMER",
+      context.profile.role,
       input,
       res.locals.requestId,
     );
     res.json({
-      data: toProfileDto(context.uid, updated),
+      data: toProfileDto(updated),
       meta: { requestId: res.locals.requestId },
     });
   };

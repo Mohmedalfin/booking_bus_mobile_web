@@ -47,7 +47,16 @@ tidak ada rahasia dalam diff; dokumen pemilik diperbarui bila kontrak berubah; c
 
 | Fase | Status | Catatan |
 | ---- | ------ | ------- |
-| R0 | IN_PROGRESS | Dokumen v1.0 ditulis, menunggu review developer |
-| R1–R7 | NOT_RUN | — |
+| R0 | PASS | Dokumen v1.0 disetujui developer 14 Des 2026 (commit ff44e67) |
+| R1 | backend PASS, klien NOT_RUN | Lihat §6 |
+| R2–R7 | NOT_RUN | — |
 
 Keputusan terbuka untuk PO: DEC-R03 (DP), DEC-R05 (batas bayar), DEC-R06 (refund) — lihat 01 §5.
+
+## 6. Catatan R1 — backend inti (14 Des 2026)
+
+- **Cakupan:** auth/profil, master bus+paket (admin), katalog aktif, `availability`, `pricing/quote`, `createBooking` (transaksi `busDays`), batal (customer/admin), selesai (admin), audit, rules deny-all, seed demo, `.http`.
+- **Dihapus** (riwayat Git + tag lokal `legacy-v0.3.1`): Midtrans, policy/tariff/invoice/hold, scheduleGuards, modul payments/reports/fleet/customers/scheduling lama, `src/generated/prisma`, seed/skrip lama, uji lama. Modul pembayaran, laporan, kalender dibangun ulang di R2/R3.
+- **Klien lama** (`apps/customer-mobile`, `apps/admin-flutter`, `packages/mahendra_api`) dan `tools/blackbox` belum disesuaikan dan tidak kompatibel dengan API baru sampai R4–R6.
+- **Bukti:** `npm run typecheck`, `lint`, `build`, `format:check` PASS; unit 14/14; emulator 29/29 (auth, katalog, booking termasuk 10 request bersamaan → tepat 1 berhasil, rules, seed).
+- **Catatan:** tag `legacy-v0.3.1` hanya lokal (push tag ditolak jaringan sesi); titik kembali remote: commit `ff44e67^`.

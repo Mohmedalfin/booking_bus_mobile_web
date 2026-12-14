@@ -15,6 +15,6 @@ export const logger = pino({
     "req.headers.cookie",
     "headers.authorization",
     "JWT_SECRET",
-    "MIDTRANS_SERVER_KEY",
+    "JOB_SECRET",
   ],
 });

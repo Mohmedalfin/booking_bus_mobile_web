@@ -1,12 +1,12 @@
-import type { ProofsConfig } from "../../src/modules/payments/proofs.service.js";
 import { randomUUID } from "node:crypto";
-import { Timestamp } from "firebase-admin/firestore";
+import request from "supertest";
 import { createApp } from "../../src/app.js";
 import { COLLECTIONS } from "../../src/db/collections.js";
 import { userSchema } from "../../src/db/schemas/index.js";
+import { Timestamp } from "firebase-admin/firestore";
+import type { BookingConfig } from "../../src/modules/bookings/booking.service.js";
 import { registerApiRoutes } from "../../src/routes.js";
 import type { RateLimitSettings } from "../../src/modules/security/rate-limit.js";
-import type { PaymentsConfig } from "../../src/modules/payments/payments.service.js";
 import { PROJECT_ID, type TestDatabase } from "./helpers.js";
 
 const AUTH_EMULATOR = "http://127.0.0.1:9099";
@@ -22,8 +22,7 @@ export function createTestApp(
   db: TestDatabase,
   rateLimit: RateLimitSettings = RELAXED_LIMITS,
   now?: () => Date,
-  payments?: PaymentsConfig,
-  proofs?: ProofsConfig,
+  booking?: BookingConfig,
 ) {
   return createApp({
     origins: ["http://localhost:5173"],
@@ -34,8 +33,7 @@ export function createTestApp(
         auth: db.auth,
         rateLimit,
         now,
-        payments,
-        proofs,
+        booking,
       }),
   });
 }
@@ -102,39 +100,47 @@ export function forgeToken(claims: {
 
 export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
-/** Writes a CUSTOMER profile directly (fixture for admin search tests). */
-export async function insertCustomer(
-  db: TestDatabase,
-  input: { name: string; email: string; phone: string; isActive?: boolean },
-) {
-  const uid = `test-cust-${randomUUID()}`;
+/** Menulis profil admin langsung (fixture); produksi memakai provision-admin. */
+export async function makeAdmin(db: TestDatabase, uid: string, email: string) {
   const at = Timestamp.fromDate(new Date("2026-12-01T00:00:00Z"));
   await db.firestore
     .collection(COLLECTIONS.users)
     .doc(uid)
     .create(
       userSchema.parse({
-        role: "CUSTOMER",
-        isActive: input.isActive ?? true,
-        name: input.name,
-        email: input.email,
-        phone: input.phone,
-        institution: null,
-        address: null,
-        nameLower: input.name.toLowerCase(),
-        emailLower: input.email.toLowerCase(),
-        createdAt: at,
-        updatedAt: at,
+        uid,
+        nama: "Admin Uji",
+        email,
+        noHp: null,
+        instansi: null,
+        alamat: null,
+        role: "admin",
+        aktif: true,
+        dibuatPada: at,
+        diubahPada: at,
         version: 1,
       }),
     );
-  return uid;
 }
 
-export async function auditRows(db: TestDatabase, resourceId: string) {
+export async function auditRows(db: TestDatabase, entitasId: string) {
   const snapshot = await db.firestore
     .collection(COLLECTIONS.auditLogs)
-    .where("resourceId", "==", resourceId)
+    .where("entitasId", "==", entitasId)
     .get();
   return snapshot.docs.map((doc) => doc.data());
+}
+
+/** Akun customer lengkap: sign-up Auth emulator + bootstrap profil lewat API. */
+export async function registerCustomer(
+  app: ReturnType<typeof createTestApp>,
+  nama = "Budi Santoso",
+) {
+  const account = await signUp();
+  const res = await request(app)
+    .post("/api/v1/auth/bootstrap")
+    .set(bearer(account.token))
+    .send({ nama, noHp: "081234567890" });
+  if (res.status !== 201) throw new Error(`bootstrap gagal: ${res.status}`);
+  return account;
 }

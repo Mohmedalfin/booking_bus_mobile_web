@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { UserDoc } from "../../db/schemas/index.js";
 
-/** Normalises Indonesian numbers to E.164 so exact-phone search is consistent. */
+/** Menormalkan nomor Indonesia ke E.164 agar pencarian/penyimpanan konsisten. */
 export function normalizePhone(raw: string): string {
   const compact = raw.replace(/[\s().-]/g, "");
   if (compact.startsWith("+")) return compact;
@@ -10,14 +10,14 @@ export function normalizePhone(raw: string): string {
   return compact;
 }
 
-const phone = z
+const noHp = z
   .string()
   .trim()
   .min(1)
   .max(25)
   .transform(normalizePhone)
   .pipe(z.string().regex(/^\+[1-9][0-9]{7,14}$/, "Nomor HP tidak valid"));
-const name = z.string().trim().min(1).max(150);
+const nama = z.string().trim().min(1).max(150);
 const optional = (max: number) =>
   z
     .string()
@@ -27,52 +27,53 @@ const optional = (max: number) =>
     .nullable()
     .optional();
 
+/** AC-01.1: profil customer setelah akun Firebase dibuat klien. */
 export const bootstrapSchema = z.strictObject({
-  name,
-  phone,
-  institution: optional(200),
-  address: optional(500),
+  nama,
+  noHp,
+  instansi: optional(200),
+  alamat: optional(500),
 });
 export type BootstrapInput = z.infer<typeof bootstrapSchema>;
 
 export const updateProfileSchema = z
   .strictObject({
     expectedVersion: z.number().int().min(1),
-    name: name.optional(),
-    phone: phone.optional(),
-    institution: optional(200),
-    address: optional(500),
+    nama: nama.optional(),
+    noHp: noHp.optional(),
+    instansi: optional(200),
+    alamat: optional(500),
   })
   .refine(
-    (v) => ["name", "phone", "institution", "address"].some((k) => k in v),
+    (v) => ["nama", "noHp", "instansi", "alamat"].some((k) => k in v),
     "Minimal satu field profil harus diubah",
   );
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
 export interface ProfileDto {
   uid: string;
-  role: UserDoc["role"];
-  isActive: boolean;
-  name: string;
+  nama: string;
   email: string;
-  phone: string | null;
-  institution: string | null;
-  address: string | null;
+  noHp: string | null;
+  instansi: string | null;
+  alamat: string | null;
+  role: UserDoc["role"];
+  aktif: boolean;
   version: number;
-  createdAt: string;
-  updatedAt: string;
+  dibuatPada: string;
+  diubahPada: string;
 }
 
-export const toProfileDto = (uid: string, user: UserDoc): ProfileDto => ({
-  uid,
-  role: user.role,
-  isActive: user.isActive,
-  name: user.name,
+export const toProfileDto = (user: UserDoc): ProfileDto => ({
+  uid: user.uid,
+  nama: user.nama,
   email: user.email,
-  phone: user.phone,
-  institution: user.institution,
-  address: user.address,
+  noHp: user.noHp,
+  instansi: user.instansi,
+  alamat: user.alamat,
+  role: user.role,
+  aktif: user.aktif,
   version: user.version,
-  createdAt: user.createdAt.toDate().toISOString(),
-  updatedAt: user.updatedAt.toDate().toISOString(),
+  dibuatPada: user.dibuatPada.toDate().toISOString(),
+  diubahPada: user.diubahPada.toDate().toISOString(),
 });

@@ -58,7 +58,7 @@ Nama field mengikuti laporan (camelCase Indonesia). Nominal `int` rupiah. Tangga
 
 **maintenance/{maintenanceId}**: `busId, mulai, selesai, keterangan, dibuatOleh`.
 
-**busDays/{busId}_{YYYYMMDD}**: `busId, tanggal, tipe('Booking'|'Maintenance'), bookingId|maintenanceId`.
+**busDays/{busId}_{YYYY-MM-DD}**: `busId, tanggal, tipe('Booking'|'Maintenance'), bookingId|maintenanceId`.
 
 **bookingCodes/{kode}**: `bookingId` — menjamin kode unik (dibuat dalam transaksi booking).
 

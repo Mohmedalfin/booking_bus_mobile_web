@@ -1,738 +1,450 @@
-import {
-  FieldPath,
-  Timestamp,
-  type Firestore,
-  type Query,
-} from "firebase-admin/firestore";
-import { assertExpectedVersion } from "../../common/concurrency.js";
+import { FieldPath, Timestamp, type Firestore } from "firebase-admin/firestore";
+import { datesInRange, validateRentalRange } from "../../common/dates.js";
 import { AppError } from "../../common/errors.js";
 import { toWibDate } from "../../common/wib-time.js";
 import {
+  busDayDocId,
   COLLECTIONS,
   generateBookingCode,
-  invoiceDocId,
-  SUBCOLLECTIONS,
 } from "../../db/collections.js";
 import {
-  bookingHistorySchema,
   bookingSchema,
-  invoiceSchema,
-  userSchema,
+  busDaySchema,
+  busSchema,
+  packageSchema,
   type BookingDoc,
+  type BookingStatus,
+  type BusDoc,
+  type PackageDoc,
 } from "../../db/schemas/index.js";
+import { runDomainTransaction } from "../../db/transaction.js";
 import {
-  checkIdempotency,
-  prepareUniqueKey,
-  runDomainTransaction,
-} from "../../db/transaction.js";
-import {
-  bumpScheduleGuard,
-  deleteOwnedDays,
-  prepareDayPlacement,
-  readScheduleGuard,
-  settleDaysAfterTrip,
-} from "../scheduling/schedule-guard.js";
+  hasTripEnded,
+  nextStatus,
+  releasesSchedule,
+  type Actor,
+} from "../../domain/booking-status.js";
+import { hitungHarga } from "../../domain/pricing.js";
 import { writeAudit } from "../security/audit.js";
 import { decodeCursor, encodeCursor } from "../security/pagination.js";
-import { evaluateBooking, toQuoteDto } from "./booking-evaluation.js";
-import type {
-  AdminBookingFilter,
-  QuoteInput,
-  SubmitBookingInput,
-} from "./booking.schemas.js";
-import {
-  closeInvoice,
-  isHoldLapsed,
-  prepareExpiry,
-  readBookingBundle,
-  writeTransition,
-} from "./lifecycle.js";
+import type { CreateBookingInput } from "./booking.schemas.js";
 
-// Housekeeping window for idempotency records (TTL is not a business state).
-const IDEMPOTENCY_TTL_HOURS = 24;
-const BOOKING_CODE_ATTEMPTS = 3;
+export interface BookingConfig {
+  maxRentalDays: number;
+  paymentDeadlineHours: number;
+}
 
-export interface BookingActor {
+export interface Principal {
   uid: string;
-  role: "CUSTOMER" | "ADMIN";
+  role: "customer" | "admin";
   correlationId: string;
 }
 
-const sourceOf = (actor: BookingActor) =>
-  (actor.role === "ADMIN" ? "ADMIN" : "CUSTOMER") as "ADMIN" | "CUSTOMER";
+const MAX_CODE_ATTEMPTS = 5;
+class CodeCollision extends Error {}
 
-export function createBookingService(firestore: Firestore, now: () => Date) {
+export function createBookingService(
+  firestore: Firestore,
+  now: () => Date,
+  config: BookingConfig,
+) {
   const bookings = firestore.collection(COLLECTIONS.bookings);
+  const busDays = firestore.collection(COLLECTIONS.busDays);
+  const dayRefs = (busId: string, dates: string[]) =>
+    dates.map((date) => busDays.doc(busDayDocId(busId, date)));
 
-  async function loadBooking(id: string) {
-    const snapshot = await bookings.doc(id).get();
-    if (!snapshot.exists)
-      throw new AppError("NOT_FOUND", "Booking tidak ditemukan");
-    return bookingSchema.parse(snapshot.data());
+  async function loadCatalog(packageId: string, busId: string) {
+    const [pkgSnap, busSnap] = await Promise.all([
+      firestore.collection(COLLECTIONS.packages).doc(packageId).get(),
+      firestore.collection(COLLECTIONS.buses).doc(busId).get(),
+    ]);
+    return validateCatalog(pkgSnap, busSnap);
   }
 
-  /** Writes the expiry and commits it; used by the sweep and when a writer meets a lapsed hold. */
-  async function expireBooking(bookingId: string, correlationId: string) {
-    return runDomainTransaction(firestore, async (tx) => {
-      const at = now();
-      const expiry = await prepareExpiry(firestore, tx, bookingId, at);
-      if (!expiry) return false;
-      const guard = await readScheduleGuard(
-        firestore,
-        tx,
-        expiry.bundle.booking.busId,
-      );
-      expiry.apply(correlationId);
-      bumpScheduleGuard(tx, guard, at, correlationId);
-      return true;
+  function validateCatalog(
+    pkgSnap: FirebaseFirestore.DocumentSnapshot,
+    busSnap: FirebaseFirestore.DocumentSnapshot,
+  ): { pkg: PackageDoc; bus: BusDoc } {
+    if (!pkgSnap.exists)
+      throw new AppError("NOT_FOUND", "Paket tidak ditemukan");
+    if (!busSnap.exists) throw new AppError("NOT_FOUND", "Bus tidak ditemukan");
+    const pkg = packageSchema.parse(pkgSnap.data());
+    const bus = busSchema.parse(busSnap.data());
+    if (!pkg.aktif || !bus.aktif) {
+      throw new AppError("RESOURCE_INACTIVE", "Paket atau bus tidak aktif");
+    }
+    return { pkg, bus };
+  }
+
+  const priceOf = (
+    pkg: PackageDoc,
+    bus: BusDoc,
+    jumlahPeserta: number,
+    jumlahHari: number,
+  ) =>
+    hitungHarga({
+      namaPaket: pkg.nama,
+      hargaPaket: pkg.hargaPaket,
+      namaBus: bus.nama,
+      tarifPerhari: bus.tarifPerhari,
+      kapasitas: bus.kapasitas,
+      jumlahPeserta,
+      jumlahHari,
     });
-  }
+
+  const rangeOf = (input: {
+    tanggalBerangkat: string;
+    tanggalPulang: string;
+  }) => validateRentalRange(input, toWibDate(now()), config.maxRentalDays);
 
   return {
-    /** Indicative price; reserves nothing (BR-BKG quote rule). */
-    async quote(input: QuoteInput) {
-      const evaluation = await evaluateBooking(
-        firestore,
-        (ref) => ref.get(),
-        input,
-        now(),
-      );
-      return toQuoteDto(evaluation);
+    /** F-04: bus aktif, muat peserta, tanpa busDays di seluruh rentang (non-otoritatif; transaksi menjamin). */
+    async availability(input: {
+      packageId: string;
+      tanggalBerangkat: string;
+      tanggalPulang: string;
+      jumlahPeserta: number;
+    }) {
+      const jumlahHari = rangeOf(input);
+      const pkgSnap = await firestore
+        .collection(COLLECTIONS.packages)
+        .doc(input.packageId)
+        .get();
+      if (!pkgSnap.exists)
+        throw new AppError("NOT_FOUND", "Paket tidak ditemukan");
+      const pkg = packageSchema.parse(pkgSnap.data());
+      if (!pkg.aktif)
+        throw new AppError("RESOURCE_INACTIVE", "Paket tidak aktif");
+      const dates = datesInRange(input.tanggalBerangkat, input.tanggalPulang);
+      const busSnaps = await firestore
+        .collection(COLLECTIONS.buses)
+        .where("aktif", "==", true)
+        .get();
+      const candidates = busSnaps.docs
+        .map((d) => ({ id: d.id, doc: busSchema.parse(d.data()) }))
+        .filter((b) => b.doc.kapasitas >= input.jumlahPeserta);
+      const available = [];
+      for (const bus of candidates) {
+        const days = await firestore.getAll(...dayRefs(bus.id, dates));
+        if (days.some((d) => d.exists)) continue;
+        available.push({
+          id: bus.id,
+          doc: bus.doc,
+          rincianHarga: priceOf(pkg, bus.doc, input.jumlahPeserta, jumlahHari),
+        });
+      }
+      available.sort((a, b) => a.doc.tarifPerhari - b.doc.tarifPerhari);
+      return { jumlahHari, buses: available };
     },
 
-    /**
-     * BR-ST-01 / BR-BKG-06: booking AWAITING_DP + snapshots + HOLD busDays + DP invoice +
-     * history + audit + idempotency record in ONE transaction that also bumps the
-     * bus guard, so two parallel submits for overlapping periods always contend.
-     */
-    async submit(
-      customerUid: string,
-      input: SubmitBookingInput,
-      rawBody: unknown,
-      idempotencyKey: string,
+    /** POST /pricing/quote — pratinjau harga memakai hitungHarga yang sama (BR-PRC-06). */
+    async quote(input: {
+      packageId: string;
+      busId: string;
+      tanggalBerangkat: string;
+      tanggalPulang: string;
+      jumlahPeserta: number;
+    }) {
+      const jumlahHari = rangeOf(input);
+      const { pkg, bus } = await loadCatalog(input.packageId, input.busId);
+      const rincianHarga = priceOf(pkg, bus, input.jumlahPeserta, jumlahHari);
+      const days = await firestore.getAll(
+        ...dayRefs(
+          input.busId,
+          datesInRange(input.tanggalBerangkat, input.tanggalPulang),
+        ),
+      );
+      return { rincianHarga, tersedia: !days.some((d) => d.exists) };
+    },
+
+    /** BR-SCH-03: baca semua busDays rentang → kunci semuanya dalam satu transaksi. */
+    async create(
+      userId: string,
+      input: CreateBookingInput,
       correlationId: string,
     ) {
-      return runDomainTransaction(
-        firestore,
-        async (tx) => {
-          const at = now();
-          const idem = await checkIdempotency(firestore, tx, {
-            uid: customerUid,
-            action: "booking.submit",
-            key: idempotencyKey,
-            payload: rawBody,
-            now: at,
-            ttlHours: IDEMPOTENCY_TTL_HOURS,
-          });
-          if (idem.status === "replay") {
-            const stored = await tx.get(firestore.doc(idem.resultRef));
-            return {
-              id: stored.id,
-              booking: bookingSchema.parse(stored.data()),
-              replayed: true,
-            };
-          }
-
-          const userSnap = await tx.get(
-            firestore.collection(COLLECTIONS.users).doc(customerUid),
-          );
-          const user = userSchema.parse(userSnap.data());
-          const evaluation = await evaluateBooking(
-            firestore,
-            (ref) => tx.get(ref),
-            input,
-            at,
-          );
-          const quote = toQuoteDto(evaluation);
-          if (
-            evaluation.policyVersionId !== input.expected.policyVersionId ||
-            evaluation.pricing.tariffVersion !== input.expected.tariffVersion
-          ) {
-            throw new AppError(
-              "RESOURCE_CHANGED",
-              "Tarif atau kebijakan berubah, setujui ringkasan baru",
-              { quote },
+      const jumlahHari = rangeOf(input);
+      const dates = datesInRange(input.tanggalBerangkat, input.tanggalPulang);
+      for (let attempt = 1; attempt <= MAX_CODE_ATTEMPTS; attempt += 1) {
+        try {
+          return await runDomainTransaction(firestore, async (tx) => {
+            const pkgRef = firestore
+              .collection(COLLECTIONS.packages)
+              .doc(input.packageId);
+            const busRef = firestore
+              .collection(COLLECTIONS.buses)
+              .doc(input.busId);
+            const kode = generateBookingCode();
+            const codeRef = firestore
+              .collection(COLLECTIONS.bookingCodes)
+              .doc(kode);
+            const refs = dayRefs(input.busId, dates);
+            const [pkgSnap, busSnap, codeSnap, ...daySnaps] = await tx.getAll(
+              pkgRef,
+              busRef,
+              codeRef,
+              ...refs,
             );
-          }
-          if (quote.total !== input.expected.total) {
-            throw new AppError(
-              "PRICE_CHANGED",
-              "Harga berubah, setujui ringkasan baru",
-              { quote },
+            const { pkg, bus } = validateCatalog(pkgSnap, busSnap);
+            if (daySnaps.some((d) => d.exists)) {
+              throw new AppError(
+                "SCHEDULE_CONFLICT",
+                "Bus sudah terisi pada sebagian tanggal; pilih bus atau tanggal lain",
+              );
+            }
+            const rincianHarga = priceOf(
+              pkg,
+              bus,
+              input.jumlahPeserta,
+              jumlahHari,
             );
-          }
+            if (
+              input.expectedTotal !== undefined &&
+              input.expectedTotal !== rincianHarga.totalHarga
+            ) {
+              throw new AppError(
+                "PRICE_CHANGED",
+                "Harga berubah, konfirmasi ulang",
+                {
+                  totalHarga: rincianHarga.totalHarga,
+                },
+              );
+            }
+            if (codeSnap.exists) throw new CodeCollision();
 
-          const bookingRef = bookings.doc();
-          const placement = await prepareDayPlacement(firestore, tx, {
-            busId: input.busId,
-            occupied: evaluation.occupied,
-            now: at,
-            correlationId,
-          });
-          const expiries = [];
-          for (const staleBookingId of placement.staleBookingIds) {
-            const expiry = await prepareExpiry(
+            const at = now();
+            const stamp = Timestamp.fromDate(at);
+            const bookingRef = bookings.doc();
+            const booking = bookingSchema.parse({
+              kodeBooking: kode,
+              userId,
+              packageId: input.packageId,
+              busId: input.busId,
+              tanggalBerangkat: input.tanggalBerangkat,
+              tanggalPulang: input.tanggalPulang,
+              jumlahHari,
+              jumlahPeserta: input.jumlahPeserta,
+              titikJemput: input.titikJemput ?? null,
+              tujuan: input.tujuan ?? null,
+              catatan: input.catatan ?? null,
+              rincianHarga,
+              totalHarga: rincianHarga.totalHarga,
+              totalDibayar: 0,
+              status: "Pending",
+              batasBayar: Timestamp.fromMillis(
+                at.getTime() + config.paymentDeadlineHours * 3_600_000,
+              ),
+              alasanBatal: null,
+              dibatalkanOleh: null,
+              dibuatPada: stamp,
+              diubahPada: stamp,
+            });
+            tx.create(bookingRef, booking);
+            tx.create(codeRef, { bookingId: bookingRef.id, dibuatPada: stamp });
+            refs.forEach((ref, index) =>
+              tx.create(
+                ref,
+                busDaySchema.parse({
+                  busId: input.busId,
+                  tanggal: dates[index],
+                  tipe: "Booking",
+                  bookingId: bookingRef.id,
+                  maintenanceId: null,
+                }),
+              ),
+            );
+            writeAudit(
               firestore,
               tx,
-              staleBookingId,
+              {
+                aksi: "booking.buat",
+                entitas: "booking",
+                entitasId: bookingRef.id,
+                aktorUid: userId,
+                aktorRole: "customer",
+                sesudah: {
+                  status: "Pending",
+                  busId: input.busId,
+                  totalHarga: booking.totalHarga,
+                },
+                correlationId,
+              },
               at,
             );
-            if (expiry) expiries.push(expiry);
-          }
-          // D4: random code, uniqueness claimed in this transaction.
-          let code = "";
-          let claimCode: () => void = () => {};
-          for (let attempt = 1; ; attempt += 1) {
-            code = generateBookingCode(at);
-            try {
-              claimCode = await prepareUniqueKey(firestore, tx, {
-                kind: "bookingCode",
-                value: code,
-                ownerPath: bookingRef.path,
-                now: at,
-              });
-              break;
-            } catch (error) {
-              if (
-                !(
-                  error instanceof AppError && error.code === "DUPLICATE_KEY"
-                ) ||
-                attempt >= BOOKING_CODE_ATTEMPTS
-              )
-                throw error;
-            }
-          }
-
-          // ---- write phase ----
-          for (const expiry of expiries) expiry.apply(correlationId);
-          const holdExpiresAt = Timestamp.fromDate(evaluation.holdExpiresAt);
-          const busDayIds = placement.commit({
-            kind: "BOOKING",
-            state: "HOLD",
-            bookingId: bookingRef.id,
-            maintenanceId: null,
-            holdExpiresAt,
-            reason: null,
-            createdBy: customerUid,
+            return { id: bookingRef.id, doc: booking };
           });
-          const stamp = Timestamp.fromDate(at);
-          const p = evaluation.pricing;
-          const { policy } = evaluation;
-          const booking = bookingSchema.parse({
-            code,
-            customerUid,
-            status: "AWAITING_DP",
-            version: 1,
-            submittedAt: stamp,
-            submittedWibDate: toWibDate(at),
-            trip: {
-              start: Timestamp.fromDate(evaluation.trip.start),
-              end: Timestamp.fromDate(evaluation.trip.end),
-            },
-            participants: input.participants,
-            pickup: input.pickup,
-            destination: input.destination,
-            notes: input.notes,
-            busId: input.busId,
-            occupied: {
-              start: Timestamp.fromDate(evaluation.occupied.start),
-              end: Timestamp.fromDate(evaluation.occupied.end),
-            },
-            busDayIds,
-            holdExpiresAt,
-            balanceDueAt: Timestamp.fromDate(evaluation.balanceDueAt),
-            contactSnapshot: {
-              schemaVersion: 1,
-              name: input.contact?.name ?? user.name,
-              phone: input.contact?.phone ?? user.phone,
-              email: user.email,
-              institution: input.contact
-                ? input.contact.institution
-                : user.institution,
-            },
-            catalogSnapshot: {
-              schemaVersion: 1,
-              categoryId: evaluation.category.id,
-              categoryName: evaluation.category.name,
-              packageId: input.packageId,
-              packageName: evaluation.pkg.name,
-              routeScope: evaluation.pkg.routeScope,
-              inclusions: evaluation.pkg.inclusions,
-            },
-            busSnapshot: {
-              schemaVersion: 1,
-              busId: input.busId,
-              code: evaluation.bus.code,
-              name: evaluation.bus.name,
-              type: evaluation.bus.type,
-              capacity: evaluation.bus.capacity,
-              facilities: evaluation.bus.facilities,
-              photoKey: evaluation.bus.photos[0]?.storageKey ?? null,
-            },
-            pricingSnapshot: {
-              schemaVersion: 1,
-              tariffId: p.tariffId,
-              tariffVersion: p.tariffVersion,
-              dailyRate: p.dailyRate,
-              dayCount: p.dayCount,
-              dayCountingMode: p.dayCountingMode,
-              lines: p.lines,
-              subtotalBus: p.subtotalBus,
-              feesTotal: p.feesTotal,
-              total: p.total,
-              dpAmount: p.dpAmount,
-              balanceAmount: p.balanceAmount,
-            },
-            policySnapshot: {
-              schemaVersion: 1,
-              policyVersionId: evaluation.policyVersionId,
-              holdMinutes: policy.holdMinutes,
-              bufferBeforeMinutes: policy.bufferBeforeMinutes,
-              bufferAfterMinutes: policy.bufferAfterMinutes,
-              minLeadTimeHours: policy.minLeadTimeHours,
-              dpRule: policy.dpRule,
-              balanceDueRule: policy.balanceDueRule,
-              cancellationRule: policy.cancellationRule,
-              dayCountingMode: policy.dayCountingMode,
-            },
-            paymentSummary: {
-              status: "UNPAID",
-              obligation: p.total,
-              receivedVerified: 0,
-              refundVerified: 0,
-              appliedNet: 0,
-              outstanding: p.total,
-              unapplied: 0,
-              hasOpenReconciliation: false,
-            },
-            actualStart: null,
-            actualEnd: null,
-            cancellation: null,
-            tracking: null,
-            createdAt: stamp,
-            updatedAt: stamp,
-          });
-          tx.create(bookingRef, booking);
-          tx.create(
-            bookingRef.collection(SUBCOLLECTIONS.bookingHistory).doc("1"),
-            bookingHistorySchema.parse({
-              fromStatus: null,
-              toStatus: "AWAITING_DP",
-              actorUid: customerUid,
-              source: "CUSTOMER",
-              reason: null,
-              correlationId,
-              at: stamp,
-            }),
-          );
-          tx.create(
-            firestore
-              .collection(COLLECTIONS.invoices)
-              .doc(invoiceDocId(bookingRef.id, "DP")),
-            invoiceSchema.parse({
-              bookingId: bookingRef.id,
-              customerUid,
-              code: `INV-${code}-DP`,
-              kind: "DP",
-              amount: p.dpAmount,
-              status: "OPEN",
-              dueAt: holdExpiresAt,
-              attemptCount: 0,
-              activeAttemptId: null,
-              paidAt: null,
-              closedAt: null,
-              createdAt: stamp,
-              updatedAt: stamp,
-              version: 1,
-            }),
-          );
-          claimCode();
-          idem.record(bookingRef.path);
-          writeAudit(
-            firestore,
-            tx,
-            {
-              actorUid: customerUid,
-              source: "CUSTOMER",
-              resourceType: "booking",
-              resourceId: bookingRef.id,
-              action: "booking.submit",
-              after: {
-                code,
-                busId: input.busId,
-                total: p.total,
-                dpAmount: p.dpAmount,
-                busDays: busDayIds.length,
-              },
-              correlationId,
-            },
-            at,
-          );
-          return { id: bookingRef.id, booking, replayed: false };
-        },
-        // Contended submits on one bus retry; exhaustion becomes 503, never a fake conflict.
-        { maxAttempts: 10 },
+        } catch (error) {
+          if (!(error instanceof CodeCollision)) throw error;
+        }
+      }
+      throw new AppError(
+        "DEPENDENCY_UNAVAILABLE",
+        "Gagal membuat kode booking, coba lagi",
       );
     },
 
-    /**
-     * BR-ST-04: AWAITING_DP → CANCELLED (release hold, void DP invoice). After DP the
-     * rules are DEC-06, so it is refused rather than guessed. A lapsed hold expires instead.
-     */
-    async cancel(
-      bookingId: string,
-      input: { expectedVersion: number; reason: string },
-      actor: BookingActor,
-    ) {
-      const result = await runDomainTransaction(firestore, async (tx) => {
-        const at = now();
-        const ref = bookings.doc(bookingId);
-        const snapshot = await tx.get(ref);
-        const booking = snapshot.exists
-          ? bookingSchema.parse(snapshot.data())
-          : null;
-        if (
-          !booking ||
-          (actor.role === "CUSTOMER" && booking.customerUid !== actor.uid)
-        ) {
-          throw new AppError("NOT_FOUND", "Booking tidak ditemukan");
-        }
-        if (booking.status === "CANCELLED") return { booking, expired: false };
-        assertExpectedVersion(booking.version, input.expectedVersion);
-        if (booking.status === "CONFIRMED") {
-          throw new AppError(
-            "POLICY_NOT_CONFIGURED",
-            "Pembatalan setelah DP menunggu kebijakan PO (DEC-06)",
-          );
-        }
-        if (booking.status !== "AWAITING_DP") {
-          throw new AppError(
-            "INVALID_TRANSITION",
-            "Booking dengan status ini tidak dapat dibatalkan",
-            { status: booking.status },
-          );
-        }
-        const bundle = await readBookingBundle(firestore, tx, ref, booking);
-        const guard = await readScheduleGuard(firestore, tx, booking.busId);
-        if (isHoldLapsed(booking, at)) {
-          const expiry = await prepareExpiry(firestore, tx, bookingId, at);
-          expiry?.apply(actor.correlationId);
-          bumpScheduleGuard(tx, guard, at, actor.correlationId);
-          return { booking, expired: true };
-        }
-        const next = writeTransition(tx, {
-          ref,
-          current: booking,
-          to: "CANCELLED",
-          actor: {
-            uid: actor.uid,
-            source: sourceOf(actor),
-            correlationId: actor.correlationId,
-          },
-          at,
-          reason: input.reason,
-          patch: {
-            cancellation: {
-              byUid: actor.uid,
-              source: sourceOf(actor),
-              reason: input.reason,
-              at: Timestamp.fromDate(at),
-            },
-          },
-        });
-        deleteOwnedDays(tx, bundle.days, { bookingId }, ["HOLD"]);
-        if (bundle.invoice)
-          closeInvoice(tx, bundle.invoiceRef, bundle.invoice, "VOID", at);
-        bumpScheduleGuard(tx, guard, at, actor.correlationId);
-        writeAudit(
-          firestore,
-          tx,
-          {
-            actorUid: actor.uid,
-            source: sourceOf(actor),
-            resourceType: "booking",
-            resourceId: bookingId,
-            action: "booking.cancel",
-            before: { status: booking.status },
-            after: { status: "CANCELLED" },
-            reason: input.reason,
-            correlationId: actor.correlationId,
-          },
-          at,
-        );
-        return { booking: next, expired: false };
-      });
-      // The expiry is committed first, then the caller learns the hold had lapsed.
-      if (result.expired)
-        throw new AppError(
-          "HOLD_EXPIRED",
-          "Batas pembayaran DP sudah lewat; booking kedaluwarsa",
-        );
-      return result.booking;
-    },
-
-    expireBooking,
-
-    /** BR-SCH-05 job: persists lapsed holds; safe to run concurrently with any writer. */
-    async sweepExpiredHolds(limit: number, correlationId: string) {
-      const snapshot = await bookings
-        .where("status", "==", "AWAITING_DP")
-        .where("holdExpiresAt", "<=", Timestamp.fromDate(now()))
-        .limit(limit)
-        .get();
-      let expired = 0;
-      for (const doc of snapshot.docs) {
-        if (await expireBooking(doc.id, correlationId)) expired += 1;
-      }
-      return { scanned: snapshot.size, expired };
-    },
-
-    /** BR-ST-06: admin starts a CONFIRMED trip. Balance must be fully paid (strict until DEC-06). */
-    async startTrip(
-      bookingId: string,
-      expectedVersion: number,
-      actor: BookingActor,
-    ) {
-      return runDomainTransaction(firestore, async (tx) => {
-        const at = now();
-        const ref = bookings.doc(bookingId);
-        const snapshot = await tx.get(ref);
-        if (!snapshot.exists)
-          throw new AppError("NOT_FOUND", "Booking tidak ditemukan");
-        const booking = bookingSchema.parse(snapshot.data());
-        assertExpectedVersion(booking.version, expectedVersion);
-        const refuse = (reason: string, message: string) =>
-          new AppError("INVALID_TRANSITION", message, { reason });
-        if (booking.status !== "CONFIRMED")
-          throw refuse("STATUS", "Hanya booking CONFIRMED yang dapat dimulai");
-        if (booking.paymentSummary.status !== "PAID")
-          throw refuse("BALANCE_UNPAID", "Pelunasan belum diterima");
-        const bundle = await readBookingBundle(firestore, tx, ref, booking);
-        const guard = await readScheduleGuard(firestore, tx, booking.busId);
-        if (
-          bundle.days.length !== booking.busDayIds.length ||
-          bundle.days.some((day) => day.data.state !== "ALLOCATED")
-        )
-          throw refuse("SLOT_NOT_ALLOCATED", "Alokasi bus tidak sah");
-        if (at.getTime() < booking.occupied.start.toMillis())
-          throw refuse("TOO_EARLY", "Belum waktunya berangkat");
-        if (guard.data.activeTrip)
-          throw refuse("BUS_ON_TRIP", "Bus masih dalam perjalanan lain");
-        const next = writeTransition(tx, {
-          ref,
-          current: booking,
-          to: "IN_PROGRESS",
-          actor: {
-            uid: actor.uid,
-            source: "ADMIN",
-            correlationId: actor.correlationId,
-          },
-          at,
-          patch: { actualStart: Timestamp.fromDate(at) },
-        });
-        bumpScheduleGuard(tx, guard, at, actor.correlationId, {
-          activeTrip: {
-            bookingId,
-            startedAt: Timestamp.fromDate(at),
-            plannedOccupiedEnd: booking.occupied.end,
-          },
-        });
-        writeAudit(
-          firestore,
-          tx,
-          {
-            actorUid: actor.uid,
-            source: "ADMIN",
-            resourceType: "booking",
-            resourceId: bookingId,
-            action: "booking.start",
-            before: { status: booking.status },
-            after: { status: "IN_PROGRESS" },
-            correlationId: actor.correlationId,
-          },
-          at,
-        );
-        return next;
-      });
-    },
-
-    /** BR-ST-07: IN_PROGRESS → COMPLETED; frees the bus (guard.activeTrip) and settles the busDays. */
-    async completeTrip(
-      bookingId: string,
-      expectedVersion: number,
-      actor: BookingActor,
-    ) {
-      return runDomainTransaction(firestore, async (tx) => {
-        const at = now();
-        const ref = bookings.doc(bookingId);
-        const snapshot = await tx.get(ref);
-        if (!snapshot.exists)
-          throw new AppError("NOT_FOUND", "Booking tidak ditemukan");
-        const booking = bookingSchema.parse(snapshot.data());
-        assertExpectedVersion(booking.version, expectedVersion);
-        if (booking.status !== "IN_PROGRESS") {
-          throw new AppError(
-            "INVALID_TRANSITION",
-            "Hanya perjalanan IN_PROGRESS yang dapat diselesaikan",
-            { reason: "STATUS" },
-          );
-        }
-        const bundle = await readBookingBundle(firestore, tx, ref, booking);
-        const guard = await readScheduleGuard(firestore, tx, booking.busId);
-        const next = writeTransition(tx, {
-          ref,
-          current: booking,
-          to: "COMPLETED",
-          actor: {
-            uid: actor.uid,
-            source: "ADMIN",
-            correlationId: actor.correlationId,
-          },
-          at,
-          patch: { actualEnd: Timestamp.fromDate(at) },
-        });
-        settleDaysAfterTrip(tx, bundle.days, bookingId, at);
-        bumpScheduleGuard(tx, guard, at, actor.correlationId, {
-          activeTrip:
-            guard.data.activeTrip?.bookingId === bookingId
-              ? null
-              : guard.data.activeTrip,
-        });
-        writeAudit(
-          firestore,
-          tx,
-          {
-            actorUid: actor.uid,
-            source: "ADMIN",
-            resourceType: "booking",
-            resourceId: bookingId,
-            action: "booking.complete",
-            before: { status: booking.status },
-            after: { status: "COMPLETED" },
-            correlationId: actor.correlationId,
-          },
-          at,
-        );
-        return next;
-      });
-    },
-
-    // ---------------- queries (no mutation, arch §6) ----------------
-    async getOwned(bookingId: string, uid: string) {
-      const booking = await loadBooking(bookingId).catch(() => null);
-      // 404 for someone else's booking too, so IDs cannot be probed (IDOR).
-      if (!booking || booking.customerUid !== uid)
+    async get(id: string, principal: Principal) {
+      const snapshot = await bookings.doc(id).get();
+      if (!snapshot.exists)
         throw new AppError("NOT_FOUND", "Booking tidak ditemukan");
-      return booking;
-    },
-
-    getAny: loadBooking,
-
-    async history(bookingId: string) {
-      const snapshot = await bookings
-        .doc(bookingId)
-        .collection(SUBCOLLECTIONS.bookingHistory)
-        .get();
-      return snapshot.docs
-        .map((doc) => bookingHistorySchema.parse(doc.data()))
-        .sort((a, b) => a.at.toMillis() - b.at.toMillis());
-    },
-
-    async invoices(bookingId: string) {
-      const refs = (["DP", "BALANCE"] as const).map((kind) =>
-        firestore
-          .collection(COLLECTIONS.invoices)
-          .doc(invoiceDocId(bookingId, kind)),
-      );
-      const docs = await firestore.getAll(...refs);
-      return docs
-        .filter((d) => d.exists)
-        .map((d) => ({ id: d.id, invoice: invoiceSchema.parse(d.data()) }));
-    },
-
-    async listOwn(uid: string, page: { limit: number; cursor?: string }) {
-      return paginate(
-        bookings.where("customerUid", "==", uid),
-        "submittedAt",
-        `own:${uid}`,
-        page,
-      );
-    },
-
-    async listAdmin(filter: AdminBookingFilter) {
-      if (filter.code) {
-        const snapshot = await bookings
-          .where("code", "==", filter.code)
-          .limit(1)
-          .get();
-        return {
-          items: snapshot.docs.map((d) => ({
-            id: d.id,
-            booking: bookingSchema.parse(d.data()),
-          })),
-          nextCursor: null,
-        };
+      const doc = bookingSchema.parse(snapshot.data());
+      // 404 (bukan 403) agar keberadaan booking milik orang lain tidak bocor (BR-ACC-01).
+      if (principal.role !== "admin" && doc.userId !== principal.uid) {
+        throw new AppError("NOT_FOUND", "Booking tidak ditemukan");
       }
-      if (filter.busId) {
-        return paginate(
-          bookings.where("busId", "==", filter.busId),
-          "trip.start",
-          `bus:${filter.busId}`,
-          filter,
+      return { id, doc };
+    },
+
+    async list(
+      scope: { userId?: string; status?: BookingStatus },
+      page: { limit: number; cursor?: string },
+    ) {
+      let query: FirebaseFirestore.Query = bookings;
+      if (scope.userId) query = query.where("userId", "==", scope.userId);
+      if (scope.status) query = query.where("status", "==", scope.status);
+      query = query
+        .orderBy("dibuatPada", "desc")
+        .orderBy(FieldPath.documentId(), "desc");
+      if (page.cursor) {
+        const cursor = decodeCursor(page.cursor, "bookings");
+        query = query.startAfter(
+          Timestamp.fromMillis(Number(cursor.value)),
+          cursor.id,
         );
       }
-      if (filter.status) {
-        return paginate(
-          bookings.where("status", "==", filter.status),
-          "submittedAt",
-          `status:${filter.status}`,
-          filter,
+      const snapshot = await query.limit(page.limit + 1).get();
+      const rows = snapshot.docs.slice(0, page.limit).map((d) => ({
+        id: d.id,
+        doc: bookingSchema.parse(d.data()),
+      }));
+      const last = rows.at(-1);
+      const nextCursor =
+        snapshot.docs.length > page.limit && last
+          ? encodeCursor({
+              mode: "bookings",
+              value: String(last.doc.dibuatPada.toMillis()),
+              id: last.id,
+            })
+          : null;
+      return { rows, nextCursor };
+    },
+
+    /** BR-STS: pembatalan oleh customer pemilik (Pending), admin, atau sistem. */
+    cancel(
+      id: string,
+      principal:
+        | Principal
+        | { role: "system"; uid: null; correlationId: string },
+      alasan: string | undefined,
+    ) {
+      return cancelBooking(firestore, now, id, principal, alasan);
+    },
+
+    /** BR-STS: Lunas → Selesai oleh admin setelah tanggal pulang terlewat. */
+    async complete(id: string, principal: Principal) {
+      return runDomainTransaction(firestore, async (tx) => {
+        const ref = bookings.doc(id);
+        const snapshot = await tx.get(ref);
+        if (!snapshot.exists)
+          throw new AppError("NOT_FOUND", "Booking tidak ditemukan");
+        const current = bookingSchema.parse(snapshot.data());
+        const to = nextStatus(current.status, "selesai", "admin");
+        const at = now();
+        if (!hasTripEnded(current.tanggalPulang, toWibDate(at))) {
+          throw new AppError(
+            "INVALID_TRANSITION",
+            "Perjalanan belum selesai (tanggal pulang belum terlewat)",
+          );
+        }
+        const next = bookingSchema.parse({
+          ...current,
+          status: to,
+          diubahPada: Timestamp.fromDate(at),
+        });
+        tx.set(ref, next);
+        writeAudit(
+          firestore,
+          tx,
+          {
+            aksi: "booking.selesai",
+            entitas: "booking",
+            entitasId: id,
+            aktorUid: principal.uid,
+            aktorRole: "admin",
+            sebelum: { status: current.status },
+            sesudah: { status: to },
+            correlationId: principal.correlationId,
+          },
+          at,
         );
-      }
-      if (filter.paymentStatus) {
-        return paginate(
-          bookings.where("paymentSummary.status", "==", filter.paymentStatus),
-          "submittedAt",
-          `pay:${filter.paymentStatus}`,
-          filter,
-        );
-      }
-      return paginate(bookings, "submittedAt", "all", filter);
+        return { id, doc: next };
+      });
     },
   };
 }
 
-/** Newest first with a (timestamp, id) cursor so equal timestamps page stably. */
-async function paginate(
-  base: Query,
-  field: "submittedAt" | "trip.start",
-  mode: string,
-  page: { limit: number; cursor?: string },
-) {
-  let query = base
-    .orderBy(field, "desc")
-    .orderBy(FieldPath.documentId(), "desc");
-  if (page.cursor) {
-    const cursor = decodeCursor(page.cursor, mode);
-    query = query.startAfter(
-      Timestamp.fromMillis(Number(cursor.value)),
-      cursor.id,
+/** Pembatalan bersama (customer/admin/penjadwal): status + busDays + audit atomik (BR-STS-02). */
+export async function cancelBooking(
+  firestore: Firestore,
+  now: () => Date,
+  id: string,
+  principal: Principal | { role: "system"; uid: null; correlationId: string },
+  alasan: string | undefined,
+): Promise<{ id: string; doc: BookingDoc }> {
+  return runDomainTransaction(firestore, async (tx) => {
+    const ref = firestore.collection(COLLECTIONS.bookings).doc(id);
+    const snapshot = await tx.get(ref);
+    if (!snapshot.exists)
+      throw new AppError("NOT_FOUND", "Booking tidak ditemukan");
+    const current = bookingSchema.parse(snapshot.data());
+    if (principal.role === "customer" && current.userId !== principal.uid) {
+      throw new AppError("NOT_FOUND", "Booking tidak ditemukan");
+    }
+    const actor: Actor = principal.role;
+    const to = nextStatus(current.status, "batal", actor);
+    if (current.status === "Lunas" && !alasan) {
+      throw new AppError(
+        "VALIDATION_ERROR",
+        "Alasan wajib untuk membatalkan booking Lunas",
+      );
+    }
+    const dates = datesInRange(current.tanggalBerangkat, current.tanggalPulang);
+    const refs = dates.map((date) =>
+      firestore
+        .collection(COLLECTIONS.busDays)
+        .doc(busDayDocId(current.busId, date)),
     );
-  }
-  const snapshot = await query.limit(page.limit + 1).get();
-  const docs = snapshot.docs.slice(0, page.limit);
-  const items = docs.map((d) => ({
-    id: d.id,
-    booking: bookingSchema.parse(d.data()) as BookingDoc,
-  }));
-  const last = docs.at(-1);
-  const nextCursor =
-    snapshot.docs.length > page.limit && last
-      ? encodeCursor({
-          mode,
-          value: String((last.get(field) as Timestamp).toMillis()),
-          id: last.id,
-        })
-      : null;
-  return { items, nextCursor };
+    const daySnaps = await tx.getAll(...refs);
+    const at = now();
+    const next = bookingSchema.parse({
+      ...current,
+      status: to,
+      alasanBatal: alasan ?? null,
+      dibatalkanOleh: actor,
+      diubahPada: Timestamp.fromDate(at),
+    });
+    tx.set(ref, next);
+    if (releasesSchedule(to)) {
+      daySnaps.forEach((snap, index) => {
+        if (snap.exists && snap.get("bookingId") === id) tx.delete(refs[index]);
+      });
+    }
+    writeAudit(
+      firestore,
+      tx,
+      {
+        aksi: "booking.batal",
+        entitas: "booking",
+        entitasId: id,
+        aktorUid: principal.uid,
+        aktorRole: actor,
+        sebelum: { status: current.status },
+        sesudah: { status: to, totalDibayar: current.totalDibayar },
+        catatan: alasan ?? null,
+        correlationId: principal.correlationId,
+      },
+      at,
+    );
+    return { id, doc: next };
+  });
 }
