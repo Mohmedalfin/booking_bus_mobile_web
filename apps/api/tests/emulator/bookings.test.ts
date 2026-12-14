@@ -355,13 +355,18 @@ describe("F-07 status, pembatalan, kepemilikan", () => {
           .send({})
       ).status,
     ).toBe(404);
+    const adminView = await request(app)
+      .get(`/api/v1/admin/bookings/${id}`)
+      .set(bearer(admin.token));
+    expect(adminView.status).toBe(200);
+    expect(typeof adminView.body.data.namaCustomer).toBe("string");
+    expect(adminView.body.data.namaCustomer.length).toBeGreaterThan(0);
+    const adminList = await request(app)
+      .get("/api/v1/admin/bookings")
+      .set(bearer(admin.token));
     expect(
-      (
-        await request(app)
-          .get(`/api/v1/admin/bookings/${id}`)
-          .set(bearer(admin.token))
-      ).status,
-    ).toBe(200);
+      adminList.body.data.find((b: { id: string }) => b.id === id).namaCustomer,
+    ).toBe(adminView.body.data.namaCustomer);
     const mine = await request(app)
       .get("/api/v1/bookings")
       .set(bearer(bob.token));

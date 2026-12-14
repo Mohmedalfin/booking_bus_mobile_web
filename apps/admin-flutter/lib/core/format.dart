@@ -18,37 +18,49 @@ const _months = [
 DateTime toWib(DateTime instant) => instant.toUtc().add(wibOffset);
 String _two(int v) => v.toString().padLeft(2, '0');
 
-String formatDate(DateTime instant) {
-  final w = toWib(instant);
-  return '${w.day} ${_months[w.month - 1]} ${w.year}';
-}
-
 String formatDateTime(DateTime instant) {
   final w = toWib(instant);
   return '${w.day} ${_months[w.month - 1]} ${w.year}, ${_two(w.hour)}.${_two(w.minute)} WIB';
 }
 
-/// `YYYY-MM-DD` dari tanggal kalender lokal pilihan pengguna (tanpa konversi zona).
+/// `YYYY-MM-DD` dari tanggal kalender pilihan pengguna (tanpa konversi zona).
 String ymd(DateTime day) => '${day.year}-${_two(day.month)}-${_two(day.day)}';
 String ym(DateTime day) => '${day.year}-${_two(day.month)}';
 
-/// Awal hari WIB sebagai instant UTC.
-DateTime wibDayStart(DateTime day) =>
-    DateTime.utc(day.year, day.month, day.day).subtract(wibOffset);
+DateTime parseDay(String value) {
+  final p = value.split('-');
+  return DateTime(int.parse(p[0]), int.parse(p[1]), int.parse(p[2]));
+}
 
-const bookingStatusLabels = {
-  'AWAITING_DP': 'Menunggu DP',
-  'CONFIRMED': 'Terkonfirmasi',
-  'IN_PROGRESS': 'Berjalan',
-  'COMPLETED': 'Selesai',
-  'CANCELLED': 'Dibatalkan',
-  'EXPIRED': 'Kedaluwarsa',
-};
+/// Hari ini menurut WIB.
+DateTime todayWib([DateTime? now]) {
+  final w = toWib(now ?? DateTime.now());
+  return DateTime(w.year, w.month, w.day);
+}
 
-const reasonLabels = {
-  'LATE_PAYMENT': 'Pembayaran terlambat',
-  'AMOUNT_MISMATCH': 'Nominal berbeda',
-  'DUPLICATE_CHARGE': 'Pembayaran ganda',
-  'UNKNOWN_REFERENCE': 'Referensi tidak dikenal',
-  'PAID_AFTER_CANCEL': 'Dibayar setelah dibatalkan',
-};
+String formatDay(String value) {
+  final d = parseDay(value);
+  return '${d.day} ${_months[d.month - 1]} ${d.year}';
+}
+
+String formatDayRange(String from, String to) =>
+    from == to ? formatDay(from) : '${formatDay(from)} – ${formatDay(to)}';
+
+const monthNames = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+String formatMonth(DateTime d) => '${monthNames[d.month - 1]} ${d.year}';
+
+const bookingStatuses = ['Pending', 'Lunas', 'Selesai', 'Dibatalkan'];

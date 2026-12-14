@@ -16,6 +16,7 @@ class TravelPackage {
     required this.durasiHari,
     required this.hargaPaket,
     required this.fotoKey,
+    this.aktif = true,
   });
 
   factory TravelPackage.fromJson(Map<String, dynamic> json) => TravelPackage(
@@ -27,6 +28,7 @@ class TravelPackage {
     durasiHari: json['durasiHari'] as int,
     hargaPaket: json['hargaPaket'] as int,
     fotoKey: json['fotoKey'] as String?,
+    aktif: json['aktif'] as bool? ?? true,
   );
 
   final String id;
@@ -39,6 +41,9 @@ class TravelPackage {
   /// Harga per orang (BR-PRC-02).
   final int hargaPaket;
   final String? fotoKey;
+
+  /// Hanya terisi dari endpoint admin; katalog customer selalu aktif.
+  final bool aktif;
 }
 
 class Bus {
@@ -50,6 +55,7 @@ class Bus {
     required this.fasilitas,
     required this.tarifPerhari,
     required this.fotoKey,
+    this.aktif = true,
   });
 
   factory Bus.fromJson(Map<String, dynamic> json) => Bus(
@@ -62,6 +68,7 @@ class Bus {
     ],
     tarifPerhari: json['tarifPerhari'] as int,
     fotoKey: json['fotoKey'] as String?,
+    aktif: json['aktif'] as bool? ?? true,
   );
 
   final String id;
@@ -71,6 +78,7 @@ class Bus {
   final List<String> fasilitas;
   final int tarifPerhari;
   final String? fotoKey;
+  final bool aktif;
 }
 
 /// Snapshot harga dari server (BR-PRC-05); klien hanya menampilkan.

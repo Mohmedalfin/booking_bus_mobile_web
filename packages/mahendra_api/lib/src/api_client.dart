@@ -123,6 +123,9 @@ class ApiClient {
     ),
   );
 
+  Future<ApiEnvelope> delete(String path) =>
+      _send(() async => _http.delete(_uri(path), headers: await _headers()));
+
   /// Unduh biner (PDF/XLSX/bukti) tanpa menampilkan URL publik.
   Future<BinaryResponse> download(
     String path, {
@@ -185,6 +188,7 @@ class ApiClient {
   }
 
   ApiEnvelope _parse(http.Response response) {
+    if (response.bodyBytes.isEmpty) return const ApiEnvelope(null, {});
     try {
       final decoded =
           jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;

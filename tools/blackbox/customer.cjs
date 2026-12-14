@@ -38,7 +38,6 @@ async function toBusList(p, category, pkg, day, people) {
   await pickDay(p, 'Tanggal berangkat', day);
   await fill(p, /Jumlah peserta/, String(people));
 }
-module.exports = { state, text, expectText, register, toBusList, rupiah, URL, FX };
 
 
 const busCards = (p) => p.getByRole('button', { name: 'Pilih Bus', exact: true });
@@ -46,6 +45,8 @@ const upload = async (p, file) => {
   const [fc] = await Promise.all([p.waitForEvent('filechooser'), btn(p, /Pilih file|\.(jpg|png|pdf) · /).click()]);
   await fc.setFiles(FX + file);
 };
+
+module.exports = { state, text, expectText, register, toBusList, rupiah, URL, FX, busCards, upload };
 
 if (require.main === module) (async () => {
   const b = await chromium.launch();

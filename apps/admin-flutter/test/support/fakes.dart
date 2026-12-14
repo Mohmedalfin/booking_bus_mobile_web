@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mahendra_admin/core/app_scope.dart';
 import 'package:mahendra_admin/core/auth/auth_service.dart';
+import 'package:mahendra_admin/core/theme.dart';
 import 'package:mahendra_admin/features/auth/session_gate.dart';
 import 'package:mahendra_api/mahendra_api.dart';
 
@@ -78,8 +79,9 @@ AdminApi fakeApi(Responder responder, {List<http.Request>? log}) {
   final mock = MockClient((request) async {
     log?.add(request);
     final r = responder(request) ?? apiError(404, 'NOT_FOUND');
-    if (r.bytes != null)
+    if (r.bytes != null) {
       return http.Response.bytes(r.bytes!, r.status, headers: r.headers);
+    }
     return http.Response(jsonEncode(r.body), r.status, headers: r.headers);
   });
   return AdminApi(
@@ -95,111 +97,95 @@ Widget testApp({required FakeAuth auth, required AdminApi api, Widget? home}) =>
     AppScope(
       auth: auth,
       api: api,
-      child: MaterialApp(home: home ?? const SessionGate()),
+      child: MaterialApp(
+        theme: buildAppTheme(),
+        home: home ?? const SessionGate(),
+      ),
     );
 
-Map<String, dynamic> profileJson({String role = 'ADMIN'}) => {
+Map<String, dynamic> profileJson({String role = 'admin'}) => {
   'uid': 'a1',
   'role': role,
-  'name': 'Admin Uji',
+  'nama': 'Admin Uji',
   'email': 'admin@test.id',
-  'phone': null,
-  'institution': null,
-  'address': null,
+  'noHp': null,
+  'instansi': null,
+  'alamat': null,
   'version': 1,
 };
 
 Map<String, dynamic> dashboardJson() => {
-  'asOf': '2026-12-13T02:00:00.000Z',
-  'bookings': {
-    'total': 3,
-    'byStatus': {'AWAITING_DP': 1, 'CONFIRMED': 2},
-    'awaitingDpLapsed': 0,
-  },
-  'customers': {'total': 5, 'active': 5},
-  'fleet': {'total': 2, 'operational': 2},
-  'packages': {'total': 1, 'published': 1},
-  'payments': {
-    'receivedVerified': '330000',
-    'refundConfirmed': '0',
-    'netReceived': '330000',
-    'unallocatedReceipts': '0',
-    'outstandingConfirmed': '770000',
-    'openReconciliationCases': 0,
-  },
+  'totalBooking': 7,
+  'totalCustomer': 4,
+  'totalArmada': 5,
+  'totalPaket': 10,
+  'pembayaranMenunggu': 1,
+  'bookingPerStatus': {'Pending': 2, 'Lunas': 3, 'Selesai': 1, 'Dibatalkan': 1},
 };
 
-Map<String, dynamic> proofJson({String status = 'PENDING_REVIEW'}) => {
-  'id': 'pr1',
-  'bookingId': 'b1',
-  'kind': 'DP',
-  'declaredAmount': '330000',
-  'senderName': 'Budi Pengirim',
-  'contentType': 'application/pdf',
-  'sizeBytes': 2048,
-  'status': status,
-  'reviewNote': null,
-  'reviewedAt': null,
-  'submittedAt': '2026-12-13T01:00:00.000Z',
-  'version': 1,
+Map<String, dynamic> rincianJson() => {
+  'namaPaket': 'Paket Jogja',
+  'namaBus': 'Bus Satu',
+  'hargaPaket': 100000,
+  'jumlahPeserta': 40,
+  'subtotalPaket': 4000000,
+  'tarifPerhari': 1500000,
+  'jumlahHari': 2,
+  'subtotalBus': 3000000,
+  'totalHarga': 7000000,
 };
 
-Map<String, dynamic> bookingJson({String status = 'AWAITING_DP'}) => {
+Map<String, dynamic> bookingJson({
+  String status = 'Pending',
+  int dibayar = 0,
+}) => {
   'id': 'b1',
-  'code': 'MB-261213-ABCDEF',
+  'kodeBooking': 'BK-ABC123',
+  'userId': 'u1',
+  'namaCustomer': 'Budi Santoso',
+  'noHpCustomer': '081200000000',
+  'packageId': 'p1',
+  'busId': 'bus1',
+  'tanggalBerangkat': '2026-12-20',
+  'tanggalPulang': '2026-12-21',
+  'jumlahHari': 2,
+  'jumlahPeserta': 40,
+  'titikJemput': 'Sekolah',
+  'tujuan': 'Yogyakarta',
+  'catatan': null,
+  'rincianHarga': rincianJson(),
+  'totalHarga': 7000000,
+  'totalDibayar': dibayar,
+  'sisaTagihan': 7000000 - dibayar,
   'status': status,
-  'effectiveStatus': status,
-  'displayStatus': 'Pending',
-  'version': 1,
-  'trip': {
-    'start': '2026-12-20T01:00:00.000Z',
-    'end': '2026-12-21T15:00:00.000Z',
-  },
-  'participants': 40,
-  'pickup': 'Sekolah',
-  'destination': 'Yogyakarta',
-  'notes': null,
-  'holdExpiresAt': '2026-12-13T05:00:00.000Z',
-  'balanceDueAt': '2026-12-17T00:00:00.000Z',
-  'contact': {
-    'name': 'Budi',
-    'phone': '+6281200000000',
-    'email': 'b@x.id',
-    'institution': null,
-  },
-  'catalog': {'categoryName': 'Wisata', 'packageName': 'Paket A'},
-  'bus': {'name': 'Bus 1', 'type': 'Big Bus'},
-  'pricing': {
-    'total': '1100000',
-    'dpAmount': '330000',
-    'balanceAmount': '770000',
-    'lines': [
-      {
-        'kind': 'BUS',
-        'label': 'Sewa bus',
-        'unitAmount': '500000',
-        'quantity': 2,
-        'lineTotal': '1000000',
-      },
-    ],
-  },
-  'paymentSummary': {
-    'status': 'UNPAID',
-    'obligation': '1100000',
-    'appliedNet': '0',
-    'outstanding': '1100000',
-    'hasOpenReconciliation': false,
-  },
-  'invoices': [
-    {
-      'id': 'i1',
-      'code': 'INV-X-DP',
-      'kind': 'DP',
-      'amount': '330000',
-      'status': 'OPEN',
-      'dueAt': '2026-12-13T05:00:00.000Z',
-      'paidAt': null,
-    },
-  ],
-  'history': <Object>[],
+  'batasBayar': '2026-12-15T02:00:00.000Z',
+  'alasanBatal': null,
+  'dibatalkanOleh': null,
+  'dibuatPada': '2026-12-14T02:00:00.000Z',
+  'diubahPada': '2026-12-14T02:00:00.000Z',
+};
+
+Map<String, dynamic> paymentJson({String status = 'Menunggu'}) => {
+  'id': 'pay1',
+  'bookingId': 'b1',
+  'kodeBooking': 'BK-ABC123',
+  'namaCustomer': 'Budi Santoso',
+  'jenis': 'Pelunasan',
+  'nominal': 7000000,
+  'metode': 'Transfer',
+  'status': status,
+  'catatanAdmin': null,
+  'buktiContentType': 'application/pdf',
+  'dibuatPada': '2026-12-14T03:00:00.000Z',
+};
+
+Map<String, dynamic> busJson() => {
+  'id': 'bus1',
+  'nama': 'Bus Satu',
+  'kelas': 'Deluxe',
+  'kapasitas': 45,
+  'fasilitas': ['AC', 'Toilet'],
+  'tarifPerhari': 1500000,
+  'aktif': true,
+  'fotoKey': null,
 };

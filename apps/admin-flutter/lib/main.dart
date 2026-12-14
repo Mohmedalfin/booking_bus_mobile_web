@@ -4,6 +4,7 @@ import 'package:mahendra_api/mahendra_api.dart';
 import 'core/app_scope.dart';
 import 'core/auth/auth_service.dart';
 import 'core/config.dart';
+import 'core/theme.dart';
 import 'features/auth/session_gate.dart';
 
 Future<void> main() async {
@@ -37,10 +38,7 @@ class AdminApp extends StatelessWidget {
       child: MaterialApp(
         title: 'Mahendra Admin',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0B3C6E)),
-          useMaterial3: true,
-        ),
+        theme: buildAppTheme(),
         home: const SessionGate(),
       ),
     );
