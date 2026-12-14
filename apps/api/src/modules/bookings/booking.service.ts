@@ -230,6 +230,7 @@ export function createBookingService(
               rincianHarga,
               totalHarga: rincianHarga.totalHarga,
               totalDibayar: 0,
+              pembayaranMenungguId: null,
               status: "Pending",
               batasBayar: Timestamp.fromMillis(
                 at.getTime() + config.paymentDeadlineHours * 3_600_000,
@@ -391,12 +392,47 @@ export async function cancelBooking(
   principal: Principal | { role: "system"; uid: null; correlationId: string },
   alasan: string | undefined,
 ): Promise<{ id: string; doc: BookingDoc }> {
+  return (await cancelInternal(firestore, now, id, principal, alasan))!;
+}
+
+/**
+ * Pembatalan otomatis (AC-07.4): hanya bila masih Pending, melewati batasBayar, dan
+ * tidak ada payment Menunggu — dicek ulang di dalam transaksi. null = dilewati.
+ */
+export function expireBooking(
+  firestore: Firestore,
+  now: () => Date,
+  id: string,
+  correlationId: string,
+) {
+  return cancelInternal(
+    firestore,
+    now,
+    id,
+    { role: "system", uid: null, correlationId },
+    "Melewati batas waktu pembayaran",
+    (booking) =>
+      booking.status === "Pending" &&
+      booking.pembayaranMenungguId === null &&
+      booking.batasBayar.toMillis() <= now().getTime(),
+  );
+}
+
+async function cancelInternal(
+  firestore: Firestore,
+  now: () => Date,
+  id: string,
+  principal: Principal | { role: "system"; uid: null; correlationId: string },
+  alasan: string | undefined,
+  onlyIf?: (booking: BookingDoc) => boolean,
+): Promise<{ id: string; doc: BookingDoc } | null> {
   return runDomainTransaction(firestore, async (tx) => {
     const ref = firestore.collection(COLLECTIONS.bookings).doc(id);
     const snapshot = await tx.get(ref);
     if (!snapshot.exists)
       throw new AppError("NOT_FOUND", "Booking tidak ditemukan");
     const current = bookingSchema.parse(snapshot.data());
+    if (onlyIf && !onlyIf(current)) return null;
     if (principal.role === "customer" && current.userId !== principal.uid) {
       throw new AppError("NOT_FOUND", "Booking tidak ditemukan");
     }

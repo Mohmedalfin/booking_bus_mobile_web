@@ -7,6 +7,8 @@
     { "collectionGroup": "bookings", "queryScope": "COLLECTION", "fields": [
       { "fieldPath": "userId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" },
       { "fieldPath": "dibuatPada", "order": "DESCENDING" } ] },
+    { "collectionGroup": "bookings", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "batasBayar", "order": "ASCENDING" } ] },
     { "collectionGroup": "payments", "queryScope": "COLLECTION", "fields": [
       { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "dibuatPada", "order": "DESCENDING" } ] },
     { "collectionGroup": "payments", "queryScope": "COLLECTION", "fields": [

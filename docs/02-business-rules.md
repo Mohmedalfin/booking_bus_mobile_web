@@ -51,8 +51,8 @@ Status: `Pending`, `Lunas`, `Selesai`, `Dibatalkan`.
 
 - **BR-PAY-01** Payment: `jenis` ∈ {`Pelunasan`, `DP`}, `metode` ∈ {`Transfer`, `QRIS`}, `status` ∈ {`Menunggu`, `Diterima`, `Ditolak`}.
 - **BR-PAY-02** Default MVP: customer membayar `nominal = sisa tagihan` (`totalHarga − totalDibayar`), `jenis=Pelunasan`. `jenis=DP` dinonaktifkan sampai DEC-R03 (flag `ENABLE_DP`, default false).
-- **BR-PAY-03** Hanya customer pemilik yang mengunggah bukti, hanya untuk booking `Pending`. Maksimal satu payment `Menunggu` per booking.
-- **BR-PAY-04** Bukti: jpg/png/pdf ≤ 5 MB, divalidasi tipe isi, disimpan di Storage path `payments/{bookingId}/{paymentId}`; hanya server menulis; URL diakses via URL bertanda tangan berumur pendek.
+- **BR-PAY-03** Hanya customer pemilik yang mengunggah bukti, hanya untuk booking `Pending`. Maksimal satu payment `Menunggu` per booking (dijamin penunjuk `pembayaranMenungguId` pada booking, diubah dalam transaksi).
+- **BR-PAY-04** Bukti: jpg/png/pdf ≤ 5 MB, divalidasi tipe isi, disimpan di Storage path `payments/{bookingId}/{paymentId}-{acak}.{ext}`; hanya server menulis; bukti dialirkan lewat API (`GET /payments/:id/proof`, hanya pemilik/admin, `nosniff`, tanpa URL publik).
 - **BR-PAY-05** Admin `Diterima`: `totalDibayar += nominal` dan evaluasi BR-STS dalam satu transaksi; payment yang sudah diputuskan tidak dapat diputuskan lagi (idempoten, 409).
 - **BR-PAY-06** Admin `Ditolak`: catatan wajib 3..500 karakter; booking tetap `Pending`; customer dapat upload ulang selama belum `Dibatalkan`.
 - **BR-PAY-07** Booking `Dibatalkan` tidak menerima payment baru. Payment `Menunggu` yang diputuskan setelah booking `Dibatalkan` ditolak 409; admin menangani manual dan mencatat di audit (pembayaran terlambat tidak menghidupkan booking).

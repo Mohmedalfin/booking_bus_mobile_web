@@ -116,3 +116,60 @@ Content-Type: application/json
 ### Lunas → Selesai setelah tanggal pulang terlewat (WIB)
 POST {{base}}/admin/bookings/{{bookingId}}/complete
 Authorization: Bearer {{adminToken}}
+
+### ===== R2 — PEMBAYARAN =====
+### AC-06.1 Info bayar (customer)
+GET {{base}}/payment-instructions
+Authorization: Bearer {{token}}
+
+### Admin: simpan info bayar (diganti utuh)
+PUT {{base}}/admin/payment-instructions
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "transfer": [{ "bank": "BCA", "noRekening": "1234567890", "atasNama": "PO Mahendra (DEMO)" }],
+  "qris": { "imageKey": "asset:qris-demo.png", "label": "QRIS DEMO" },
+  "cash": { "keterangan": "Bayar tunai di kantor" } }
+
+### AC-06.2 Unggah bukti (multipart: file jpg/png/pdf ≤ 5 MB, metode=Transfer|QRIS) → 201 payment Menunggu
+POST {{base}}/bookings/{{bookingId}}/payments
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=X
+
+--X
+Content-Disposition: form-data; name="metode"
+
+Transfer
+--X
+Content-Disposition: form-data; name="file"; filename="bukti.png"
+Content-Type: image/png
+
+< ./bukti.png
+--X--
+
+###
+GET {{base}}/bookings/{{bookingId}}/payments
+Authorization: Bearer {{token}}
+
+### Bukti (pemilik/admin)
+GET {{base}}/payments/{{paymentId}}/proof
+Authorization: Bearer {{token}}
+
+### Admin: antrean verifikasi (kodeBooking, namaCustomer)
+GET {{base}}/admin/payments?status=Menunggu&limit=20
+Authorization: Bearer {{adminToken}}
+
+### AC-06.3 Setujui → { status: Diterima, statusBooking: Lunas }
+POST {{base}}/admin/payments/{{paymentId}}/approve
+Authorization: Bearer {{adminToken}}
+
+### AC-06.4 Tolak (catatan wajib)
+POST {{base}}/admin/payments/{{paymentId}}/reject
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "catatan": "Nominal tidak sesuai" }
+
+### AC-07.4 Job penjadwal (Cloud Scheduler)
+POST {{base}}/internal/jobs/expire-pending
+x-job-secret: {{jobSecret}}

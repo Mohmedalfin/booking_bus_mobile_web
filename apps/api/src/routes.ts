@@ -9,6 +9,9 @@ import {
 import { createAuthRouter } from "./modules/auth/auth.routes.js";
 import { createBookingRouters } from "./modules/bookings/booking.routes.js";
 import type { BookingConfig } from "./modules/bookings/booking.service.js";
+import { createJobsRouter } from "./modules/jobs/jobs.routes.js";
+import { createPaymentsRouters } from "./modules/payments/payments.routes.js";
+import type { PaymentsConfig } from "./modules/payments/payments.service.js";
 import { createCatalogRouters } from "./modules/catalog/catalog.routes.js";
 import {
   DEFAULT_RATE_LIMIT,
@@ -23,6 +26,9 @@ export interface ApiDependencies {
   now?: () => Date;
   rateLimit?: RateLimitSettings;
   booking?: BookingConfig;
+  payments?: PaymentsConfig;
+  /** Rahasia job terjadwal; kosong = /internal/jobs nonaktif. */
+  jobSecret?: string;
 }
 
 const DEFAULT_BOOKING_CONFIG: BookingConfig = {
@@ -41,6 +47,11 @@ export function registerApiRoutes(app: Express, deps: ApiDependencies) {
     now,
     config,
   });
+  const payments = createPaymentsRouters({
+    firestore: deps.firestore,
+    now,
+    config: deps.payments ?? { storage: null, enableDp: false },
+  });
   const verify = authenticate(deps.auth);
   const profile = requireProfile(deps.firestore);
 
@@ -56,13 +67,22 @@ export function registerApiRoutes(app: Express, deps: ApiDependencies) {
     profile,
     requireRole("customer"),
     booking.customerRouter,
+    payments.customerRouter,
   );
 
   // Satu rantai ADMIN agar token diverifikasi sekali per request.
   const admin = Router();
   admin.use(verify, profile, requireRole("admin"));
-  admin.use(catalog.adminRouter, booking.adminRouter);
+  admin.use(catalog.adminRouter, booking.adminRouter, payments.adminRouter);
 
+  app.use(
+    "/api/v1",
+    createJobsRouter({
+      firestore: deps.firestore,
+      now,
+      secret: deps.jobSecret,
+    }),
+  );
   app.use("/api/v1", limiters.global);
   app.use(
     "/api/v1",

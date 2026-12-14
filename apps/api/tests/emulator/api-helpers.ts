@@ -5,7 +5,7 @@ import { COLLECTIONS } from "../../src/db/collections.js";
 import { userSchema } from "../../src/db/schemas/index.js";
 import { Timestamp } from "firebase-admin/firestore";
 import type { BookingConfig } from "../../src/modules/bookings/booking.service.js";
-import { registerApiRoutes } from "../../src/routes.js";
+import { registerApiRoutes, type ApiDependencies } from "../../src/routes.js";
 import type { RateLimitSettings } from "../../src/modules/security/rate-limit.js";
 import { PROJECT_ID, type TestDatabase } from "./helpers.js";
 
@@ -23,6 +23,7 @@ export function createTestApp(
   rateLimit: RateLimitSettings = RELAXED_LIMITS,
   now?: () => Date,
   booking?: BookingConfig,
+  extra: Pick<ApiDependencies, "payments" | "jobSecret"> = {},
 ) {
   return createApp({
     origins: ["http://localhost:5173"],
@@ -34,6 +35,7 @@ export function createTestApp(
         rateLimit,
         now,
         booking,
+        ...extra,
       }),
   });
 }

@@ -49,7 +49,8 @@ tidak ada rahasia dalam diff; dokumen pemilik diperbarui bila kontrak berubah; c
 | ---- | ------ | ------- |
 | R0 | PASS | Dokumen v1.0 disetujui developer 14 Des 2026 (commit ff44e67) |
 | R1 | backend PASS, klien NOT_RUN | Lihat §6 |
-| R2–R7 | NOT_RUN | — |
+| R2 | backend PASS, klien NOT_RUN | Lihat §7 |
+| R3–R7 | NOT_RUN | — |
 
 Keputusan terbuka untuk PO: DEC-R03 (DP), DEC-R05 (batas bayar), DEC-R06 (refund) — lihat 01 §5.
 
@@ -60,3 +61,10 @@ Keputusan terbuka untuk PO: DEC-R03 (DP), DEC-R05 (batas bayar), DEC-R06 (refund
 - **Klien lama** (`apps/customer-mobile`, `apps/admin-flutter`, `packages/mahendra_api`) dan `tools/blackbox` belum disesuaikan dan tidak kompatibel dengan API baru sampai R4–R6.
 - **Bukti:** `npm run typecheck`, `lint`, `build`, `format:check` PASS; unit 14/14; emulator 29/29 (auth, katalog, booking termasuk 10 request bersamaan → tepat 1 berhasil, rules, seed).
 - **Catatan:** tag `legacy-v0.3.1` hanya lokal (push tag ditolak jaringan sesi); titik kembali remote: commit `ff44e67^`.
+
+## 7. Catatan R2 — pembayaran (14 Des 2026)
+
+- **Cakupan:** info bayar (admin PUT, customer GET), upload bukti (multipart, validasi magic bytes, ≤ 5 MB, jpg/png/pdf) ke penyimpanan privat, antrean admin dengan kode booking + nama customer, approve (total dibayar + Lunas atomik, idempoten), reject dengan catatan, stream bukti untuk pemilik/admin, job `expire-pending` (rahasia `JOB_SECRET`), booking menyimpan `pembayaranMenungguId`.
+- **Keputusan:** satu bukti Menunggu per booking dijamin penunjuk di booking (bukan query); berkas ditulis sebelum transaksi dan dihapus bila transaksi gagal; pembayaran terlambat pada booking Dibatalkan ditolak (409) dan hanya dapat di-reject manual; job melewati booking yang punya bukti Menunggu; DP dinonaktifkan (`ENABLE_DP=false`).
+- **Bukti:** typecheck, lint, build, format:check PASS; unit 14/14; emulator 41/41 (termasuk 5 unggah bersamaan → 1 lolos, 4 approve bersamaan → 1 menang, race batal vs verifikasi ×3, expire idempoten).
+- **Belum:** Storage nyata (bucket) dan Cloud Scheduler diuji hanya di R7 dengan persetujuan; emulator memakai penyimpanan memori.

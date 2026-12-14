@@ -52,7 +52,7 @@ Nama field mengikuti laporan (camelCase Indonesia). Nominal `int` rupiah. Tangga
 
 **buses/{busId}**: `nama, kelas, kapasitas, fasilitas[], tarifPerhari, aktif, fotoKey`.
 
-**bookings/{bookingId}**: `kodeBooking('BK-XXXXXX'), userId, packageId, busId, tanggalBerangkat, tanggalPulang, jumlahHari, jumlahPeserta, titikJemput, tujuan, catatan, rincianHarga{…BR-PRC-05}, totalHarga, totalDibayar, status, batasBayar(Timestamp), alasanBatal, dibatalkanOleh`.
+**bookings/{bookingId}**: `kodeBooking('BK-XXXXXX'), userId, packageId, busId, tanggalBerangkat, tanggalPulang, jumlahHari, jumlahPeserta, titikJemput, tujuan, catatan, rincianHarga{…BR-PRC-05}, totalHarga, totalDibayar, pembayaranMenungguId, status, batasBayar(Timestamp), alasanBatal, dibatalkanOleh`.
 
 **payments/{paymentId}**: `bookingId, userId, jenis, nominal, metode, buktiPath, status, catatanAdmin, diverifikasiOleh, diverifikasiPada`.
 
@@ -103,15 +103,15 @@ Header `Authorization: Bearer <ID token>`; tulis sensitif menerima `Idempotency-
 | Ketersediaan | `GET /availability?packageId&from&to&peserta` → bus tersedia + harga | user |
 | Harga | `POST /pricing/quote` | user |
 | Booking | `POST /bookings`, `GET /bookings` (milik), `GET /bookings/:id`, `POST /bookings/:id/cancel` | customer |
-| Pembayaran | `GET /payment-instructions`, `POST /bookings/:id/payments` (multipart bukti), `GET /bookings/:id/payments` | customer |
+| Pembayaran | `GET /payment-instructions`, `POST /bookings/:id/payments` (multipart: `file`, `metode`), `GET /bookings/:id/payments`, `GET /payments/:id/proof` | customer |
 | Invoice | `GET /bookings/:id/invoice.pdf` | pemilik/admin |
 | Admin master | `CRUD /admin/buses`, `/admin/packages`, `GET /admin/customers(/:id)` | admin |
 | Admin booking | `GET /admin/bookings`, `POST /admin/bookings/:id/cancel`, `/complete` | admin |
 | Admin payment | `GET /admin/payments?status=`, `POST /admin/payments/:id/approve`, `/reject` | admin |
 | Jadwal | `GET /admin/calendar?busId&month`, `CRUD /admin/maintenance` | admin |
 | Laporan | `GET /admin/reports/summary?from&to`, `/export.pdf`, `/export.xlsx` | admin |
-| Pengaturan | `PUT /admin/payment-instructions`, upload QRIS | admin |
-| Job | `POST /internal/jobs/expire-pending` (OIDC/secret, bukan klien) | scheduler |
+| Pengaturan | `GET/PUT /admin/payment-instructions` (gambar QRIS dirujuk lewat `imageKey`) | admin |
+| Job | `POST /internal/jobs/expire-pending` (header `x-job-secret` = `JOB_SECRET`; nonaktif bila kosong) | scheduler |
 | Ops | `GET /health/live`, `/health/ready` | publik |
 
 Detail request/response didokumentasikan sebagai `docs/api/*.http` per fase.
@@ -122,7 +122,7 @@ Detail request/response didokumentasikan sebagai `docs/api/*.http` per fase.
 - Admin: skrip `provision:admin` (claim + dokumen). Middleware memeriksa ID token, `role`, dan dokumen aktif.
 - **firestore.rules**: `users/{uid}` read oleh pemilik; selain itu semua koleksi `read, write: false` untuk klien
   (admin SDK mengabaikan Rules). Rules diuji emulator (NF-01).
-- **storage.rules**: seluruh akses klien ditolak; unggah/unduh via API (URL bertanda tangan).
+- **storage.rules**: seluruh akses klien ditolak; unggah/unduh bukti via API (dialirkan server, tanpa URL publik).
 - App Check dipaksakan di API pada staging/prod (header `X-Firebase-AppCheck`); mati di emulator. Rate limit per IP/UID pada login-related dan upload.
 - Log tidak memuat token, kata sandi, PII berlebih.
 

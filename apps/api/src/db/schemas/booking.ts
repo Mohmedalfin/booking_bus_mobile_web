@@ -39,6 +39,8 @@ export const bookingSchema = z.strictObject({
   rincianHarga: rincianHargaSchema,
   totalHarga: rupiah,
   totalDibayar: rupiah,
+  /** ID payment berstatus Menunggu (maks. satu, BR-PAY-03); null bila tidak ada. */
+  pembayaranMenungguId: z.string().nullable(),
   status: bookingStatusSchema,
   batasBayar: timestamp,
   alasanBatal: z.string().max(500).nullable(),

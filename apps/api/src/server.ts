@@ -2,10 +2,26 @@ import { createApp } from "./app.js";
 import { loadEnv } from "./config/env.js";
 import { createDatabase } from "./db/client.js";
 import { logger } from "./common/logger.js";
+import {
+  createBucketProofStorage,
+  createMemoryProofStorage,
+} from "./integrations/storage/proof-storage.js";
 import { registerApiRoutes } from "./routes.js";
 
 const env = loadEnv();
 const db = createDatabase(env);
+// Emulator lokal tidak punya Storage; byte bukti disimpan di memori proses (hilang saat restart).
+// Tidak pernah dipakai di mode cloud.
+const useMemoryStorage = !db.proofBucket && env.FIREBASE_MODE === "emulator";
+const storage = db.proofBucket
+  ? createBucketProofStorage(db.proofBucket)
+  : useMemoryStorage
+    ? createMemoryProofStorage()
+    : null;
+if (useMemoryStorage)
+  logger.warn("Mode emulator: bukti pembayaran disimpan di memori proses");
+if (!storage)
+  logger.warn("PROOF_STORAGE_BUCKET belum diisi; unggah bukti menjawab 503");
 const app = createApp({
   origins: env.CORS_ORIGINS,
   checkDatabase: db.checkReady,
@@ -13,6 +29,8 @@ const app = createApp({
     registerApiRoutes(server, {
       firestore: db.firestore,
       auth: db.auth,
+      payments: { storage, enableDp: env.ENABLE_DP },
+      jobSecret: env.JOB_SECRET,
       booking: {
         maxRentalDays: env.MAX_RENTAL_DAYS,
         paymentDeadlineHours: env.PAYMENT_DEADLINE_HOURS,
