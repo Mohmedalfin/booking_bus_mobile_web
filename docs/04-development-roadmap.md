@@ -51,7 +51,8 @@ tidak ada rahasia dalam diff; dokumen pemilik diperbarui bila kontrak berubah; c
 | R1 | backend PASS, klien NOT_RUN | Lihat §6 |
 | R2 | backend PASS, klien NOT_RUN | Lihat §7 |
 | R3 | backend PASS, klien NOT_RUN | Lihat §8 |
-| R4–R7 | NOT_RUN | — |
+| R4 | PASS (customer; admin client belum) | lihat §9 |
+| R5–R7 | NOT_RUN | — |
 
 Keputusan terbuka untuk PO: DEC-R03 (DP), DEC-R05 (batas bayar), DEC-R06 (refund) — lihat 01 §5.
 
@@ -76,3 +77,12 @@ Keputusan terbuka untuk PO: DEC-R03 (DP), DEC-R05 (batas bayar), DEC-R06 (refund
 - **Keputusan:** daftar customer memindai maksimal 2000 profil dan menyaring di memori (skala satu PO); laporan dibatasi 366 hari dan 5000 baris (persempit periode bila lebih); sel Excel berawalan `= + - @` dinetralkan; invoice memakai snapshot harga dan hanya menghitung pembayaran Diterima sebagai dibayar; maintenance minimal mulai hari ini, maksimal 60 hari.
 - **Bukti:** typecheck, lint, build, format:check PASS; unit 14/14; emulator 56/56 (maintenance tabrakan atomik, kalender konsisten dengan `busDays`, ekspor XLSX dibaca ulang, PDF `%PDF-`, otorisasi pemilik/admin).
 - **Belum:** font PDF bawaan Helvetica (cukup untuk Latin); tata letak invoice final menunggu data PO (logo, alamat) dan review UI.
+
+## 9. Catatan R4 — klien API + UI customer (14 Des 2026)
+
+- **Cakupan:** `packages/mahendra_api` ditulis ulang (model Indonesian-camelCase, uang integer, `CustomerApi` sesuai kontrak R1–R3; klien admin dihapus dan dibangun ulang di R5). Aplikasi customer: auth/profil, Beranda (4 kategori tetap, pesanan aktif), Daftar Paket, Detail Paket, **Pilih Tanggal** (baru; kembali terisi saran durasi paket, maks. 14 hari, peserta), Pilih Bus (hanya bus tersedia + total dari server), Form Booking (jadwal hanya baca), Ringkasan (Harga Paket + Harga Bus = Total; submit mengirim `expectedTotal`), Pembayaran (Transfer/QRIS/Cash; nominal = `sisaTagihan`), unggah bukti, Booking Berhasil, Riwayat (filter Pending/Lunas/Selesai/Dibatalkan), Detail (batas bayar, alasan batal, catatan penolakan admin, unggah ulang, invoice PDF, batal untuk Pending), Profil.
+- **Keputusan:** klien tidak menghitung harga final; 409 `PRICE_CHANGED`/`SCHEDULE_CONFLICT` ditampilkan sebagai pesan dan pengguna tetap di Ringkasan; data demo kini menyertakan info bayar fiktif (rekening "Bank Demo", QRIS demo) agar layar Pembayaran dapat diuji.
+- **Harness black-box** `tools/blackbox` dibangun ulang: `reset.sh` (emulator + seed-demo + admin uji + `src/server.ts`), `run-flutter.sh` (customer :7001), `customer.cjs` (8 TC). Suite lama (A–G) dan skrip bertumpu Midtrans/blackbox-server dihapus (ada di riwayat Git).
+- **Bukti:** `dart analyze` paket bersih; `dart test` paket 10/10; `flutter test` customer 10/10 (alur lengkap, expectedTotal, 409, penolakan admin, Lunas tanpa aksi); Flutter Web + API + emulator nyata: TC-C01..C08 PASS (daftar, Pilih Tanggal, rincian harga, bukti palsu/terlalu besar ditolak, unggah → Pending, bus tidak tersedia untuk customer lain pada tanggal sama, batal → bus tersedia kembali). Backend: `typecheck` PASS.
+- **Belum / diketahui:** `apps/admin-flutter` tidak dapat dikompilasi terhadap paket baru sampai R5 (klien admin dihapus); build APK Android dan uji perangkat nyata di R6; foto di `assets/photos` adalah materi pihak ketiga (ganti dengan foto armada milik PO sebelum produksi).
+

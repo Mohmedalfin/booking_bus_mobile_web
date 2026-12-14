@@ -12,204 +12,288 @@ http.Response json(Object body, [int status = 200]) => http.Response(
   headers: {'content-type': 'application/json'},
 );
 
-ApiClient clientFor(MockClient mock, {String? token = 'tok'}) => ApiClient(
-  baseUrl: 'http://api.test/api/v1',
-  tokenProvider: () async => token,
-  httpClient: mock,
+CustomerApi apiFor(MockClient mock, {String? token = 'tok'}) => CustomerApi(
+  ApiClient(
+    baseUrl: 'http://api.test/api/v1',
+    tokenProvider: () async => token,
+    httpClient: mock,
+  ),
 );
+
+const rincian = {
+  'namaPaket': 'Dieng',
+  'namaBus': 'Big Bus',
+  'hargaPaket': 1550000,
+  'jumlahPeserta': 20,
+  'subtotalPaket': 31000000,
+  'tarifPerhari': 4500000,
+  'jumlahHari': 3,
+  'subtotalBus': 13500000,
+  'totalHarga': 44500000,
+};
+
+Map<String, Object?> bookingJson({String status = 'Pending'}) => {
+  'id': 'b1',
+  'kodeBooking': 'BK-ABC123',
+  'packageId': 'p1',
+  'busId': 'bus1',
+  'tanggalBerangkat': '2026-12-20',
+  'tanggalPulang': '2026-12-22',
+  'jumlahHari': 3,
+  'jumlahPeserta': 20,
+  'titikJemput': null,
+  'tujuan': null,
+  'catatan': null,
+  'rincianHarga': rincian,
+  'totalHarga': 44500000,
+  'totalDibayar': 0,
+  'sisaTagihan': 44500000,
+  'status': status,
+  'batasBayar': '2026-12-15T03:00:00.000Z',
+  'alasanBatal': null,
+  'dibuatPada': '2026-12-14T03:00:00.000Z',
+};
 
 void main() {
   group('ApiClient', () {
     test('mengirim bearer token dan membuka envelope data/meta', () async {
       late http.Request seen;
-      final api = CustomerApi(
-        clientFor(
-          MockClient((r) async {
-            seen = r;
-            return json({
-              'data': {
-                'items': [
-                  {
-                    'id': 'c1',
-                    'name': 'Wisata',
-                    'slug': 'wisata',
-                    'description': null,
-                  },
-                ],
-              },
-              'meta': {'requestId': 'r1', 'nextCursor': null},
-            });
-          }),
-        ),
+      final api = apiFor(
+        MockClient((r) async {
+          seen = r;
+          return json({
+            'data': ['Study Tour', 'City Tour'],
+            'meta': {'requestId': 'r1'},
+          });
+        }),
       );
-      final categories = await api.categories();
-      expect(categories.single.name, 'Wisata');
+      expect(await api.categories(), ['Study Tour', 'City Tour']);
       expect(seen.url.path, '/api/v1/categories');
-      // Katalog publik tidak membawa token.
-      expect(seen.headers.containsKey('Authorization'), isFalse);
-    });
-
-    test('endpoint privat membawa Authorization', () async {
-      late http.Request seen;
-      final api = CustomerApi(
-        clientFor(
-          MockClient((r) async {
-            seen = r;
-            return json({
-              'data': {'items': []},
-              'meta': {'nextCursor': 'abc'},
-            });
-          }),
-        ),
-      );
-      final page = await api.bookings(cursor: 'zz');
       expect(seen.headers['Authorization'], 'Bearer tok');
-      expect(seen.url.queryParameters['cursor'], 'zz');
-      expect(page.nextCursor, 'abc');
     });
 
     test('memetakan error server ke ApiException dengan code stabil', () async {
-      final api = CustomerApi(
-        clientFor(
-          MockClient(
-            (_) async => json({
-              'error': {
-                'code': 'SCHEDULE_CONFLICT',
-                'message': 'Jadwal bentrok',
-                'details': null,
-              },
-              'meta': {'requestId': 'req-9'},
-            }, 409),
-          ),
+      final api = apiFor(
+        MockClient(
+          (r) async => json({
+            'error': {
+              'code': 'SCHEDULE_CONFLICT',
+              'message': 'Bus sudah terisi',
+            },
+            'meta': {'requestId': 'r9'},
+          }, 409),
         ),
       );
       await expectLater(
-        api.quote(
-          TripRequest(
-            packageId: 'p',
-            busId: 'b',
-            tripStart: DateTime.utc(2026, 12, 20),
-            tripEnd: DateTime.utc(2026, 12, 21),
-            participants: 10,
-          ),
-        ),
+        api.booking('x'),
         throwsA(
           isA<ApiException>()
               .having((e) => e.code, 'code', 'SCHEDULE_CONFLICT')
               .having((e) => e.status, 'status', 409)
-              .having((e) => e.requestId, 'requestId', 'req-9'),
+              .having((e) => e.requestId, 'requestId', 'r9'),
         ),
       );
     });
 
-    test(
-      'respons non-JSON menjadi BAD_RESPONSE, jaringan putus menjadi NETWORK_ERROR',
-      () async {
-        final bad = clientFor(
-          MockClient((_) async => http.Response('<html>', 502)),
-        );
-        await expectLater(
-          bad.get('/x'),
-          throwsA(
-            isA<ApiException>().having((e) => e.code, 'code', 'BAD_RESPONSE'),
-          ),
-        );
-        final down = clientFor(
-          MockClient((_) async => throw http.ClientException('x')),
-        );
-        await expectLater(
-          down.get('/x'),
-          throwsA(
-            isA<ApiException>().having((e) => e.isNetwork, 'network', isTrue),
-          ),
-        );
-      },
-    );
+    test('kegagalan jaringan menjadi NETWORK_ERROR', () async {
+      final api = apiFor(
+        MockClient((r) async => throw http.ClientException('x')),
+      );
+      await expectLater(
+        api.me(),
+        throwsA(
+          isA<ApiException>().having((e) => e.isNetwork, 'network', true),
+        ),
+      );
+    });
+  });
 
+  group('CustomerApi', () {
     test(
-      'submit mengirim Idempotency-Key dan echo expected dari kutipan server',
+      'availability mengirim tanggal dan mem-parse bus + rincian harga',
       () async {
         late http.Request seen;
-        final client = clientFor(
+        final api = apiFor(
           MockClient((r) async {
             seen = r;
-            return json({'data': _bookingJson(), 'meta': {}}, 201);
+            return json({
+              'data': {
+                'jumlahHari': 3,
+                'buses': [
+                  {
+                    'id': 'bus1',
+                    'nama': 'Big Bus',
+                    'kelas': 'Executive',
+                    'kapasitas': 40,
+                    'fasilitas': ['AC', 'Toilet'],
+                    'tarifPerhari': 4500000,
+                    'aktif': true,
+                    'fotoKey': 'asset:bus-1.jpg',
+                    'rincianHarga': rincian,
+                  },
+                ],
+              },
+              'meta': {},
+            });
           }),
         );
-        final quote = Quote.fromJson(_quoteJson());
-        final booking = await CustomerApi(client).submit(
-          TripRequest(
-            packageId: 'p',
-            busId: 'b',
-            tripStart: DateTime.utc(2026, 12, 20, 1),
-            tripEnd: DateTime.utc(2026, 12, 21, 15),
-            participants: 40,
+        final result = await api.availability(
+          const TripSearch(
+            packageId: 'p1',
+            tanggalBerangkat: '2026-12-20',
+            tanggalPulang: '2026-12-22',
+            jumlahPeserta: 20,
           ),
-          pickup: 'Sekolah',
-          destination: 'Yogyakarta',
-          quote: quote,
-          idempotencyKey: 'key-12345678',
         );
-        final body = jsonDecode(seen.body) as Map<String, dynamic>;
-        expect(seen.headers['Idempotency-Key'], 'key-12345678');
-        expect(body['expected'], quote.expected);
-        expect(
-          body.containsKey('total'),
-          isFalse,
-          reason: 'klien tidak menetapkan harga',
-        );
-        expect(booking.displayStatus, 'Pending');
-        expect(booking.total, '1100000');
+        expect(seen.url.queryParameters, {
+          'packageId': 'p1',
+          'tanggalBerangkat': '2026-12-20',
+          'tanggalPulang': '2026-12-22',
+          'jumlahPeserta': '20',
+        });
+        expect(result.jumlahHari, 3);
+        expect(result.buses.single.bus.fasilitas, ['AC', 'Toilet']);
+        expect(result.buses.single.rincianHarga.totalHarga, 44500000);
       },
     );
 
-    test('upload bukti: multipart dengan field amount dan file', () async {
-      late http.BaseRequest seen;
-      final api = CustomerApi(
-        clientFor(
-          MockClient.streaming((request, body) async {
+    test(
+      'createBooking mengirim expectedTotal dan memetakan booking',
+      () async {
+        late Map<String, dynamic> body;
+        final api = apiFor(
+          MockClient((r) async {
+            body = jsonDecode(r.body) as Map<String, dynamic>;
+            return json({'data': bookingJson(), 'meta': {}}, 201);
+          }),
+        );
+        final booking = await api.createBooking(
+          const TripSearch(
+            packageId: 'p1',
+            tanggalBerangkat: '2026-12-20',
+            tanggalPulang: '2026-12-22',
+            jumlahPeserta: 20,
+          ),
+          busId: 'bus1',
+          titikJemput: 'Sekolah',
+          expectedTotal: 44500000,
+        );
+        expect(body['expectedTotal'], 44500000);
+        expect(body['titikJemput'], 'Sekolah');
+        expect(body.containsKey('tujuan'), isFalse);
+        expect(booking.kodeBooking, 'BK-ABC123');
+        expect(booking.menungguPembayaran, isTrue);
+        expect(booking.namaPaket, 'Dieng');
+        expect(booking.berangkat, DateTime(2026, 12, 20));
+      },
+    );
+
+    test('riwayat booking berpaginasi dengan cursor', () async {
+      late http.Request seen;
+      final api = apiFor(
+        MockClient((r) async {
+          seen = r;
+          return json({
+            'data': [bookingJson(status: 'Lunas')],
+            'meta': {'nextCursor': 'abc'},
+          });
+        }),
+      );
+      final page = await api.bookings(cursor: 'c0');
+      expect(seen.url.queryParameters['cursor'], 'c0');
+      expect(page.nextCursor, 'abc');
+      expect(page.items.single.status, 'Lunas');
+    });
+
+    test('info bayar: rekening, QRIS, Cash; kosong terdeteksi', () async {
+      final api = apiFor(
+        MockClient(
+          (r) async => json({
+            'data': {
+              'transfer': [
+                {'bank': 'BCA', 'noRekening': '123', 'atasNama': 'PO'},
+              ],
+              'qris': {'imageKey': 'asset:qris-demo.png', 'label': 'QRIS'},
+              'cash': {'keterangan': 'Di kantor'},
+            },
+            'meta': {},
+          }),
+        ),
+      );
+      final info = await api.paymentInstructions();
+      expect(info.transfer.single.bank, 'BCA');
+      expect(info.qris?.imageKey, 'asset:qris-demo.png');
+      expect(info.cashKeterangan, 'Di kantor');
+      expect(info.kosong, isFalse);
+      expect(
+        PaymentInstructions.fromJson({
+          'transfer': [],
+          'qris': null,
+          'cash': null,
+        }).kosong,
+        isTrue,
+      );
+    });
+
+    test(
+      'upload bukti: multipart field metode dan file ke /payments',
+      () async {
+        late http.BaseRequest seen;
+        final api = apiFor(
+          MockClient.streaming((request, stream) async {
             seen = request;
-            final text = utf8.decode(
-              await body.expand((e) => e).toList(),
-              allowMalformed: true,
-            );
-            expect(text, contains('name="amount"'));
-            expect(text, contains('330000'));
-            expect(text, contains('filename="bukti.jpg"'));
+            await stream.toBytes();
             return http.StreamedResponse(
               Stream.value(
-                utf8.encode(jsonEncode({'data': _proofJson(), 'meta': {}})),
+                utf8.encode(
+                  jsonEncode({
+                    'data': {
+                      'id': 'pay1',
+                      'bookingId': 'b1',
+                      'jenis': 'Pelunasan',
+                      'nominal': 44500000,
+                      'metode': 'Transfer',
+                      'status': 'Menunggu',
+                      'catatanAdmin': null,
+                      'dibuatPada': '2026-12-14T03:00:00.000Z',
+                    },
+                    'meta': {},
+                  }),
+                ),
               ),
               201,
               headers: {'content-type': 'application/json'},
             );
           }),
-        ),
-      );
-      final proof = await api.uploadProof(
-        'b1',
-        kind: 'DP',
-        bytes: Uint8List.fromList([0xff, 0xd8, 0xff, 1]),
-        filename: 'bukti.jpg',
-        amount: '330000',
-      );
-      expect(seen.url.path, '/api/v1/bookings/b1/invoices/dp/proofs');
-      expect(proof.isPending, isTrue);
-    });
+        );
+        final payment = await api.uploadProof(
+          'b1',
+          metode: 'Transfer',
+          bytes: Uint8List.fromList([1, 2, 3]),
+          filename: 'bukti.png',
+        );
+        expect(seen.url.path, '/api/v1/bookings/b1/payments');
+        expect(seen, isA<http.MultipartRequest>());
+        expect((seen as http.MultipartRequest).fields['metode'], 'Transfer');
+        expect(payment.menunggu, isTrue);
+        expect(payment.nominal, 44500000);
+      },
+    );
 
     test('upload menolak tipe dan ukuran sebelum menyentuh jaringan', () async {
-      final api = CustomerApi(
-        clientFor(
-          MockClient((_) async => fail('tidak boleh memanggil jaringan')),
-        ),
+      var called = false;
+      final api = apiFor(
+        MockClient((r) async {
+          called = true;
+          return json({'data': {}, 'meta': {}});
+        }),
       );
       await expectLater(
         api.uploadProof(
-          'b',
-          kind: 'DP',
-          bytes: Uint8List(4),
+          'b1',
+          metode: 'QRIS',
+          bytes: Uint8List(1),
           filename: 'a.exe',
-          amount: '1',
         ),
         throwsA(
           isA<ApiException>().having(
@@ -221,133 +305,23 @@ void main() {
       );
       await expectLater(
         api.uploadProof(
-          'b',
-          kind: 'DP',
+          'b1',
+          metode: 'QRIS',
           bytes: Uint8List(maxProofBytes + 1),
           filename: 'a.pdf',
-          amount: '1',
         ),
         throwsA(
           isA<ApiException>().having((e) => e.code, 'code', 'FILE_TOO_LARGE'),
         ),
       );
+      expect(called, isFalse);
     });
   });
 
-  group('money', () {
-    test('format rupiah dari string bulat', () {
-      expect(formatRupiah('0'), 'Rp0');
-      expect(formatRupiah('330000'), 'Rp330.000');
-      expect(formatRupiah('1100000'), 'Rp1.100.000');
-      expect(isRupiahAmount('330000'), isTrue);
-      expect(isRupiahAmount('330.000'), isFalse);
-      expect(isRupiahAmount('0330'), isFalse);
-    });
-  });
-
-  test('idempotency key unik dan memenuhi pola server', () {
-    final a = newIdempotencyKey();
-    expect(a, matches(RegExp(r'^[A-Za-z0-9_-]{8,128}$')));
-    expect(newIdempotencyKey(), isNot(a));
+  test('format rupiah dari bilangan bulat', () {
+    expect(formatRupiah(0), 'Rp0');
+    expect(formatRupiah(999), 'Rp999');
+    expect(formatRupiah(1100000), 'Rp1.100.000');
+    expect(formatRupiah(53500000), 'Rp53.500.000');
   });
 }
-
-Map<String, dynamic> _quoteJson() => {
-  'dayCount': 2,
-  'lines': [
-    {
-      'kind': 'BUS',
-      'label': 'Sewa bus',
-      'unitAmount': '500000',
-      'quantity': 2,
-      'lineTotal': '1000000',
-    },
-  ],
-  'subtotalBus': '1000000',
-  'feesTotal': '100000',
-  'total': '1100000',
-  'dpAmount': '330000',
-  'balanceAmount': '770000',
-  'holdMinutes': 60,
-  'balanceDueAt': '2026-12-17T00:00:00.000Z',
-  'expected': {
-    'total': '1100000',
-    'tariffVersion': 1,
-    'policyVersionId': 'pol1',
-  },
-};
-
-Map<String, dynamic> _proofJson() => {
-  'id': 'pr1',
-  'bookingId': 'b1',
-  'kind': 'DP',
-  'declaredAmount': '330000',
-  'senderName': null,
-  'contentType': 'image/jpeg',
-  'sizeBytes': 4,
-  'status': 'PENDING_REVIEW',
-  'reviewNote': null,
-  'reviewedAt': null,
-  'submittedAt': '2026-12-13T01:00:00.000Z',
-  'version': 1,
-};
-
-Map<String, dynamic> _bookingJson() => {
-  'id': 'b1',
-  'code': 'MB-261213-ABCDEF',
-  'status': 'AWAITING_DP',
-  'effectiveStatus': 'AWAITING_DP',
-  'displayStatus': 'Pending',
-  'version': 1,
-  'trip': {
-    'start': '2026-12-20T01:00:00.000Z',
-    'end': '2026-12-21T15:00:00.000Z',
-  },
-  'participants': 40,
-  'pickup': 'Sekolah',
-  'destination': 'Yogyakarta',
-  'notes': null,
-  'holdExpiresAt': '2026-12-13T02:00:00.000Z',
-  'balanceDueAt': '2026-12-17T00:00:00.000Z',
-  'contact': {
-    'name': 'Budi',
-    'phone': '+6281200000000',
-    'email': 'b@x.id',
-    'institution': null,
-  },
-  'catalog': {'categoryName': 'Wisata', 'packageName': 'Paket A'},
-  'bus': {'name': 'Bus 1', 'type': 'Big Bus'},
-  'pricing': {
-    'total': '1100000',
-    'dpAmount': '330000',
-    'balanceAmount': '770000',
-    'lines': [
-      {
-        'kind': 'BUS',
-        'label': 'Sewa bus',
-        'unitAmount': '500000',
-        'quantity': 2,
-        'lineTotal': '1000000',
-      },
-    ],
-  },
-  'paymentSummary': {
-    'status': 'UNPAID',
-    'obligation': '1100000',
-    'appliedNet': '0',
-    'outstanding': '1100000',
-    'hasOpenReconciliation': false,
-  },
-  'invoices': [
-    {
-      'id': 'i1',
-      'code': 'INV-X-DP',
-      'kind': 'DP',
-      'amount': '330000',
-      'status': 'OPEN',
-      'dueAt': '2026-12-13T02:00:00.000Z',
-      'paidAt': null,
-    },
-  ],
-  'history': [],
-};

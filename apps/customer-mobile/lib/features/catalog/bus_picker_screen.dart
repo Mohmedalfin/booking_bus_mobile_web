@@ -1,14 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:mahendra_api/mahendra_api.dart';
 
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/ui/catalog_photo.dart';
 import '../booking/booking_form_screen.dart';
 
-/// CU-05: pilih armada untuk paket; ketersediaan tanggal dicek server saat ringkasan.
+/// Pilih Bus: hanya bus yang tersedia pada rentang tanggal; harga total dihitung server.
 class BusPickerScreen extends StatelessWidget {
-  const BusPickerScreen({super.key, required this.detail});
-  final PackageDetail detail;
+  const BusPickerScreen({
+    super.key,
+    required this.package,
+    required this.search,
+    required this.availability,
+  });
+  final TravelPackage package;
+  final TripSearch search;
+  final Availability availability;
 
   @override
   Widget build(BuildContext context) {
@@ -44,27 +52,37 @@ class BusPickerScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      detail.package.name,
+                      package.nama,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    if (detail.package.startingDailyRate != null)
-                      Text(
-                        'Tarif bus mulai ${formatRupiah(detail.package.startingDailyRate!)} /hari',
-                        style: const TextStyle(
-                          color: AppColors.muted,
-                          fontSize: 12,
-                        ),
+                    Text(
+                      '${formatDayRange(search.tanggalBerangkat, search.tanggalPulang)} · ${availability.jumlahHari} hari · ${search.jumlahPeserta} peserta',
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 12,
                       ),
+                    ),
                   ],
                 ),
               ),
             ),
           ),
           const SizedBox(height: 12),
-          for (final option in detail.busOptions)
+          if (availability.buses.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(
+                child: Text(
+                  'Tidak ada bus yang tersedia untuk tanggal dan jumlah peserta ini. '
+                  'Ubah tanggal atau jumlah peserta.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          for (final option in availability.buses)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: _BusCard(package: detail.package, option: option),
+              child: _BusCard(package: package, search: search, option: option),
             ),
         ],
       ),
@@ -73,27 +91,34 @@ class BusPickerScreen extends StatelessWidget {
 }
 
 class _BusCard extends StatelessWidget {
-  const _BusCard({required this.package, required this.option});
+  const _BusCard({
+    required this.package,
+    required this.search,
+    required this.option,
+  });
   final TravelPackage package;
-  final BusOption option;
+  final TripSearch search;
+  final AvailableBus option;
 
   void _choose(BuildContext context) => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => BookingFormScreen(package: package, option: option),
+      builder: (_) =>
+          BookingFormScreen(package: package, search: search, option: option),
     ),
   );
 
   @override
   Widget build(BuildContext context) {
     final bus = option.bus;
-    final facilities = [bus.type, ...bus.facilities.take(3)].join(' • ');
+    final facilities = [bus.kelas, ...bus.fasilitas.take(3)].join(' • ');
+    final total = option.rincianHarga.totalHarga;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            CatalogPhoto(photoKey: bus.photoKey, width: 96, height: 132),
+            CatalogPhoto(photoKey: bus.fotoKey, width: 96, height: 132),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -102,13 +127,13 @@ class _BusCard extends StatelessWidget {
                   Semantics(
                     container: true,
                     label:
-                        '${bus.name}, kapasitas ${bus.capacity} seat, ${formatRupiah(option.dailyRate)} per hari',
+                        '${bus.nama}, kapasitas ${bus.kapasitas} seat, ${formatRupiah(bus.tarifPerhari)} per hari, total ${formatRupiah(total)}',
                     child: ExcludeSemantics(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            bus.name,
+                            bus.nama,
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
@@ -116,7 +141,7 @@ class _BusCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Kapasitas: ${bus.capacity} Seat',
+                            'Kapasitas: ${bus.kapasitas} Seat',
                             style: const TextStyle(
                               color: AppColors.muted,
                               fontSize: 13,
@@ -135,15 +160,16 @@ class _BusCard extends StatelessWidget {
                             TextSpan(
                               children: [
                                 TextSpan(
-                                  text: formatRupiah(option.dailyRate),
+                                  text: formatRupiah(total),
                                   style: const TextStyle(
                                     color: AppColors.gold,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                const TextSpan(
-                                  text: ' /hari',
-                                  style: TextStyle(
+                                TextSpan(
+                                  text:
+                                      ' total (bus ${formatRupiah(bus.tarifPerhari)}/hari)',
+                                  style: const TextStyle(
                                     color: AppColors.muted,
                                     fontSize: 12,
                                   ),

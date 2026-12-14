@@ -10,7 +10,7 @@ import 'package_detail_screen.dart';
 /// CU-04: paket pada satu kategori. Harga "mulai dari" tanpa biaya tambahan (BR-PRC-12).
 class CategoryPackagesScreen extends StatefulWidget {
   const CategoryPackagesScreen({super.key, required this.category});
-  final Category category;
+  final String category;
 
   @override
   State<CategoryPackagesScreen> createState() => _CategoryPackagesScreenState();
@@ -22,19 +22,18 @@ class _CategoryPackagesScreenState extends State<CategoryPackagesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.category.name)),
+      appBar: AppBar(title: Text(widget.category)),
       body: AsyncView<List<TravelPackage>>(
-        load: () async => (await AppScope.of(
-          context,
-        ).api.packages(categoryId: widget.category.id)).items,
+        load: () =>
+            AppScope.of(context).api.packages(kategori: widget.category),
         builder: (context, packages, reload) {
           final q = _query.trim().toLowerCase();
           final shown = packages
               .where(
                 (p) =>
                     q.isEmpty ||
-                    p.name.toLowerCase().contains(q) ||
-                    p.routeScope.toLowerCase().contains(q),
+                    p.nama.toLowerCase().contains(q) ||
+                    p.rute.toLowerCase().contains(q),
               )
               .toList();
           return RefreshIndicator(
@@ -62,8 +61,7 @@ class _CategoryPackagesScreenState extends State<CategoryPackagesScreen> {
                     padding: EdgeInsets.all(24),
                     child: Center(child: Text('Paket tidak ditemukan.')),
                   ),
-                for (final p in shown)
-                  _PackageCard(package: p, categoryName: widget.category.name),
+                for (final p in shown) _PackageCard(package: p),
               ],
             ),
           );
@@ -74,9 +72,8 @@ class _CategoryPackagesScreenState extends State<CategoryPackagesScreen> {
 }
 
 class _PackageCard extends StatelessWidget {
-  const _PackageCard({required this.package, required this.categoryName});
+  const _PackageCard({required this.package});
   final TravelPackage package;
-  final String categoryName;
 
   void _open(BuildContext context) => Navigator.of(context).push(
     MaterialPageRoute<void>(
@@ -86,7 +83,7 @@ class _PackageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final description = package.description;
+    final description = package.deskripsi;
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Card(
@@ -95,7 +92,7 @@ class _PackageCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             CatalogPhoto(
-              photoKey: package.photoKey,
+              photoKey: package.fotoKey,
               width: double.infinity,
               height: 150,
               radius: 0,
@@ -106,7 +103,7 @@ class _PackageCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    package.name,
+                    package.nama,
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
@@ -117,13 +114,18 @@ class _PackageCard extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 6,
                     children: [
-                      _Chip(icon: Icons.school_outlined, label: categoryName),
-                      if (package.startingDailyRate != null)
-                        _Chip(
-                          icon: Icons.payments_outlined,
-                          label:
-                              'Mulai ${formatRupiah(package.startingDailyRate!)} /hari',
-                        ),
+                      _Chip(
+                        icon: Icons.school_outlined,
+                        label: package.kategori,
+                      ),
+                      _Chip(
+                        icon: Icons.payments_outlined,
+                        label: '${formatRupiah(package.hargaPaket)} /orang',
+                      ),
+                      _Chip(
+                        icon: Icons.schedule,
+                        label: '${package.durasiHari} hari',
+                      ),
                     ],
                   ),
                   const SizedBox(height: 10),
@@ -133,7 +135,7 @@ class _PackageCard extends StatelessWidget {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          package.routeScope,
+                          package.rute,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 13),
@@ -141,7 +143,7 @@ class _PackageCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (description != null && description.isNotEmpty) ...[
+                  if (description.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Text(
                       description,
@@ -159,7 +161,7 @@ class _PackageCard extends StatelessWidget {
                     child: Semantics(
                       container: true,
                       button: true,
-                      label: 'Pilih Paket ${package.name}',
+                      label: 'Pilih Paket ${package.nama}',
                       onTap: () => _open(context),
                       child: ExcludeSemantics(
                         child: FilledButton(

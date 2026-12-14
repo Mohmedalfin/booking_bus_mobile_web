@@ -1,62 +1,101 @@
-class PaymentProof {
-  const PaymentProof({
+class Payment {
+  const Payment({
     required this.id,
     required this.bookingId,
-    required this.kind,
-    required this.declaredAmount,
-    required this.senderName,
-    required this.contentType,
-    required this.sizeBytes,
+    required this.jenis,
+    required this.nominal,
+    required this.metode,
     required this.status,
-    required this.reviewNote,
-    required this.reviewedAt,
-    required this.submittedAt,
-    required this.version,
+    required this.catatanAdmin,
+    required this.dibuatPada,
   });
-  factory PaymentProof.fromJson(Map<String, dynamic> j) => PaymentProof(
-    id: j['id'] as String,
-    bookingId: j['bookingId'] as String,
-    kind: j['kind'] as String,
-    declaredAmount: j['declaredAmount'] as String,
-    senderName: j['senderName'] as String?,
-    contentType: j['contentType'] as String,
-    sizeBytes: j['sizeBytes'] as int,
-    status: j['status'] as String,
-    reviewNote: j['reviewNote'] as String?,
-    reviewedAt: j['reviewedAt'] == null
-        ? null
-        : DateTime.parse(j['reviewedAt'] as String),
-    submittedAt: DateTime.parse(j['submittedAt'] as String),
-    version: j['version'] as int,
+
+  factory Payment.fromJson(Map<String, dynamic> json) => Payment(
+    id: json['id'] as String,
+    bookingId: json['bookingId'] as String,
+    jenis: json['jenis'] as String,
+    nominal: json['nominal'] as int,
+    metode: json['metode'] as String,
+    status: json['status'] as String,
+    catatanAdmin: json['catatanAdmin'] as String?,
+    dibuatPada: DateTime.parse(json['dibuatPada'] as String),
   );
+
   final String id;
   final String bookingId;
-  final String kind;
-  final String declaredAmount;
-  final String? senderName;
-  final String contentType;
-  final int sizeBytes;
+  final String jenis;
+  final int nominal;
+  final String metode;
 
-  /// PENDING_REVIEW | APPROVED | REJECTED
+  /// Menunggu | Diterima | Ditolak.
   final String status;
-  final String? reviewNote;
-  final DateTime? reviewedAt;
-  final DateTime submittedAt;
-  final int version;
+  final String? catatanAdmin;
+  final DateTime dibuatPada;
 
-  bool get isPending => status == 'PENDING_REVIEW';
-  bool get isRejected => status == 'REJECTED';
+  bool get menunggu => status == 'Menunggu';
+  bool get ditolak => status == 'Ditolak';
 }
 
-/// Batas yang sama dengan server (BR-PAY-17); server tetap memvalidasi ulang.
-const int maxProofBytes = 5 * 1024 * 1024;
-const Set<String> allowedProofTypes = {
-  'image/jpeg',
-  'image/png',
-  'application/pdf',
-};
+class BankAccount {
+  const BankAccount({
+    required this.bank,
+    required this.noRekening,
+    required this.atasNama,
+  });
 
-/// Tipe berkas dari ekstensi nama; byte aslinya diperiksa server (magic bytes).
+  factory BankAccount.fromJson(Map<String, dynamic> json) => BankAccount(
+    bank: json['bank'] as String,
+    noRekening: json['noRekening'] as String,
+    atasNama: json['atasNama'] as String,
+  );
+
+  final String bank;
+  final String noRekening;
+  final String atasNama;
+}
+
+class QrisInfo {
+  const QrisInfo({required this.imageKey, required this.label});
+  final String imageKey;
+  final String label;
+}
+
+/// Info tujuan bayar (BR-PAY-08): hanya tampilan, bukan gateway.
+class PaymentInstructions {
+  const PaymentInstructions({
+    required this.transfer,
+    required this.qris,
+    required this.cashKeterangan,
+  });
+
+  factory PaymentInstructions.fromJson(Map<String, dynamic> json) {
+    final qris = json['qris'] as Map<String, dynamic>?;
+    final cash = json['cash'] as Map<String, dynamic>?;
+    return PaymentInstructions(
+      transfer: [
+        for (final a in (json['transfer'] as List<dynamic>? ?? const []))
+          BankAccount.fromJson(a as Map<String, dynamic>),
+      ],
+      qris: qris == null
+          ? null
+          : QrisInfo(
+              imageKey: qris['imageKey'] as String,
+              label: qris['label'] as String? ?? '',
+            ),
+      cashKeterangan: cash?['keterangan'] as String?,
+    );
+  }
+
+  final List<BankAccount> transfer;
+  final QrisInfo? qris;
+  final String? cashKeterangan;
+
+  bool get kosong => transfer.isEmpty && qris == null && cashKeterangan == null;
+}
+
+const int maxProofBytes = 5 * 1024 * 1024;
+
+/// Tipe berkas dari ekstensi; null bila bukan JPG/PNG/PDF.
 String? proofContentTypeFor(String filename) {
   final lower = filename.toLowerCase();
   if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';

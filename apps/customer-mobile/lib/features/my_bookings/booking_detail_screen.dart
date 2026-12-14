@@ -9,7 +9,7 @@ import '../../core/ui/async_view.dart';
 import '../../core/ui/status_chip.dart';
 import '../payment/payment_section.dart';
 
-/// CU-06/07: detail pesanan, pembayaran (unggah bukti) dan pembatalan.
+/// Detail pesanan: status, rincian harga, pembayaran (unggah bukti), invoice, pembatalan.
 class BookingDetailScreen extends StatefulWidget {
   const BookingDetailScreen({
     super.key,
@@ -33,22 +33,21 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     );
     if (reason == null || !mounted) return;
     try {
-      await AppScope.of(context).api.cancel(
-        booking.id,
-        expectedVersion: booking.version,
-        reason: reason,
-      );
+      await AppScope.of(context).api.cancel(booking.id, alasan: reason);
       if (mounted) setState(() => _generation++);
     } catch (e) {
       if (mounted) showError(context, e);
     }
   }
 
-  Future<void> _downloadInvoice(InvoiceSummary invoice) async {
+  Future<void> _downloadInvoice(Booking booking) async {
     final api = AppScope.of(context).api;
     try {
-      final pdf = await api.invoicePdf(widget.bookingId, invoice.kind);
-      await shareInvoicePdf(bytes: pdf.bytes, fileName: '${invoice.code}.pdf');
+      final pdf = await api.invoicePdf(booking.id);
+      await shareInvoicePdf(
+        bytes: pdf.bytes,
+        fileName: 'invoice-${booking.kodeBooking}.pdf',
+      );
     } catch (e) {
       if (mounted) showError(context, e);
     }
@@ -77,46 +76,13 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                   child: PaymentSection(booking: b, onChanged: reload),
                 ),
               ),
-              if (b.invoices.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                for (final inv in b.invoices)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: OutlinedButton.icon(
-                      onPressed: () => _downloadInvoice(inv),
-                      icon: const Icon(Icons.download),
-                      label: Text('Unduh invoice ${_kindLabel(inv.kind)}'),
-                    ),
-                  ),
-              ],
-              const SizedBox(height: 4),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Riwayat',
-                        style: TextStyle(
-                          color: AppColors.gold,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      for (final h in b.history)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 3),
-                          child: Text(
-                            '${formatDateTime(h.at)} — ${h.toStatus}${h.reason == null ? '' : ' (${h.reason})'}',
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => _downloadInvoice(b),
+                icon: const Icon(Icons.download),
+                label: const Text('Unduh invoice'),
               ),
-              if (b.canCancel) ...[
+              if (b.menungguPembayaran) ...[
                 const SizedBox(height: 16),
                 OutlinedButton(
                   onPressed: () => _cancel(b),
@@ -135,16 +101,13 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
   }
 }
 
-String _kindLabel(String kind) =>
-    kind.toUpperCase() == 'DP' ? 'DP' : 'pelunasan';
-
 class _SubmittedBanner extends StatelessWidget {
   const _SubmittedBanner({required this.booking});
   final Booking booking;
 
   @override
   Widget build(BuildContext context) {
-    final hold = booking.holdExpiresAt;
+    final hold = booking.batasBayar;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Card(
@@ -170,20 +133,18 @@ class _SubmittedBanner extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               const Text(
-                'Pesanan diajukan. Bayar DP sebelum batas waktu agar bus tetap ditahan.',
+                'Pesanan diajukan. Selesaikan pembayaran sebelum batas waktu agar bus tetap ditahan.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.muted),
               ),
-              if (hold != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  'Bayar sebelum ${formatDateTime(hold)}',
-                  style: const TextStyle(
-                    color: AppColors.gold,
-                    fontWeight: FontWeight.w700,
-                  ),
+              const SizedBox(height: 6),
+              Text(
+                'Bayar sebelum ${formatDateTime(hold)}',
+                style: const TextStyle(
+                  color: AppColors.gold,
+                  fontWeight: FontWeight.w700,
                 ),
-              ],
+              ),
             ],
           ),
         ),
@@ -209,7 +170,7 @@ class _SummaryCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    b.code,
+                    b.kodeBooking,
                     style: const TextStyle(
                       color: AppColors.gold,
                       fontSize: 16,
@@ -217,24 +178,31 @@ class _SummaryCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                StatusChip(b.displayStatus),
+                StatusChip(b.status),
               ],
             ),
             const SizedBox(height: 10),
             Text(
-              '${b.packageName} · ${b.busName}',
+              '${b.namaPaket} · ${b.namaBus}',
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
             ),
             const SizedBox(height: 6),
             Text(
-              '${formatDateTime(b.tripStart)}\ns.d. ${formatDateTime(b.tripEnd)}',
+              '${formatDayRange(b.tanggalBerangkat, b.tanggalPulang)} (${b.jumlahHari} hari)',
               style: const TextStyle(color: AppColors.muted),
             ),
             const SizedBox(height: 6),
             Text(
-              '${b.participants} peserta · ${b.pickup} → ${b.destination}',
+              '${b.jumlahPeserta} peserta · ${b.titikJemput ?? '-'} → ${b.tujuan ?? '-'}',
               style: const TextStyle(color: AppColors.muted),
             ),
+            if (b.status == 'Dibatalkan' && b.alasanBatal != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Alasan pembatalan: ${b.alasanBatal}',
+                style: const TextStyle(color: AppColors.danger),
+              ),
+            ],
           ],
         ),
       ),
@@ -263,21 +231,14 @@ class _PriceCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-            for (final l in b.lines)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        l.label,
-                        style: const TextStyle(color: AppColors.muted),
-                      ),
-                    ),
-                    Text(formatRupiah(l.lineTotal)),
-                  ],
-                ),
-              ),
+            _PriceLine(
+              'Harga paket (${formatRupiah(b.rincianHarga.hargaPaket)} × ${b.rincianHarga.jumlahPeserta} orang)',
+              b.rincianHarga.subtotalPaket,
+            ),
+            _PriceLine(
+              'Harga bus (${formatRupiah(b.rincianHarga.tarifPerhari)} × ${b.rincianHarga.jumlahHari} hari)',
+              b.rincianHarga.subtotalBus,
+            ),
             const Divider(height: 20),
             Row(
               children: [
@@ -291,7 +252,7 @@ class _PriceCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  formatRupiah(b.total),
+                  formatRupiah(b.totalHarga),
                   style: const TextStyle(
                     color: AppColors.gold,
                     fontWeight: FontWeight.w700,
@@ -299,21 +260,30 @@ class _PriceCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-            Text(
-              'Terbayar ${formatRupiah(b.appliedNet)} · sisa ${formatRupiah(b.outstanding)}',
-              style: const TextStyle(color: AppColors.muted),
-            ),
-            if (b.hasOpenReconciliation)
-              const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Text('Ada pembayaran yang sedang diperiksa admin.'),
-              ),
           ],
         ),
       ),
     );
   }
+}
+
+class _PriceLine extends StatelessWidget {
+  const _PriceLine(this.label, this.amount);
+  final String label;
+  final int amount;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(label, style: const TextStyle(color: AppColors.muted)),
+        ),
+        Text(formatRupiah(amount)),
+      ],
+    ),
+  );
 }
 
 /// Alasan wajib diisi; dialog tetap terbuka dengan pesan bila kosong. Controller dimiliki State

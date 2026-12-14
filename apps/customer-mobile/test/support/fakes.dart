@@ -92,79 +92,90 @@ Widget testApp({required FakeAuth auth, required CustomerApi api}) => AppScope(
   child: const MaterialApp(home: SessionGate()),
 );
 
-Map<String, dynamic> profileJson({String role = 'CUSTOMER'}) => {
+Map<String, dynamic> profileJson({String role = 'customer'}) => {
   'uid': 'u1',
   'role': role,
-  'name': 'Budi',
+  'nama': 'Budi',
   'email': 'budi@test.id',
-  'phone': '+6281200000000',
-  'institution': null,
-  'address': null,
+  'noHp': '081200000000',
+  'instansi': null,
+  'alamat': null,
   'version': 1,
 };
 
+Map<String, dynamic> rincianJson({int peserta = 40, int hari = 2}) => {
+  'namaPaket': 'Paket Jogja',
+  'namaBus': 'Bus Satu',
+  'hargaPaket': 100000,
+  'jumlahPeserta': peserta,
+  'subtotalPaket': 100000 * peserta,
+  'tarifPerhari': 1500000,
+  'jumlahHari': hari,
+  'subtotalBus': 1500000 * hari,
+  'totalHarga': 100000 * peserta + 1500000 * hari,
+};
+
+Map<String, dynamic> packageJson() => {
+  'id': 'p1',
+  'nama': 'Paket Jogja',
+  'kategori': 'Study Tour',
+  'rute': 'Semarang – Yogyakarta',
+  'deskripsi': 'Kunjungan edukasi.',
+  'durasiHari': 2,
+  'hargaPaket': 100000,
+  'fotoKey': null,
+};
+
+Map<String, dynamic> busJson() => {
+  'id': 'bus1',
+  'nama': 'Bus Satu',
+  'kelas': 'Big Bus',
+  'kapasitas': 50,
+  'fasilitas': ['AC', 'Reclining Seat'],
+  'tarifPerhari': 1500000,
+  'fotoKey': null,
+};
+
 Map<String, dynamic> bookingJson({
-  String status = 'AWAITING_DP',
-  String display = 'Pending',
-  List<Map<String, dynamic>>? invoices,
+  String status = 'Pending',
+  int dibayar = 0,
+  String? alasanBatal,
+}) {
+  final r = rincianJson();
+  final total = r['totalHarga']! as int;
+  return {
+    'id': 'b1',
+    'kodeBooking': 'MB-261214-ABCDEF',
+    'packageId': 'p1',
+    'busId': 'bus1',
+    'tanggalBerangkat': '2026-12-20',
+    'tanggalPulang': '2026-12-21',
+    'jumlahHari': 2,
+    'jumlahPeserta': 40,
+    'titikJemput': 'Sekolah',
+    'tujuan': 'Yogyakarta',
+    'catatan': null,
+    'rincianHarga': r,
+    'totalHarga': total,
+    'totalDibayar': dibayar,
+    'sisaTagihan': total - dibayar,
+    'status': status,
+    'batasBayar': '2026-12-15T02:00:00.000Z',
+    'alasanBatal': alasanBatal,
+    'dibuatPada': '2026-12-14T02:00:00.000Z',
+  };
+}
+
+Map<String, dynamic> paymentJson({
+  String status = 'Menunggu',
+  String? catatan,
 }) => {
-  'id': 'b1',
-  'code': 'MB-261213-ABCDEF',
+  'id': 'pay1',
+  'bookingId': 'b1',
+  'jenis': 'Pelunasan',
+  'nominal': 7000000,
+  'metode': 'Transfer',
   'status': status,
-  'effectiveStatus': status,
-  'displayStatus': display,
-  'version': 1,
-  'trip': {
-    'start': '2026-12-20T01:00:00.000Z',
-    'end': '2026-12-21T15:00:00.000Z',
-  },
-  'participants': 40,
-  'pickup': 'Sekolah',
-  'destination': 'Yogyakarta',
-  'notes': null,
-  'holdExpiresAt': '2026-12-13T02:00:00.000Z',
-  'balanceDueAt': '2026-12-17T00:00:00.000Z',
-  'contact': {
-    'name': 'Budi',
-    'phone': '+6281200000000',
-    'email': 'b@x.id',
-    'institution': null,
-  },
-  'catalog': {'categoryName': 'Wisata', 'packageName': 'Paket A'},
-  'bus': {'name': 'Bus 1', 'type': 'Big Bus'},
-  'pricing': {
-    'total': '1100000',
-    'dpAmount': '330000',
-    'balanceAmount': '770000',
-    'lines': [
-      {
-        'kind': 'BUS',
-        'label': 'Sewa bus',
-        'unitAmount': '500000',
-        'quantity': 2,
-        'lineTotal': '1000000',
-      },
-    ],
-  },
-  'paymentSummary': {
-    'status': 'UNPAID',
-    'obligation': '1100000',
-    'appliedNet': '0',
-    'outstanding': '1100000',
-    'hasOpenReconciliation': false,
-  },
-  'invoices':
-      invoices ??
-      [
-        {
-          'id': 'i1',
-          'code': 'INV-X-DP',
-          'kind': 'DP',
-          'amount': '330000',
-          'status': 'OPEN',
-          'dueAt': '2026-12-13T02:00:00.000Z',
-          'paidAt': null,
-        },
-      ],
-  'history': [],
+  'catatanAdmin': catatan,
+  'dibuatPada': '2026-12-14T03:00:00.000Z',
 };

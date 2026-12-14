@@ -2,10 +2,11 @@ import { Timestamp, type Firestore } from "firebase-admin/firestore";
 import { isMainModule } from "./is-main.js";
 import { loadEnv } from "../src/config/env.js";
 import { createDatabase } from "../src/db/client.js";
-import { COLLECTIONS } from "../src/db/collections.js";
+import { COLLECTIONS, SETTINGS_DOCS } from "../src/db/collections.js";
 import {
   busSchema,
   packageSchema,
+  paymentInstructionsSchema,
   type Kategori,
 } from "../src/db/schemas/index.js";
 
@@ -222,6 +223,25 @@ export async function seedDemo(firestore: Firestore, projectId: string) {
       }),
     );
   }
+  // Rekening fiktif khusus demo; PO mengisi data asli lewat menu Pengaturan admin.
+  batch.set(
+    firestore
+      .collection(COLLECTIONS.settings)
+      .doc(SETTINGS_DOCS.paymentInstructions),
+    paymentInstructionsSchema.parse({
+      transfer: [
+        {
+          bank: "Bank Demo",
+          noRekening: "0000111122",
+          atasNama: "PO Demo (bukan rekening nyata)",
+        },
+      ],
+      qris: { imageKey: "asset:qris-demo.png", label: "QRIS Demo" },
+      cash: { keterangan: "Bayar tunai di kantor PO (demo)." },
+      diubahPada: at,
+      diubahOleh: "seed-demo",
+    }),
+  );
   await batch.commit();
   return { buses: buses.length, packages: packages.length };
 }

@@ -37,9 +37,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     setState(() => _busy = true);
     try {
       await AppScope.of(context).api.bootstrap(
-        name: _name.text.trim(),
-        phone: _phone.text.trim(),
-        institution: _institution.text.trim(),
+        nama: _name.text.trim(),
+        noHp: _phone.text.trim(),
+        instansi: _institution.text.trim(),
       );
       widget.onDone();
     } catch (e) {

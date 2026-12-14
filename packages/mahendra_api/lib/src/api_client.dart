@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -233,17 +232,11 @@ class ApiEnvelope {
   final Map<String, dynamic> meta;
 
   Map<String, dynamic> get map => data! as Map<String, dynamic>;
+  List<dynamic> get list => data! as List<dynamic>;
   String? get nextCursor => meta['nextCursor'] as String?;
 
+  /// Daftar `data: [...]` dengan `meta.nextCursor`.
   ListPage<T> page<T>(T Function(Map<String, dynamic>) parse) => ListPage([
-    for (final item in (map['items'] as List<dynamic>))
-      parse(item as Map<String, dynamic>),
+    for (final item in list) parse(item as Map<String, dynamic>),
   ], nextCursor);
-}
-
-/// Kunci idempotensi acak untuk submit/checkout; dibuat sekali per niat pengguna.
-String newIdempotencyKey() {
-  final random = Random.secure();
-  final bytes = List<int>.generate(18, (_) => random.nextInt(256));
-  return base64Url.encode(bytes).replaceAll('=', '');
 }
