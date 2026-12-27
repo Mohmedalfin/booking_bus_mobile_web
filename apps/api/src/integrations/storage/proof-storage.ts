@@ -1,3 +1,5 @@
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
 import type { getStorage } from "firebase-admin/storage";
 
 type Bucket = ReturnType<ReturnType<typeof getStorage>["bucket"]>;
@@ -50,5 +52,49 @@ export function createMemoryProofStorage(): ProofStorage & {
       return Promise.resolve();
     },
     keys: () => [...objects.keys()],
+  };
+}
+
+/**
+ * Penyimpanan bukti di disk server (fallback bila Cloud Storage belum tersedia,
+ * mis. project Spark). Berkas tidak pernah disajikan sebagai URL statis; hanya API
+ * yang membacanya. Kunci dipetakan ke dalam `dir` dan path di luar `dir` ditolak.
+ */
+export function createFileProofStorage(dir: string): ProofStorage {
+  const root = path.resolve(dir);
+  const resolve = (key: string) => {
+    const full = path.resolve(root, key);
+    if (full !== root && !full.startsWith(root + path.sep)) {
+      throw new Error("Kunci penyimpanan tidak valid");
+    }
+    return full;
+  };
+  return {
+    async put(key, bytes, contentType) {
+      const full = resolve(key);
+      await mkdir(path.dirname(full), { recursive: true });
+      await writeFile(full, bytes);
+      await writeFile(`${full}.type`, contentType, "utf8");
+    },
+    async read(key) {
+      const full = resolve(key);
+      try {
+        const [bytes, type] = await Promise.all([
+          readFile(full),
+          readFile(`${full}.type`, "utf8").catch(
+            () => "application/octet-stream",
+          ),
+        ]);
+        return { bytes, contentType: type };
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+        throw error;
+      }
+    },
+    async remove(key) {
+      const full = resolve(key);
+      await rm(full, { force: true });
+      await rm(`${full}.type`, { force: true });
+    },
   };
 }

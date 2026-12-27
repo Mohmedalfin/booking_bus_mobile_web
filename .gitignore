@@ -16,3 +16,6 @@ ui-debug.log
 
 # Dart
 .dart_tool/
+!.env.cloud.example
+# Bukti bayar lokal (mode hybrid Spark); jangan dikomit
+apps/api/.proofs/

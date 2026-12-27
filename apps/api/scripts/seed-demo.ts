@@ -24,6 +24,20 @@ export function assertEmulatorTarget(projectId: string) {
   }
 }
 
+/**
+ * Emulator: project demo-* + host emulator. Cloud (staging/demo): hanya dengan
+ * konfirmasi eksplisit yang menyebut project target (CONFIRM_SEED_CLOUD=<projectId>).
+ */
+export function assertSeedTarget(projectId: string, cloudConfirm?: string) {
+  if (process.env.FIRESTORE_EMULATOR_HOST)
+    return assertEmulatorTarget(projectId);
+  if (projectId.startsWith("demo-") || cloudConfirm !== projectId) {
+    throw new Error(
+      `Seed cloud ditolak: set CONFIRM_SEED_CLOUD=${projectId} (project non-demo) untuk melanjutkan`,
+    );
+  }
+}
+
 const FACILITY = {
   executive: ["AC", "Toilet", "Reclining seat", "Audio video", "USB charger"],
   deluxe: ["AC", "Toilet", "Reclining seat", "Karaoke"],
@@ -187,8 +201,22 @@ const packages = [
   ),
 ];
 
-export async function seedDemo(firestore: Firestore, projectId: string) {
-  assertEmulatorTarget(projectId);
+export async function seedDemo(
+  firestore: Firestore,
+  projectId: string,
+  options: { cloudConfirm?: string } = {},
+) {
+  assertSeedTarget(projectId, options.cloudConfirm);
+  if (!process.env.FIRESTORE_EMULATOR_HOST) {
+    // Di cloud, jangan menimpa data yang sudah diedit admin.
+    const existing = await firestore
+      .collection(COLLECTIONS.buses)
+      .limit(1)
+      .get();
+    if (!existing.empty) {
+      throw new Error("Seed cloud ditolak: koleksi buses sudah berisi data");
+    }
+  }
   const batch = firestore.batch();
   for (const b of buses) {
     batch.set(
@@ -250,7 +278,9 @@ if (isMainModule(import.meta.url)) {
   const env = loadEnv();
   const db = createDatabase(env);
   try {
-    const result = await seedDemo(db.firestore, env.FIREBASE_PROJECT_ID);
+    const result = await seedDemo(db.firestore, env.FIREBASE_PROJECT_ID, {
+      cloudConfirm: process.env.CONFIRM_SEED_CLOUD,
+    });
     console.log(
       `Seed demo: ${result.buses} bus, ${result.packages} paket (${env.FIREBASE_PROJECT_ID})`,
     );

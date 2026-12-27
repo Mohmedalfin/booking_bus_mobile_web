@@ -37,6 +37,8 @@ const schema = z
     FULL_PAYMENT_LEAD_DAYS: z.coerce.number().int().min(1).max(60).default(7),
     // Bucket privat bukti bayar (R2); kosong = upload menjawab 503.
     PROOF_STORAGE_BUCKET: optionalSecret(z.string().min(3).max(222)),
+    // Fallback tanpa Cloud Storage (Spark): bukti disimpan di folder disk server.
+    PROOF_LOCAL_DIR: optionalSecret(z.string().min(1)),
     // Rahasia job terjadwal /internal/jobs/* (R2); kosong = endpoint nonaktif.
     JOB_SECRET: optionalSecret(z.string().min(16)),
   })
