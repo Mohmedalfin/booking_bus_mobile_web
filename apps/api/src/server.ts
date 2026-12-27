@@ -4,6 +4,7 @@ import { createDatabase } from "./db/client.js";
 import { logger } from "./common/logger.js";
 import {
   createBucketProofStorage,
+  createFileProofStorage,
   createMemoryProofStorage,
 } from "./integrations/storage/proof-storage.js";
 import { registerApiRoutes } from "./routes.js";
@@ -12,13 +13,18 @@ const env = loadEnv();
 const db = createDatabase(env);
 // Emulator lokal tidak punya Storage; byte bukti disimpan di memori proses (hilang saat restart).
 // Tidak pernah dipakai di mode cloud.
-const useMemoryStorage = !db.proofBucket && env.FIREBASE_MODE === "emulator";
+const useMemoryStorage =
+  !db.proofBucket && !env.PROOF_LOCAL_DIR && env.FIREBASE_MODE === "emulator";
 const storage = db.proofBucket
   ? createBucketProofStorage(db.proofBucket)
-  : useMemoryStorage
-    ? createMemoryProofStorage()
-    : null;
-if (useMemoryStorage)
+  : env.PROOF_LOCAL_DIR
+    ? createFileProofStorage(env.PROOF_LOCAL_DIR)
+    : useMemoryStorage
+      ? createMemoryProofStorage()
+      : null;
+if (!db.proofBucket && env.PROOF_LOCAL_DIR)
+  logger.warn("Bukti pembayaran disimpan di disk server (PROOF_LOCAL_DIR)");
+if (useMemoryStorage && !env.PROOF_LOCAL_DIR)
   logger.warn("Mode emulator: bukti pembayaran disimpan di memori proses");
 if (!storage)
   logger.warn("PROOF_STORAGE_BUCKET belum diisi; unggah bukti menjawab 503");
