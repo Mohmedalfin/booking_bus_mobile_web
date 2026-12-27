@@ -4,6 +4,9 @@ import 'package:mahendra_api/mahendra_api.dart';
 import '../../core/app_scope.dart';
 import '../../core/theme.dart';
 import '../../core/ui/async_view.dart';
+import '../../core/ui/detail_dialog.dart';
+import '../../core/ui/admin_list_header.dart';
+import '../../core/ui/admin_table.dart';
 import '../../core/ui/widgets.dart';
 
 /// Kelola Bus: tabel, tambah, ubah, aktif/nonaktif (F-02). Tidak ada hapus permanen.
@@ -16,6 +19,45 @@ class BusesScreen extends StatefulWidget {
 
 class _BusesScreenState extends State<BusesScreen> {
   int _generation = 0;
+  final _search = TextEditingController();
+  bool? _active;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Widget _filter(String label, int count, bool? active) {
+    final selected = _active == active;
+    return ChoiceChip(
+      selected: selected,
+      onSelected: (_) => setState(() => _active = active),
+      showCheckmark: false,
+      selectedColor: AppColors.gold.withValues(alpha: 0.13),
+      side: BorderSide(
+        color: selected
+            ? AppColors.gold.withValues(alpha: 0.55)
+            : AppColors.border,
+      ),
+      label: Text.rich(
+        TextSpan(
+          text: '$label  ',
+          style: TextStyle(color: selected ? AppColors.gold : AppColors.text),
+          children: [
+            TextSpan(
+              text: '$count',
+              style: TextStyle(
+                color: selected ? AppColors.gold : AppColors.muted,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        semanticsLabel: '$label: $count',
+      ),
+    );
+  }
 
   Future<void> _edit([Bus? bus]) async {
     final saved = await showDialog<bool>(
@@ -29,8 +71,12 @@ class _BusesScreenState extends State<BusesScreen> {
   Widget build(BuildContext context) {
     return PageFrame(
       title: 'Data Bus',
-      subtitle: 'Armada yang dapat dipesan customer.',
       actions: [
+        IconButton(
+          tooltip: 'Muat ulang',
+          onPressed: () => setState(() => _generation++),
+          icon: const Icon(Icons.refresh),
+        ),
         FilledButton.icon(
           onPressed: _edit,
           icon: const Icon(Icons.add),
@@ -40,43 +86,179 @@ class _BusesScreenState extends State<BusesScreen> {
       child: AsyncView<List<Bus>>(
         key: ValueKey(_generation),
         load: () => AppScope.of(context).api.buses(),
-        builder: (context, buses, reload) => ListView(
-          children: [
-            DataCard(
-              columns: const [
-                'Nama',
-                'Kelas',
-                'Kapasitas',
-                'Fasilitas',
-                'Tarif / hari',
-                'Status',
-              ],
-              empty: 'Belum ada bus. Tambahkan armada pertama.',
-              rows: [
-                for (final b in buses)
-                  DataRow(
-                    onSelectChanged: (_) => _edit(b),
-                    cells: [
-                      DataCell(Text(b.nama)),
-                      DataCell(Text(b.kelas)),
-                      DataCell(Text('${b.kapasitas} seat')),
-                      DataCell(
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 240),
-                          child: Text(
-                            b.fasilitas.join(', '),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ),
-                      DataCell(Text(formatRupiah(b.tarifPerhari))),
-                      DataCell(StatusChip(b.aktif ? 'Aktif' : 'Nonaktif')),
-                    ],
+        builder: (context, buses, _) {
+          final query = _search.text.trim().toLowerCase();
+          final shown = buses.where((bus) {
+            if (_active != null && bus.aktif != _active) return false;
+            return bus.nama.toLowerCase().contains(query) ||
+                bus.kelas.toLowerCase().contains(query) ||
+                bus.fasilitas.any(
+                  (facility) => facility.toLowerCase().contains(query),
+                );
+          }).toList();
+          return ListView(
+            padding: const EdgeInsets.only(bottom: 24),
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  _filter('Semua', buses.length, null),
+                  _filter(
+                    'Aktif',
+                    buses.where((bus) => bus.aktif).length,
+                    true,
                   ),
-              ],
-            ),
-          ],
-        ),
+                  _filter(
+                    'Nonaktif',
+                    buses.where((bus) => !bus.aktif).length,
+                    false,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Card(
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AdminListHeader(
+                      title: 'Daftar bus',
+                      count: shown.length == buses.length
+                          ? '${buses.length} bus'
+                          : '${shown.length} dari ${buses.length} bus',
+                      searchLabel: 'Cari bus',
+                      searchHint: 'Nama, kelas, atau fasilitas',
+                      controller: _search,
+                      onSearch: (_) => setState(() {}),
+                    ),
+                    const Divider(),
+                    if (shown.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(28),
+                        child: Text(
+                          buses.isEmpty
+                              ? 'Belum ada bus. Tambahkan armada pertama.'
+                              : 'Tidak ada bus yang cocok.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: AppColors.muted),
+                        ),
+                      )
+                    else
+                      AdminTable(
+                        minWidth: 860,
+                        columns: const [
+                          DataColumn(
+                            label: Flexible(
+                              child: Text('Nama', softWrap: true),
+                            ),
+                            columnWidth: FlexColumnWidth(1.5),
+                          ),
+                          DataColumn(
+                            label: Flexible(
+                              child: Text('Kelas', softWrap: true),
+                            ),
+                            columnWidth: FlexColumnWidth(1),
+                          ),
+                          DataColumn(
+                            label: Flexible(
+                              child: Text('Kapasitas', softWrap: true),
+                            ),
+                            columnWidth: FlexColumnWidth(0.9),
+                          ),
+                          DataColumn(
+                            label: Flexible(
+                              child: Text('Fasilitas', softWrap: true),
+                            ),
+                            columnWidth: FlexColumnWidth(1.7),
+                          ),
+                          DataColumn(
+                            label: Flexible(
+                              child: Text('Tarif / hari', softWrap: true),
+                            ),
+                            columnWidth: FlexColumnWidth(1.2),
+                            numeric: true,
+                          ),
+                          DataColumn(
+                            label: Flexible(
+                              child: Text('Status', softWrap: true),
+                            ),
+                            columnWidth: FlexColumnWidth(1),
+                          ),
+                          DataColumn(
+                            label: SizedBox.shrink(),
+                            columnWidth: FixedColumnWidth(72),
+                          ),
+                        ],
+                        rows: [
+                          for (final bus in shown)
+                            DataRow(
+                              key: ValueKey(bus.id),
+                              onSelectChanged: (_) => _edit(bus),
+                              cells: [
+                                DataCell(
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 10,
+                                    ),
+                                    child: Text(
+                                      bus.nama,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                DataCell(Text(bus.kelas)),
+                                DataCell(Text('${bus.kapasitas} kursi')),
+                                DataCell(
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 10,
+                                    ),
+                                    child: Text(
+                                      bus.fasilitas.isEmpty
+                                          ? '-'
+                                          : bus.fasilitas.join(', '),
+                                      style: const TextStyle(
+                                        color: AppColors.muted,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                DataCell(
+                                  Text(
+                                    formatRupiah(bus.tarifPerhari),
+                                    textAlign: TextAlign.right,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                DataCell(
+                                  StatusChip(bus.aktif ? 'Aktif' : 'Nonaktif'),
+                                ),
+                                DataCell(
+                                  IconButton(
+                                    tooltip: 'Ubah bus ${bus.nama}',
+                                    onPressed: () => _edit(bus),
+                                    icon: const Icon(
+                                      Icons.chevron_right,
+                                      color: AppColors.muted,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -151,18 +333,23 @@ class _BusFormState extends State<_BusForm> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.bus == null ? 'Tambah Bus' : 'Ubah Bus'),
-      content: SizedBox(
-        width: 480,
-        child: Form(
-          key: _form,
-          child: SingleChildScrollView(
+    return PopScope(
+      canPop: !_busy,
+      child: DetailDialog(
+        maxWidth: 600,
+        child: DetailDialogContent(
+          title: widget.bus == null ? 'Tambah Bus' : 'Ubah Bus',
+          subtitle: 'Kelola identitas, fasilitas, dan tarif armada.',
+          busy: _busy,
+          onClose: () => Navigator.pop(context, false),
+          body: Form(
+            key: _form,
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: 6),
                 TextFormField(
+                  enabled: !_busy,
                   controller: _nama,
                   decoration: const InputDecoration(labelText: 'Nama bus'),
                   validator: (v) =>
@@ -170,6 +357,7 @@ class _BusFormState extends State<_BusForm> {
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
+                  enabled: !_busy,
                   controller: _kelas,
                   decoration: const InputDecoration(
                     labelText: 'Kelas (mis. Deluxe, Executive)',
@@ -179,6 +367,7 @@ class _BusFormState extends State<_BusForm> {
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
+                  enabled: !_busy,
                   controller: _kapasitas,
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
@@ -191,6 +380,7 @@ class _BusFormState extends State<_BusForm> {
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
+                  enabled: !_busy,
                   controller: _fasilitas,
                   decoration: const InputDecoration(
                     labelText: 'Fasilitas (pisahkan dengan koma)',
@@ -198,6 +388,7 @@ class _BusFormState extends State<_BusForm> {
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
+                  enabled: !_busy,
                   controller: _tarif,
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
@@ -210,23 +401,23 @@ class _BusFormState extends State<_BusForm> {
                   title: const Text('Aktif (dapat dipesan)'),
                   value: _aktif,
                   activeThumbColor: AppColors.gold,
-                  onChanged: (v) => setState(() => _aktif = v),
+                  onChanged: _busy ? null : (v) => setState(() => _aktif = v),
                 ),
               ],
             ),
           ),
+          actions: [
+            TextButton(
+              onPressed: _busy ? null : () => Navigator.pop(context, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: _busy ? null : _save,
+              child: const Text('Simpan'),
+            ),
+          ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.pop(context, false),
-          child: const Text('Batal'),
-        ),
-        FilledButton(
-          onPressed: _busy ? null : _save,
-          child: const Text('Simpan'),
-        ),
-      ],
     );
   }
 }

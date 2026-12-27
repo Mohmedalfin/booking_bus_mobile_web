@@ -34,22 +34,28 @@ class AdminShell extends StatefulWidget {
 class _AdminShellState extends State<AdminShell> {
   int _index = 0;
 
-  static final _sections = <_Section>[
+  static final _bookingSection = _Section(
+    'Booking',
+    Icons.receipt_long_outlined,
+    (_) => const BookingsScreen(),
+  );
+  static final _paymentSection = _Section(
+    'Verifikasi Pembayaran',
+    Icons.fact_check_outlined,
+    (_) => const PaymentsScreen(),
+  );
+
+  late final _sections = <_Section>[
     _Section(
       'Dashboard',
       Icons.dashboard_outlined,
-      (_) => const DashboardScreen(),
+      (_) => DashboardScreen(
+        onViewBookings: () => _select(_bookingSection),
+        onReviewPayments: () => _select(_paymentSection),
+      ),
     ),
-    _Section(
-      'Booking',
-      Icons.receipt_long_outlined,
-      (_) => const BookingsScreen(),
-    ),
-    _Section(
-      'Verifikasi Pembayaran',
-      Icons.fact_check_outlined,
-      (_) => const PaymentsScreen(),
-    ),
+    _bookingSection,
+    _paymentSection,
     _Section('Bus', Icons.directions_bus_outlined, (_) => const BusesScreen()),
     _Section('Paket', Icons.map_outlined, (_) => const PackagesScreen()),
     _Section('Customer', Icons.people_outline, (_) => const CustomersScreen()),
@@ -71,6 +77,9 @@ class _AdminShellState extends State<AdminShell> {
     ),
     _Section('Profil', Icons.person_outline, (p) => ProfileScreen(profile: p)),
   ];
+
+  void _select(_Section section) =>
+      setState(() => _index = _sections.indexOf(section));
 
   @override
   Widget build(BuildContext context) {
@@ -111,7 +120,7 @@ class _AdminShellState extends State<AdminShell> {
                           _NavItem(
                             section: _sections[i],
                             selected: i == _index,
-                            onTap: () => setState(() => _index = i),
+                            onTap: () => _select(_sections[i]),
                           ),
                       ],
                     ),

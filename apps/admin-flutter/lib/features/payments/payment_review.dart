@@ -6,10 +6,10 @@ import '../../core/download.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/ui/async_view.dart';
+import '../../core/ui/detail_dialog.dart';
 import '../../core/ui/widgets.dart';
 
-/// Tinjau satu bukti pembayaran: bukti, nominal terhadap sisa tagihan, setujui/tolak.
-/// Mengembalikan true bila status berubah.
+/// Tinjau satu bukti pembayaran. Mengembalikan true bila status berubah.
 Future<bool?> showPaymentReview(
   BuildContext context, {
   required Payment payment,
@@ -17,30 +17,41 @@ Future<bool?> showPaymentReview(
   required String namaCustomer,
 }) => showDialog<bool>(
   context: context,
-  builder: (_) => _PaymentReviewDialog(
-    payment: payment,
-    kodeBooking: kodeBooking,
-    namaCustomer: namaCustomer,
+  builder: (dialogContext) => DetailDialog(
+    child: PaymentReviewContent(
+      payment: payment,
+      kodeBooking: kodeBooking,
+      namaCustomer: namaCustomer,
+      onFinished: (changed) => Navigator.pop(dialogContext, changed),
+    ),
   ),
 );
 
 typedef _ReviewData = (AdminBooking, BinaryResponse?);
 
-class _PaymentReviewDialog extends StatefulWidget {
-  const _PaymentReviewDialog({
+/// Dapat mengganti isi modal Booking tanpa membuat route dialog kedua.
+class PaymentReviewContent extends StatefulWidget {
+  const PaymentReviewContent({
+    super.key,
     required this.payment,
     required this.kodeBooking,
     required this.namaCustomer,
+    required this.onFinished,
+    this.fromBooking = false,
+    this.onClose,
   });
   final Payment payment;
   final String kodeBooking;
   final String namaCustomer;
+  final ValueChanged<bool> onFinished;
+  final bool fromBooking;
+  final VoidCallback? onClose;
 
   @override
-  State<_PaymentReviewDialog> createState() => _PaymentReviewDialogState();
+  State<PaymentReviewContent> createState() => _PaymentReviewContentState();
 }
 
-class _PaymentReviewDialogState extends State<_PaymentReviewDialog> {
+class _PaymentReviewContentState extends State<PaymentReviewContent> {
   bool _busy = false;
 
   Future<_ReviewData> _load() async {
@@ -55,7 +66,7 @@ class _PaymentReviewDialogState extends State<_PaymentReviewDialog> {
     return (booking, proof);
   }
 
-  Future<void> _approve(AdminBooking booking) async {
+  Future<void> _approve() async {
     final ok = await confirm(
       context,
       title: 'Setujui pembayaran?',
@@ -88,7 +99,7 @@ class _PaymentReviewDialogState extends State<_PaymentReviewDialog> {
     setState(() => _busy = true);
     try {
       await action();
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) widget.onFinished(true);
     } catch (e) {
       if (mounted) {
         setState(() => _busy = false);
@@ -99,158 +110,205 @@ class _PaymentReviewDialogState extends State<_PaymentReviewDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.payment;
-    return Dialog(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760, maxHeight: 700),
-        child: AsyncView<_ReviewData>(
-          load: _load,
-          builder: (context, data, reload) {
-            final booking = data.$1.booking;
-            final proof = data.$2;
-            return Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 20, 12, 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Verifikasi ${widget.kodeBooking}',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                      ),
-                      StatusChip(p.status),
-                      IconButton(
-                        tooltip: 'Tutup',
-                        onPressed: () => Navigator.pop(context, false),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ],
+    final payment = widget.payment;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_busy) widget.onFinished(false);
+      },
+      child: AsyncView<_ReviewData>(
+        load: _load,
+        builder: (context, data, reload) {
+          final booking = data.$1.booking;
+          final canApprove =
+              booking.status == 'Pending' || booking.status == 'DP Dibayar';
+          return DetailDialogContent(
+            title: 'Verifikasi ${widget.kodeBooking}',
+            subtitle: widget.namaCustomer,
+            status: StatusChip(payment.status),
+            onClose: widget.onClose ?? () => widget.onFinished(false),
+            onBack: widget.fromBooking ? () => widget.onFinished(false) : null,
+            busy: _busy,
+            body: LayoutBuilder(
+              builder: (context, constraints) {
+                final proof = _ProofView(
+                  proof: data.$2,
+                  kode: widget.kodeBooking,
+                  onRetry: reload,
+                );
+                final summary = _PaymentSummary(
+                  payment: payment,
+                  booking: booking,
+                );
+                if (constraints.maxWidth < 720) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [summary, const SizedBox(height: 20), proof],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 3, child: proof),
+                    const SizedBox(width: 24),
+                    Expanded(flex: 2, child: summary),
+                  ],
+                );
+              },
+            ),
+            actions: [
+              if (payment.menunggu) ...[
+                OutlinedButton(
+                  onPressed: _busy ? null : _reject,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.danger,
+                    side: const BorderSide(color: AppColors.danger),
                   ),
+                  child: const Text('Tolak'),
                 ),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    children: [
-                      InfoRow('Customer', widget.namaCustomer),
-                      InfoRow('Jenis', p.jenis == 'DP' ? 'DP' : 'Pelunasan'),
-                      InfoRow('Metode', p.metode),
-                      InfoRow(
-                        'Nominal bukti',
-                        formatRupiah(p.nominal),
-                        bold: true,
-                      ),
-                      InfoRow(
-                        'Total booking',
-                        formatRupiah(booking.totalHarga),
-                      ),
-                      InfoRow(
-                        'Sisa tagihan',
-                        formatRupiah(booking.sisaTagihan),
-                      ),
-                      InfoRow('Status booking', booking.status),
-                      InfoRow('Diunggah', formatDateTime(p.dibuatPada)),
-                      if (p.catatanAdmin != null)
-                        InfoRow('Catatan admin', p.catatanAdmin!),
-                      if (booking.status == 'Dibatalkan' && p.menunggu)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 8),
-                          child: Text(
-                            'Booking sudah dibatalkan: pembayaran terlambat tidak dapat disetujui. '
-                            'Tolak bukti dan hubungi customer untuk pengembalian dana secara manual.',
-                            style: TextStyle(color: AppColors.danger),
-                          ),
-                        ),
-                      const SizedBox(height: 14),
-                      _ProofView(proof: proof, kode: widget.kodeBooking),
-                      const SizedBox(height: 16),
-                    ],
-                  ),
+                FilledButton(
+                  onPressed: _busy || !canApprove ? null : _approve,
+                  child: const Text('Setujui'),
                 ),
-                if (p.menunggu)
-                  Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        OutlinedButton(
-                          onPressed: _busy ? null : _reject,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.danger,
-                            side: const BorderSide(color: AppColors.danger),
-                          ),
-                          child: const Text('Tolak'),
-                        ),
-                        const SizedBox(width: 12),
-                        FilledButton(
-                          onPressed:
-                              (_busy ||
-                                  (booking.status != 'Pending' &&
-                                      booking.status != 'DP Dibayar'))
-                              ? null
-                              : () => _approve(data.$1),
-                          child: const Text('Setujui'),
-                        ),
-                      ],
-                    ),
-                  ),
               ],
-            );
-          },
-        ),
+            ],
+          );
+        },
       ),
     );
   }
 }
 
+class _PaymentSummary extends StatelessWidget {
+  const _PaymentSummary({required this.payment, required this.booking});
+
+  final Payment payment;
+  final Booking booking;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: AppColors.surfaceHigh,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Nominal bukti', style: TextStyle(color: AppColors.muted)),
+          const SizedBox(height: 4),
+          Text(
+            formatRupiah(payment.nominal),
+            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 12),
+          const Divider(),
+          const SizedBox(height: 8),
+          DetailField('Jenis', payment.jenis == 'DP' ? 'DP' : 'Pelunasan'),
+          DetailField('Metode', payment.metode),
+          DetailField('Total booking', formatRupiah(booking.totalHarga)),
+          DetailField(
+            'Sisa tagihan',
+            formatRupiah(booking.sisaTagihan),
+            bold: true,
+          ),
+          DetailField('Status booking', booking.status),
+          DetailField('Diunggah', formatDateTime(payment.dibuatPada)),
+          if (payment.catatanAdmin != null)
+            DetailField('Catatan admin', payment.catatanAdmin!),
+          if (booking.status == 'Dibatalkan' && payment.menunggu) ...[
+            const SizedBox(height: 8),
+            const Text(
+              'Booking sudah dibatalkan. Tolak bukti dan hubungi customer untuk pengembalian dana secara manual.',
+              style: TextStyle(color: AppColors.danger),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
 class _ProofView extends StatelessWidget {
-  const _ProofView({required this.proof, required this.kode});
+  const _ProofView({
+    required this.proof,
+    required this.kode,
+    required this.onRetry,
+  });
+
   final BinaryResponse? proof;
   final String kode;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     final p = proof;
-    if (p == null) {
-      return const Text(
-        'Berkas bukti tidak dapat dimuat.',
-        style: TextStyle(color: AppColors.danger),
-      );
-    }
-    if (isImageContentType(p.contentType)) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Bukti pembayaran',
-            style: TextStyle(
-              color: AppColors.gold,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Bukti pembayaran',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 10),
+        if (p == null)
+          _ProofError(
+            message: 'Berkas bukti tidak dapat dimuat.',
+            onRetry: onRetry,
+          )
+        else if (isImageContentType(p.contentType))
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: Semantics(
-              image: true,
-              label: 'Gambar bukti pembayaran $kode',
-              child: Image.memory(
-                p.bytes,
-                fit: BoxFit.contain,
-                height: 360,
-                errorBuilder: (_, _, _) =>
-                    const Text('Gambar bukti tidak dapat ditampilkan.'),
+            child: ColoredBox(
+              color: AppColors.background,
+              child: Semantics(
+                image: true,
+                label: 'Gambar bukti pembayaran $kode',
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 380),
+                  child: Image.memory(
+                    p.bytes,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => _ProofError(
+                      message: 'Gambar bukti tidak dapat ditampilkan.',
+                      onRetry: onRetry,
+                    ),
+                  ),
+                ),
               ),
             ),
+          )
+        else
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: () =>
+                  saveBytes(p.bytes, 'bukti-$kode.pdf', p.contentType),
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              label: const Text('Unduh bukti (PDF)'),
+            ),
           ),
-        ],
-      );
-    }
-    return OutlinedButton.icon(
-      onPressed: () => saveBytes(p.bytes, 'bukti-$kode.pdf', p.contentType),
-      icon: const Icon(Icons.picture_as_pdf_outlined),
-      label: const Text('Unduh bukti (PDF)'),
+      ],
     );
   }
+}
+
+class _ProofError extends StatelessWidget {
+  const _ProofError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(message, style: const TextStyle(color: AppColors.danger)),
+        TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
+      ],
+    ),
+  );
 }

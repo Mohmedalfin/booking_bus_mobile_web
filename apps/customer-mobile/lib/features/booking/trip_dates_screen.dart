@@ -124,12 +124,11 @@ class _TripDatesScreenState extends State<TripDatesScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
-                  vertical: 10,
+                  vertical: 12,
                 ),
                 decoration: BoxDecoration(
                   color: const Color(0xFF1F1A0A),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF5A4710)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -145,8 +144,12 @@ class _TripDatesScreenState extends State<TripDatesScreen> {
                     const SizedBox(height: 4),
                     Text(
                       widget.package.nama,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
+                    const SizedBox(height: 2),
                     Text(
                       '${formatRupiah(widget.package.hargaPaket)} /orang · saran ${widget.package.durasiHari} hari',
                       style: const TextStyle(
@@ -159,7 +162,7 @@ class _TripDatesScreenState extends State<TripDatesScreen> {
               ),
               const SizedBox(height: 16),
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(16),
@@ -168,13 +171,13 @@ class _TripDatesScreenState extends State<TripDatesScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const Text(
-                      'Jadwal Perjalanan',
+                      'Jadwal perjalanan',
                       style: TextStyle(
-                        color: AppColors.gold,
+                        fontSize: 16,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 6),
                     _DateButton(
                       label: 'Tanggal berangkat',
                       value: _from == null
@@ -182,7 +185,7 @@ class _TripDatesScreenState extends State<TripDatesScreen> {
                           : formatDay(dayString(_from!)),
                       onTap: _pickFrom,
                     ),
-                    const SizedBox(height: 10),
+                    const Divider(),
                     _DateButton(
                       label: 'Tanggal kembali',
                       value: _to == null ? null : formatDay(dayString(_to!)),
@@ -204,6 +207,7 @@ class _TripDatesScreenState extends State<TripDatesScreen> {
               const SizedBox(height: 20),
               FilledButton(
                 onPressed: _busy ? null : _search,
+                style: const ButtonStyle(visualDensity: VisualDensity.standard),
                 child: _busy
                     ? const SizedBox(
                         height: 18,
@@ -238,14 +242,45 @@ class _DateButton extends StatelessWidget {
     label: '$label: ${value ?? 'belum dipilih'}',
     onTap: onTap,
     child: ExcludeSemantics(
-      child: OutlinedButton.icon(
+      child: TextButton(
         onPressed: onTap,
-        icon: const Icon(Icons.event, size: 18),
-        style: OutlinedButton.styleFrom(
+        style: TextButton.styleFrom(
           alignment: Alignment.centerLeft,
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size(48, 60),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+          visualDensity: VisualDensity.standard,
+          foregroundColor: AppColors.text,
+          disabledForegroundColor: AppColors.muted,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
-        label: Text(value ?? label),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    onTap == null
+                        ? 'Pilih tanggal berangkat dulu'
+                        : value ?? 'Pilih tanggal',
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Icon(Icons.event_outlined, size: 20, color: AppColors.muted),
+          ],
+        ),
       ),
     ),
   );

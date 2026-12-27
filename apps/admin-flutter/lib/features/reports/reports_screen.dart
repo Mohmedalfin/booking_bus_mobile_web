@@ -6,6 +6,8 @@ import '../../core/download.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/ui/async_view.dart';
+import '../../core/ui/admin_list_header.dart';
+import '../../core/ui/admin_table.dart';
 import '../../core/ui/widgets.dart';
 
 /// Laporan per periode: ringkasan + ekspor PDF/Excel (F-10).
@@ -23,6 +25,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
   String _jenis = 'booking';
   int _generation = 0;
   bool _exporting = false;
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   Future<void> _pick({required bool start}) async {
     final picked = await showDatePicker(
@@ -70,113 +79,269 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Widget build(BuildContext context) {
     return PageFrame(
       title: 'Laporan',
-      subtitle: 'Pilih periode untuk melihat ringkasan dan mengekspor laporan.',
+      actions: [
+        IconButton(
+          tooltip: 'Muat ulang',
+          onPressed: () => setState(() => _generation++),
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
       child: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
         children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              OutlinedButton.icon(
-                onPressed: () => _pick(start: true),
-                icon: const Icon(Icons.event),
-                label: Text('Dari ${formatDay(ymd(_from))}'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => _pick(start: false),
-                icon: const Icon(Icons.event),
-                label: Text('Sampai ${formatDay(ymd(_to))}'),
-              ),
-              SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(
-                    value: 'booking',
-                    label: Text('Laporan Booking'),
-                  ),
-                  ButtonSegment(
-                    value: 'pendapatan',
-                    label: Text('Laporan Pendapatan'),
-                  ),
-                ],
-                selected: {_jenis},
-                onSelectionChanged: (s) => setState(() => _jenis = s.first),
-              ),
-              FilledButton.icon(
-                onPressed: _exporting ? null : () => _export('pdf'),
-                icon: const Icon(Icons.picture_as_pdf_outlined),
-                label: const Text('Ekspor PDF'),
-              ),
-              FilledButton.icon(
-                onPressed: _exporting ? null : () => _export('xlsx'),
-                icon: const Icon(Icons.table_chart_outlined),
-                label: const Text('Ekspor Excel'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            height: 420,
-            child: AsyncView<ReportSummary>(
-              key: ValueKey(_generation),
-              load: () =>
-                  AppScope.of(context).api.reportSummary(ymd(_from), ymd(_to)),
-              builder: (context, s, reload) => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  LayoutBuilder(
-                    builder: (context, c) => GridView(
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: c.maxWidth > 900 ? 3 : 1,
-                        mainAxisSpacing: 14,
-                        crossAxisSpacing: 14,
-                        mainAxisExtent: 96,
-                      ),
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      children: [
-                        StatCard(
-                          label: 'Booking pada periode',
-                          value: '${s.jumlahBooking}',
-                        ),
-                        StatCard(
-                          label: 'Pembayaran diterima',
-                          value: '${s.jumlahPembayaranDiterima}',
-                          accent: AppColors.success,
-                        ),
-                        StatCard(
-                          label: 'Pendapatan terverifikasi',
-                          value: formatRupiah(s.pendapatanTerverifikasi),
-                          accent: AppColors.success,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 24,
-                    runSpacing: 10,
+                  Row(
                     children: [
-                      for (final e in s.bookingPerStatus.entries)
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            StatusChip(e.key),
-                            const SizedBox(width: 8),
-                            Text(
-                              '${e.value}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 16,
-                              ),
-                            ),
-                          ],
+                      Expanded(
+                        child: _ReportDateButton(
+                          label: 'Dari tanggal',
+                          value: formatDay(ymd(_from)),
+                          onPressed: _exporting
+                              ? null
+                              : () => _pick(start: true),
                         ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _ReportDateButton(
+                          label: 'Sampai tanggal',
+                          value: formatDay(ymd(_to)),
+                          onPressed: _exporting
+                              ? null
+                              : () => _pick(start: false),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 16),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 16,
+                    runSpacing: 12,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          for (final type in const [
+                            ('booking', 'Laporan Booking'),
+                            ('pendapatan', 'Laporan Pendapatan'),
+                          ])
+                            ChoiceChip(
+                              label: Text(type.$2),
+                              selected: _jenis == type.$1,
+                              showCheckmark: false,
+                              selectedColor: AppColors.gold.withValues(
+                                alpha: 0.13,
+                              ),
+                              side: BorderSide(
+                                color: _jenis == type.$1
+                                    ? AppColors.gold.withValues(alpha: 0.55)
+                                    : AppColors.border,
+                              ),
+                              labelStyle: TextStyle(
+                                color: _jenis == type.$1
+                                    ? AppColors.gold
+                                    : AppColors.text,
+                              ),
+                              onSelected: _exporting
+                                  ? null
+                                  : (_) => setState(() => _jenis = type.$1),
+                            ),
+                        ],
+                      ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          FilledButton.icon(
+                            onPressed: _exporting ? null : () => _export('pdf'),
+                            style: const ButtonStyle(
+                              visualDensity: VisualDensity.standard,
+                            ),
+                            icon: const Icon(
+                              Icons.picture_as_pdf_outlined,
+                              size: 18,
+                            ),
+                            label: const Text('Ekspor PDF'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _exporting
+                                ? null
+                                : () => _export('xlsx'),
+                            style: OutlinedButton.styleFrom(
+                              visualDensity: VisualDensity.standard,
+                              foregroundColor: AppColors.text,
+                              side: const BorderSide(color: AppColors.border),
+                            ),
+                            icon: const Icon(
+                              Icons.table_chart_outlined,
+                              size: 18,
+                            ),
+                            label: const Text('Ekspor Excel'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  if (_exporting) ...[
+                    const SizedBox(height: 12),
+                    const LinearProgressIndicator(minHeight: 2),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          AsyncView<ReportSummary>(
+            key: ValueKey(_generation),
+            load: () =>
+                AppScope.of(context).api.reportSummary(ymd(_from), ymd(_to)),
+            builder: (context, summary, _) {
+              final query = _search.text.trim().toLowerCase();
+              final statuses = summary.bookingPerStatus.entries
+                  .where((entry) => entry.key.toLowerCase().contains(query))
+                  .toList();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final cards = [
+                        StatCard(
+                          label: 'Booking pada periode',
+                          value: '${summary.jumlahBooking}',
+                          icon: Icons.receipt_long_outlined,
+                        ),
+                        StatCard(
+                          label: 'Pembayaran diterima',
+                          value: '${summary.jumlahPembayaranDiterima}',
+                          icon: Icons.fact_check_outlined,
+                        ),
+                        StatCard(
+                          label: 'Pendapatan terverifikasi',
+                          value: formatRupiah(summary.pendapatanTerverifikasi),
+                          icon: Icons.payments_outlined,
+                        ),
+                      ];
+                      if (constraints.maxWidth < 900) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (
+                              var index = 0;
+                              index < cards.length;
+                              index++
+                            ) ...[
+                              if (index > 0) const SizedBox(height: 12),
+                              cards[index],
+                            ],
+                          ],
+                        );
+                      }
+                      return IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (
+                              var index = 0;
+                              index < cards.length;
+                              index++
+                            ) ...[
+                              if (index > 0) const SizedBox(width: 12),
+                              Expanded(child: cards[index]),
+                            ],
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AdminListHeader(
+                          title: 'Rekap status booking',
+                          count:
+                              'Periode ${formatDayRange(ymd(_from), ymd(_to))}',
+                          searchLabel: 'Cari status booking',
+                          searchHint: 'Pending, Lunas, atau status lainnya',
+                          controller: _search,
+                          onSearch: (_) => setState(() {}),
+                        ),
+                        const Divider(),
+                        if (statuses.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.all(28),
+                            child: Text(
+                              'Tidak ada status yang cocok.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: AppColors.muted),
+                            ),
+                          )
+                        else
+                          AdminTable(
+                            minWidth: 520,
+                            columns: const [
+                              DataColumn(
+                                label: Flexible(
+                                  child: Text('Status', softWrap: true),
+                                ),
+                                columnWidth: FlexColumnWidth(1.2),
+                              ),
+                              DataColumn(
+                                label: Flexible(
+                                  child: Text('Jumlah booking', softWrap: true),
+                                ),
+                                columnWidth: FixedColumnWidth(140),
+                                numeric: true,
+                              ),
+                              DataColumn(
+                                label: Flexible(
+                                  child: Text('Proporsi', softWrap: true),
+                                ),
+                                columnWidth: FlexColumnWidth(1.8),
+                              ),
+                            ],
+                            rows: [
+                              for (final entry in statuses)
+                                DataRow(
+                                  cells: [
+                                    DataCell(StatusChip(entry.key)),
+                                    DataCell(
+                                      Text(
+                                        '${entry.value}',
+                                        textAlign: TextAlign.right,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                    DataCell(
+                                      _StatusProportion(
+                                        status: entry.key,
+                                        count: entry.value,
+                                        total: summary.jumlahBooking,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   Text(
-                    s.basis,
+                    summary.basis,
                     style: const TextStyle(
                       color: AppColors.muted,
                       fontSize: 12,
@@ -187,11 +352,100 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     style: TextStyle(color: AppColors.muted, fontSize: 12),
                   ),
                 ],
-              ),
-            ),
+              );
+            },
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ReportDateButton extends StatelessWidget {
+  const _ReportDateButton({
+    required this.label,
+    required this.value,
+    required this.onPressed,
+  });
+
+  final String label;
+  final String value;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton(
+    onPressed: onPressed,
+    style: OutlinedButton.styleFrom(
+      foregroundColor: AppColors.text,
+      side: const BorderSide(color: AppColors.border),
+      alignment: Alignment.centerLeft,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      visualDensity: VisualDensity.standard,
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  color: AppColors.muted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(value),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        const Icon(Icons.event_outlined, color: AppColors.muted, size: 20),
+      ],
+    ),
+  );
+}
+
+class _StatusProportion extends StatelessWidget {
+  const _StatusProportion({
+    required this.status,
+    required this.count,
+    required this.total,
+  });
+
+  final String status;
+  final int count;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final proportion = total > 0 ? (count / total).clamp(0.0, 1.0) : 0.0;
+    return Row(
+      children: [
+        Expanded(
+          child: LinearProgressIndicator(
+            value: proportion,
+            minHeight: 5,
+            borderRadius: BorderRadius.circular(4),
+            color: StatusChip.colorOf(status),
+            backgroundColor: AppColors.border,
+            semanticsLabel: 'Proporsi $status',
+            semanticsValue: '${(proportion * 100).toStringAsFixed(1)}%',
+          ),
+        ),
+        const SizedBox(width: 12),
+        SizedBox(
+          width: 52,
+          child: Text(
+            '${(proportion * 100).toStringAsFixed(1)}%',
+            textAlign: TextAlign.right,
+            style: const TextStyle(color: AppColors.muted, fontSize: 13),
+          ),
+        ),
+      ],
     );
   }
 }

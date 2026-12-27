@@ -6,6 +6,7 @@ import '../../core/download.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/ui/async_view.dart';
+import '../../core/ui/detail_dialog.dart';
 import '../../core/ui/widgets.dart';
 import '../payments/payment_review.dart';
 
@@ -32,6 +33,7 @@ class _BookingDetailDialogState extends State<_BookingDetailDialog> {
   int _generation = 0;
   bool _changed = false;
   bool _busy = false;
+  (AdminBooking, Payment)? _review;
 
   Future<_Data> _load() async {
     final api = AppScope.of(context).api;
@@ -102,190 +104,271 @@ class _BookingDetailDialogState extends State<_BookingDetailDialog> {
     }
   }
 
+  void _openPayment(AdminBooking entry, Payment payment) {
+    setState(() => _review = (entry, payment));
+  }
+
+  void _returnFromPayment(bool changed) {
+    setState(() {
+      _review = null;
+      if (changed) {
+        _changed = true;
+        _generation++;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => DetailDialog(
+    child: _review != null
+        ? PaymentReviewContent(
+            payment: _review!.$2,
+            kodeBooking: _review!.$1.booking.kodeBooking,
+            namaCustomer: _review!.$1.namaCustomer,
+            fromBooking: true,
+            onFinished: _returnFromPayment,
+            onClose: () => Navigator.pop(context, _changed),
+          )
+        : PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop && !_busy) Navigator.pop(context, _changed);
+            },
+            child: AsyncView<_Data>(
+              key: ValueKey(_generation),
+              load: _load,
+              builder: (context, data, _) {
+                final entry = data.$1;
+                final booking = entry.booking;
+                final canCancel = const [
+                  'Pending',
+                  'DP Dibayar',
+                  'Lunas',
+                ].contains(booking.status);
+                return DetailDialogContent(
+                  title: booking.kodeBooking,
+                  subtitle: entry.namaCustomer,
+                  status: StatusChip(booking.status),
+                  onClose: () => Navigator.pop(context, _changed),
+                  busy: _busy,
+                  body: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final trip = _TripDetails(entry: entry);
+                      final price = _PriceSummary(booking: booking);
+                      final history = _PaymentHistory(
+                        payments: data.$2,
+                        onOpen: (p) => _openPayment(entry, p),
+                      );
+                      if (constraints.maxWidth < 720) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            trip,
+                            const SizedBox(height: 20),
+                            price,
+                            const SizedBox(height: 20),
+                            history,
+                          ],
+                        );
+                      }
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                trip,
+                                const SizedBox(height: 20),
+                                history,
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 24),
+                          Expanded(flex: 2, child: price),
+                        ],
+                      );
+                    },
+                  ),
+                  leadingAction: OutlinedButton.icon(
+                    onPressed: _busy ? null : () => _invoice(booking),
+                    icon: const Icon(Icons.download),
+                    label: const Text('Invoice PDF'),
+                  ),
+                  actions: [
+                    if (canCancel)
+                      OutlinedButton(
+                        onPressed: _busy ? null : () => _cancel(booking),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.danger,
+                          side: const BorderSide(color: AppColors.danger),
+                        ),
+                        child: const Text('Batalkan'),
+                      ),
+                    if (booking.status == 'Lunas')
+                      FilledButton(
+                        onPressed: _busy ? null : _complete,
+                        child: const Text('Tandai Selesai'),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+  );
+}
+
+class _TripDetails extends StatelessWidget {
+  const _TripDetails({required this.entry});
+
+  final AdminBooking entry;
+
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) Navigator.pop(context, _changed);
-      },
-      child: Dialog(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820, maxHeight: 720),
-          child: AsyncView<_Data>(
-            key: ValueKey(_generation),
-            load: _load,
-            builder: (context, data, reload) {
-              final a = data.$1;
-              final b = a.booking;
-              final r = b.rincianHarga;
-              return Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 20, 12, 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            b.kodeBooking,
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(color: AppColors.gold),
-                          ),
-                        ),
-                        StatusChip(b.status),
-                        IconButton(
-                          tooltip: 'Tutup',
-                          onPressed: () => Navigator.pop(context, _changed),
-                          icon: const Icon(Icons.close),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      children: [
-                        _Section('Customer', [
-                          InfoRow('Nama', a.namaCustomer),
-                          InfoRow('Nomor HP', a.noHpCustomer ?? '-'),
-                        ]),
-                        _Section('Perjalanan', [
-                          InfoRow('Paket', b.namaPaket),
-                          InfoRow('Bus', b.namaBus),
-                          InfoRow(
-                            'Tanggal',
-                            '${formatDayRange(b.tanggalBerangkat, b.tanggalPulang)} (${b.jumlahHari} hari)',
-                          ),
-                          InfoRow('Peserta', '${b.jumlahPeserta} orang'),
-                          InfoRow('Penjemputan', b.titikJemput ?? '-'),
-                          InfoRow('Tujuan', b.tujuan ?? '-'),
-                          if (b.catatan != null) InfoRow('Catatan', b.catatan!),
-                          if (b.alasanBatal != null)
-                            InfoRow('Alasan batal', b.alasanBatal!),
-                        ]),
-                        _Section('Rincian Harga', [
-                          InfoRow(
-                            'Harga paket',
-                            '${formatRupiah(r.hargaPaket)} × ${r.jumlahPeserta} = ${formatRupiah(r.subtotalPaket)}',
-                          ),
-                          InfoRow(
-                            'Harga bus',
-                            '${formatRupiah(r.tarifPerhari)} × ${r.jumlahHari} = ${formatRupiah(r.subtotalBus)}',
-                          ),
-                          InfoRow(
-                            'Total',
-                            formatRupiah(b.totalHarga),
-                            bold: true,
-                          ),
-                          InfoRow('Terbayar', formatRupiah(b.totalDibayar)),
-                          InfoRow('Sisa tagihan', formatRupiah(b.sisaTagihan)),
-                          if (b.status == 'Pending')
-                            InfoRow(
-                              'Batas bayar',
-                              formatDateTime(b.batasBayar),
-                            ),
-                          if (b.nominalDp != null)
-                            InfoRow('DP (30%)', formatRupiah(b.nominalDp!)),
-                          if (b.status == 'DP Dibayar' &&
-                              b.batasPelunasan != null)
-                            InfoRow(
-                              'Batas pelunasan',
-                              formatDate(b.batasPelunasan!),
-                            ),
-                          if (b.danaPembatalan != null)
-                            InfoRow(
-                              'Dana',
-                              b.danaPembatalan == 'HANGUS'
-                                  ? 'Hangus (tidak dikembalikan)'
-                                  : 'Dikembalikan ke customer (proses manual)',
-                            ),
-                        ]),
-                        _Section('Pembayaran', [
-                          if (data.$2.isEmpty)
-                            const Text(
-                              'Belum ada bukti pembayaran.',
-                              style: TextStyle(color: AppColors.muted),
-                            ),
-                          for (final p in data.$2)
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(
-                                '${p.jenis == 'DP' ? 'DP' : 'Pelunasan'} · ${p.metode} · ${formatRupiah(p.nominal)}',
-                              ),
-                              subtitle: Text(
-                                '${formatDateTime(p.dibuatPada)}${p.catatanAdmin == null ? '' : '\nCatatan: ${p.catatanAdmin}'}',
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  StatusChip(p.status),
-                                  const SizedBox(width: 8),
-                                  TextButton(
-                                    onPressed: () async {
-                                      final ch = await showPaymentReview(
-                                        context,
-                                        payment: p,
-                                        kodeBooking: b.kodeBooking,
-                                        namaCustomer: a.namaCustomer,
-                                      );
-                                      if (ch == true) {
-                                        _changed = true;
-                                        if (mounted) {
-                                          setState(() => _generation++);
-                                        }
-                                      }
-                                    },
-                                    child: Text(
-                                      p.menunggu ? 'Tinjau' : 'Lihat',
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ]),
-                        const SizedBox(height: 12),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Row(
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: () => _invoice(b),
-                          icon: const Icon(Icons.download),
-                          label: const Text('Invoice PDF'),
-                        ),
-                        const Spacer(),
-                        if (b.status == 'Pending' ||
-                            b.status == 'DP Dibayar' ||
-                            b.status == 'Lunas')
-                          OutlinedButton(
-                            onPressed: _busy ? null : () => _cancel(b),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.danger,
-                              side: const BorderSide(color: AppColors.danger),
-                            ),
-                            child: const Text('Batalkan'),
-                          ),
-                        if (b.status == 'Lunas') ...[
-                          const SizedBox(width: 12),
-                          FilledButton(
-                            onPressed: _busy ? null : _complete,
-                            child: const Text('Tandai Selesai'),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              );
-            },
+    final booking = entry.booking;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Section('Customer', [
+          DetailField('Nama', entry.namaCustomer),
+          DetailField('Nomor HP', entry.noHpCustomer ?? '-'),
+        ]),
+        const SizedBox(height: 16),
+        _Section('Perjalanan', [
+          DetailField('Paket', booking.namaPaket),
+          DetailField('Bus', booking.namaBus),
+          DetailField(
+            'Tanggal',
+            '${formatDayRange(booking.tanggalBerangkat, booking.tanggalPulang)} (${booking.jumlahHari} hari)',
           ),
-        ),
+          DetailField('Peserta', '${booking.jumlahPeserta} orang'),
+          DetailField('Penjemputan', booking.titikJemput ?? '-'),
+          DetailField('Tujuan', booking.tujuan ?? '-'),
+          if (booking.catatan != null) DetailField('Catatan', booking.catatan!),
+          if (booking.alasanBatal != null)
+            DetailField('Alasan batal', booking.alasanBatal!),
+        ]),
+      ],
+    );
+  }
+}
+
+class _PriceSummary extends StatelessWidget {
+  const _PriceSummary({required this.booking});
+
+  final Booking booking;
+
+  @override
+  Widget build(BuildContext context) {
+    final price = booking.rincianHarga;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceHigh,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: _Section('Rincian Harga', [
+          const Text('Total', style: TextStyle(color: AppColors.muted)),
+          const SizedBox(height: 4),
+          Text(
+            formatRupiah(booking.totalHarga),
+            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          DetailField('Terbayar', formatRupiah(booking.totalDibayar)),
+          DetailField(
+            'Sisa tagihan',
+            formatRupiah(booking.sisaTagihan),
+            bold: true,
+          ),
+          if (booking.status == 'Pending')
+            DetailField('Batas bayar', formatDateTime(booking.batasBayar)),
+          if (booking.nominalDp != null)
+            DetailField('DP', formatRupiah(booking.nominalDp!)),
+          if (booking.status == 'DP Dibayar' && booking.batasPelunasan != null)
+            DetailField('Batas pelunasan', formatDate(booking.batasPelunasan!)),
+          if (booking.danaPembatalan != null)
+            DetailField(
+              'Dana',
+              booking.danaPembatalan == 'HANGUS'
+                  ? 'Hangus (tidak dikembalikan)'
+                  : 'Dikembalikan ke customer (proses manual)',
+            ),
+          const SizedBox(height: 8),
+          const Divider(),
+          const SizedBox(height: 8),
+          DetailField(
+            'Harga paket',
+            '${formatRupiah(price.hargaPaket)} × ${price.jumlahPeserta} = ${formatRupiah(price.subtotalPaket)}',
+          ),
+          DetailField(
+            'Harga bus',
+            '${formatRupiah(price.tarifPerhari)} × ${price.jumlahHari} = ${formatRupiah(price.subtotalBus)}',
+          ),
+        ]),
       ),
     );
   }
+}
+
+class _PaymentHistory extends StatelessWidget {
+  const _PaymentHistory({required this.payments, required this.onOpen});
+
+  final List<Payment> payments;
+  final ValueChanged<Payment> onOpen;
+
+  @override
+  Widget build(BuildContext context) => _Section('Riwayat pembayaran', [
+    if (payments.isEmpty)
+      const Text(
+        'Belum ada bukti pembayaran.',
+        style: TextStyle(color: AppColors.muted),
+      ),
+    for (final payment in payments) ...[
+      const Divider(),
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 10,
+          runSpacing: 6,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${payment.jenis == 'DP' ? 'DP' : 'Pelunasan'} · ${payment.metode} · ${formatRupiah(payment.nominal)}',
+                ),
+                Text(
+                  formatDateTime(payment.dibuatPada),
+                  style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                ),
+                if (payment.catatanAdmin != null)
+                  Text(
+                    'Catatan: ${payment.catatanAdmin!}',
+                    style: const TextStyle(color: AppColors.muted),
+                  ),
+              ],
+            ),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              children: [
+                StatusChip(payment.status),
+                TextButton(
+                  onPressed: () => onOpen(payment),
+                  child: Text(payment.menunggu ? 'Tinjau' : 'Lihat'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ],
+  ]);
 }
 
 class _Section extends StatelessWidget {
@@ -294,21 +377,15 @@ class _Section extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 16),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            color: AppColors.gold,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 6),
-        ...children,
-      ],
-    ),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        title,
+        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      ),
+      const SizedBox(height: 8),
+      ...children,
+    ],
   );
 }

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:mahendra_api/mahendra_api.dart';
 
@@ -25,46 +27,38 @@ class BusPickerScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 300),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFF1F1A0A),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFF5A4710)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Paket dipilih',
+                  style: TextStyle(
+                    color: AppColors.gold,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                  ),
                 ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1F1A0A),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF5A4710)),
+                const SizedBox(height: 4),
+                Text(
+                  package.nama,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Paket dipilih',
-                      style: TextStyle(
-                        color: AppColors.gold,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      package.nama,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    Text(
-                      '${formatDayRange(search.tanggalBerangkat, search.tanggalPulang)} · ${availability.jumlahHari} hari',
-                      style: const TextStyle(
-                        color: AppColors.muted,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 2),
+                Text(
+                  '${formatDayRange(search.tanggalBerangkat, search.tanggalPulang)} · ${availability.jumlahHari} hari',
+                  style: const TextStyle(color: AppColors.muted, fontSize: 13),
                 ),
-              ),
+              ],
             ),
           ),
           const SizedBox(height: 12),
@@ -110,24 +104,27 @@ class _BusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bus = option.bus;
-    final facilities = [bus.kelas, ...bus.fasilitas.take(3)].join(' • ');
+    final facilities = bus.fasilitas.take(3).join(' • ');
+    final dailyRate = formatRupiah(bus.tarifPerhari);
+    const specStyle = TextStyle(color: AppColors.muted, fontSize: 13);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Row(
+        padding: const EdgeInsets.all(14),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            CatalogPhoto(photoKey: bus.fotoKey, width: 96, height: 132),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(
-                    container: true,
-                    label:
-                        '${bus.nama}, kapasitas ${bus.kapasitas} seat, ${formatRupiah(bus.tarifPerhari)} per hari.',
-                    child: ExcludeSemantics(
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final photoWidth = math.min(constraints.maxWidth * 0.38, 112.0);
+                return Row(
+                  children: [
+                    CatalogPhoto(
+                      photoKey: bus.fotoKey,
+                      width: photoWidth,
+                      height: photoWidth * 3 / 4,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -135,48 +132,59 @@ class _BusCard extends StatelessWidget {
                             bus.nama,
                             style: const TextStyle(
                               fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Kapasitas: ${bus.kapasitas} Seat',
-                            style: const TextStyle(
-                              color: AppColors.muted,
-                              fontSize: 13,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Fasilitas: $facilities',
-                            style: const TextStyle(
-                              color: AppColors.muted,
-                              fontSize: 13,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            '${formatRupiah(bus.tarifPerhari)} /hari',
-                            style: const TextStyle(
-                              color: AppColors.gold,
                               fontWeight: FontWeight.w700,
                             ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(bus.kelas, style: specStyle),
+                          Text(
+                            '${bus.kapasitas} kursi',
+                            semanticsLabel: 'Kapasitas ${bus.kapasitas} kursi',
+                            style: specStyle,
                           ),
                         ],
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  FilledButton(
-                    onPressed: () => _choose(context),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(96, 40),
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                    ),
-                    child: const Text('Pilih Bus'),
-                  ),
-                ],
+                  ],
+                );
+              },
+            ),
+            if (facilities.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                facilities,
+                semanticsLabel: 'Fasilitas $facilities',
+                style: specStyle,
               ),
+            ],
+            const SizedBox(height: 10),
+            const Divider(),
+            const SizedBox(height: 8),
+            OverflowBar(
+              alignment: MainAxisAlignment.spaceBetween,
+              spacing: 12,
+              overflowSpacing: 8,
+              children: [
+                Text.rich(
+                  TextSpan(
+                    text: dailyRate,
+                    children: [TextSpan(text: ' /hari', style: specStyle)],
+                  ),
+                  semanticsLabel: '$dailyRate per hari',
+                  style: const TextStyle(
+                    color: AppColors.gold,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                FilledButton(
+                  onPressed: () => _choose(context),
+                  style: const ButtonStyle(
+                    visualDensity: VisualDensity.standard,
+                  ),
+                  child: const Text('Pilih Bus'),
+                ),
+              ],
             ),
           ],
         ),

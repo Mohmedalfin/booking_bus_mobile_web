@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'messages.dart';
+import 'detail_dialog.dart';
 
 /// Memuat data dengan state loading / error+retry / empty (AGENTS §6).
 class AsyncView<T> extends StatefulWidget {
@@ -143,28 +144,29 @@ class _AskTextDialogState extends State<_AskTextDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.title),
-      content: SizedBox(
-        width: 420,
-        child: TextField(
+    return DetailDialog(
+      maxWidth: 520,
+      child: DetailDialogContent(
+        title: widget.title,
+        onClose: () => Navigator.pop(context),
+        body: TextField(
           controller: _controller,
           maxLength: widget.maxLength,
           maxLines: 3,
           autofocus: true,
           decoration: InputDecoration(labelText: widget.label),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, _controller.text.trim()),
+            child: const Text('Kirim'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Batal'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, _controller.text.trim()),
-          child: const Text('Kirim'),
-        ),
-      ],
     );
   }
 }

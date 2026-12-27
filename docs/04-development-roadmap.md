@@ -124,3 +124,75 @@ Keputusan terbuka untuk PO: DEC-R03 (DP), DEC-R05 (batas bayar), DEC-R06 (refund
 - **Verifikasi:** `flutter test --no-pub test/widget_test.dart` FAIL sebelum perbaikan (3 skenario), PASS setelah perbaikan (5/5); `flutter test --no-pub` PASS (18/18). `dart format --output=none --set-exit-if-changed lib/features/auth/session_gate.dart test/widget_test.dart` PASS. `dart analyze` exit 0: tanpa error/warning, 26 info deprecation Material existing. `flutter build web --profile --no-pub --dart-define=USE_FIREBASE_EMULATOR=true --dart-define=API_BASE_URL=http://127.0.0.1:4000/api/v1` PASS.
 - **API nyata:** probe HTTP melalui `node --input-type=module`, API :4000 + Auth :9099 + Firestore :8085, token Firebase asli dari akun uji sementara: readiness 200; profil belum dibuat 403; bootstrap 201; profil valid 200; akun uji dihapus, token tersimpan ditolak 401; CORS :7001 PASS. Hanya data akun uji tersebut dibersihkan, tanpa reset database. API sementara :4010 sudah dihentikan; API :4000 dan emulator dinyalakan kembali setelah layanan pengguna berhenti saat verifikasi.
 - **Batas / next:** widget dan API PASS; uji browser terhadap build baru NOT_RUN. Hot restart Flutter dan refresh browser, lalu daftar ulang akun emulator. R6/R7 tetap NOT_RUN; belum commit.
+
+## 13. Penyempurnaan R4 — tampilan Pilih Bus (14 Desember 2026)
+
+- **Scope disetujui developer:** tampilan Customer pada FR-03/04 dan AC-03.1. Ringkasan paket sejajar dengan kartu bus, foto lanskap menyesuaikan lebar, spesifikasi diberi ruang, dan tarif serta aksi dapat bertumpuk saat ruang terbatas.
+- **Verifikasi:** `flutter test --no-pub` PASS (19/19), termasuk uji layout 390 px dan 320 px dengan teks 200% serta alur ke Form Booking. `flutter analyze --no-pub --no-fatal-infos` exit 0 dengan info deprecation Material. `flutter build web --profile` untuk pratinjau layar dengan data demo PASS dan hasilnya direview di Chrome pada 320 dan 390 px.
+- **Batas:** verifikasi visual memakai data demo terisolasi. Uji perangkat Android dan E2E penuh R6 tetap `NOT_RUN`.
+
+## 14. Penyempurnaan R4 — tampilan Pilih Tanggal (14 Desember 2026)
+
+- **Scope disetujui developer:** UI Customer pada FR-03/04, AC-03.1 dan AC-03.6. Ringkasan paket tanpa garis luar, satu pemisah di panel jadwal, dan label berangkat/kembali tetap terbaca setelah terisi. Pilihan tanggal mengikuti BR-TIME-01/02/04.
+- **Verifikasi:** `flutter test --no-pub` PASS (20/20), termasuk label tanggal saat tanggal sama, perubahan tanggal kembali, hitung durasi, dan alur menuju daftar bus. `flutter analyze --no-pub --no-fatal-infos` exit 0 dengan info deprecation Material. Pratinjau `flutter build web --profile` PASS dan pemilihan tanggal diverifikasi di Chrome pada 320 dan 390 px dengan data demo.
+- **Batas:** verifikasi visual memakai pratinjau terisolasi. Uji perangkat Android dan E2E penuh R6 tetap `NOT_RUN`.
+
+## 15. Penyempurnaan R5 — Dashboard dan Booking Admin (14 Desember 2026)
+
+- **Scope disetujui developer:** tampilan Dashboard dan Kelola Booking. Statistik Dashboard disusun dalam satu panel dengan distribusi status. Booking menampilkan jumlah pada filter yang dapat dipilih. Tabel memakai kolom Perjalanan untuk paket dan bus, tinggi baris adaptif, nominal rata kanan, dan scrollbar horizontal pada layar sempit.
+- **Verifikasi:** `flutter test --no-pub` PASS (9/9), termasuk layout 1440 dan 768 px, nama panjang, pencarian, filter Dibatalkan, dan buka detail melalui tabel yang digeser. `flutter analyze --no-pub --no-fatal-infos` exit 0 dengan info yang sudah ada. Build profil `flutter build web --profile --no-pub` untuk Admin dengan konfigurasi Firebase Emulator PASS. Pratinjau di Chrome pada 1440 dan 768 px memakai data demo, termasuk pergeseran ke kolom status dan detail.
+- **Batas:** uji E2E penuh R6 tetap `NOT_RUN`.
+
+## 16. Penyempurnaan R5 — ringkasan operasional Dashboard (14 Desember 2026)
+
+- **Scope disetujui developer:** empat kartu KPI terpisah, 2×2 pada lebar sempit, panel bukti pembayaran dengan pintasan ke antrean verifikasi, serta maksimal lima booking terbaru. Dashboard memakai tabel dan dialog detail yang sama dengan Kelola Booking.
+- **Verifikasi:** `flutter test --no-pub` PASS (11/11), termasuk kartu terpisah, `limit=5`, keadaan kosong, detail, dan kedua pintasan. `flutter analyze --no-pub --no-fatal-infos` exit 0 dengan info lint, dan `flutter build web --profile --no-pub` untuk Admin dengan konfigurasi Firebase Emulator PASS. API lokal dengan token Auth Emulator mengembalikan statistik dan tiga booking terurut terbaru dahulu untuk permintaan `limit=5`. Pratinjau dengan data demo diperiksa di Chrome pada 1440 dan 768 px.
+- **Batas:** uji E2E penuh R6 tetap `NOT_RUN`.
+
+## 17. Penyempurnaan R5 — antrean verifikasi dan modal Admin (14 Desember 2026)
+
+- **Scope disetujui developer:** UI Verifikasi Pembayaran dan modal bukti serta detail booking (FR-06, FR-07, AC-10.1). Antrean memakai tabel responsif yang sama dengan Kelola Booking. Kedua modal menahan judul dan aksi di tempatnya ketika isi digulir, dengan dua kolom di desktop dan satu kolom saat ruang terbatas.
+- **Verifikasi:** `flutter test --no-pub` PASS (13/13), termasuk persetujuan DP/pelunasan, catatan penolakan, retry PDF, buka bukti dari riwayat, dan posisi footer saat digulir. `flutter analyze --no-pub --no-fatal-infos` exit 0 dengan info lint. Build profil Admin dengan konfigurasi Firebase Emulator PASS. Antrean dan kedua modal diperiksa di Chrome pada 1440 dan 768 px dengan data dan bukti sintetis.
+- **Batas:** uji E2E penuh R6 tetap `NOT_RUN`.
+
+## 18. Penyelarasan R5 — daftar Verifikasi Pembayaran dan Bus (27 Desember 2026)
+
+- **Scope disetujui developer:** FR-02 / AC-02.1 dan FR-06 sisi Admin. Kedua menu memakai header daftar dengan jumlah hasil dan pencarian mengikuti referensi Kelola Booking. Bus memakai tabel responsif bersama, filter aktif/nonaktif, teks fasilitas yang membungkus, tarif rata kanan, dan aksi ubah yang terlihat.
+- **Pencarian:** pembayaran berdasarkan kode booking/nama customer pada seluruh halaman API dalam filter status terpilih. Bus berdasarkan nama/kelas/fasilitas, dipadukan dengan filter status. Header pencarian tetap tersedia pada hasil kosong.
+- **Verifikasi:** `flutter test --no-pub` PASS (15/15). Uji pencarian terarah diulang setelah penyesuaian loader PASS (2/2). `flutter analyze --no-pub --no-fatal-infos` exit 0 dengan 27 info deprecation Material dan satu info lint existing. Pemeriksaan format dan `git diff --check` PASS. Build `flutter build web --profile --no-pub` dengan konfigurasi emulator PASS.
+- **Batas:** pengujian memakai widget dan respons API uji, termasuk pagination pembayaran serta layar 768 px. Review visual browser dan E2E emulator untuk perubahan ini `NOT_RUN`. Fase R6 tetap `NOT_RUN`.
+
+## 19. Penyelarasan R5 — daftar Paket dan Customer (27 Desember 2026)
+
+- **Scope disetujui developer:** FR-02 / AC-02.2 dan AC-02.4. Kedua menu memakai header pencarian serta tabel responsif bersama sesuai referensi Kelola Booking. Paket menampilkan jumlah per kategori, nama/rute yang membungkus, harga rata kanan, dan aksi ubah.
+- **Customer:** nama dan email bertumpuk dalam satu kolom, kontak dan instansi mendapat ruang, serta tersedia aksi buka detail. Pencarian langsung berdasarkan nama/email/nomor HP/instansi mencakup seluruh halaman yang dikembalikan API. Backend existing membatasi pemindaian hingga 2000 profil.
+- **Verifikasi:** `flutter test --no-pub` PASS (17/17), termasuk pencarian lintas halaman Customer, nama/email panjang, filter kategori, buka detail Customer, dan ubah Paket pada lebar 768 px. `flutter analyze --no-pub --no-fatal-infos` exit 0 dengan info deprecation Material dan lint existing. Format dan `git diff --check` PASS. `flutter build web --profile --no-pub` dengan konfigurasi emulator PASS.
+- **Batas:** review visual browser dan E2E emulator untuk perubahan ini `NOT_RUN`. Fase R6 tetap `NOT_RUN`.
+
+## 20. Penyelarasan R5 — Maintenance dan Laporan (27 Desember 2026)
+
+- **Scope disetujui developer:** FR-09 / AC-09.1–09.3 dan FR-10 / AC-10.2 sisi Admin. Maintenance memakai header pencarian, jumlah hasil, tabel responsif bersama, dan keterangan panjang yang membungkus. Konfirmasi hapus tetap mendahului operasi API.
+- **Laporan:** tiga KPI terpisah mengikuti hierarki Dashboard, sejajar di desktop dan vertikal saat ruang terbatas. Rekap status dari API ditampilkan dalam tabel dengan pencarian. Konten mengikuti tinggi data. Periode dan pilihan jenis laporan dikunci selama ekspor berlangsung.
+- **Verifikasi:** `flutter test --no-pub` PASS (19/19). Setelah penyesuaian tinggi kartu, uji Maintenance/Laporan PASS (2/2), termasuk pencarian keterangan panjang, konfirmasi hapus, nominal KPI besar, serta periode dan jenis ekspor. `flutter analyze --no-pub --no-fatal-infos` exit 0 dengan info deprecation Material dan lint existing. Format, `git diff --check`, dan build profil Admin Web dengan konfigurasi emulator PASS.
+- **Batas:** pengujian menggunakan widget dan respons API uji. Review visual browser dan E2E emulator untuk perubahan ini `NOT_RUN`. Fase R6 tetap `NOT_RUN`.
+
+## 21. Penyempurnaan R5 — kontrol dan rekap Laporan (27 Desember 2026)
+
+- **Scope disetujui developer:** FR-10 / AC-10.2 sisi Admin. Periode, pilihan jenis laporan, dan ekspor disusun dalam satu panel. Tombol tanggal memakai garis netral dan label terpisah dari nilainya. Pilihan jenis laporan mengikuti chip filter Admin. PDF menjadi tombol utama, Excel memakai tombol garis netral dengan tinggi sama.
+- **Rekap:** kolom jumlah booking dibuat berlebar tetap, ditambah proporsi terhadap seluruh booking pada periode terpilih. Proporsi memakai warna status dan menangani jumlah nol. Pencarian mempertahankan dasar perhitungan seluruh periode.
+- **Verifikasi:** uji terarah `flutter test --no-pub test/maintenance_reports_test.dart` PASS (3/3), termasuk keselarasan tombol pada 1440 dan 768 px, proporsi 66,7% setelah pencarian, proporsi nol, serta periode/jenis ekspor. Analisis kode dan format PASS dengan info lint existing. Build profil Admin Web dengan konfigurasi emulator PASS.
+- **Batas:** review visual browser dan E2E emulator untuk perubahan ini `NOT_RUN`.
+
+## 22. Penyelarasan R5 — Info Pembayaran dan Profil (27 Desember 2026)
+
+- **Scope disetujui developer:** tampilan Info Pembayaran (BR-PAY-08) dan Profil Admin. Rekening memakai panel lebar dengan isian responsif, QRIS dan Tunai berdampingan di desktop, serta tombol simpan rata kanan dan indikator proses. Identitas Profil dan detail akun memakai panel, tipografi, serta jarak yang konsisten.
+- **Form:** isian dan aksi rekening dikunci selama simpan. Baris rekening memakai identitas stabil, dan controller rekening yang dihapus dilepas setelah widget dilepas dari layar. Data kosong di Profil ditampilkan sebagai “Belum diisi”.
+- **Verifikasi:** `flutter test --no-pub` PASS (23/23), termasuk hapus rekening pertama lalu simpan rekening yang tersisa, validasi isian, batas lima rekening, dan identitas Profil panjang pada 1440/768 px. Format, `git diff --check`, dan analisis kode PASS dengan info lint existing. Build profil Admin Web dengan konfigurasi emulator PASS.
+- **Batas:** review visual browser dan E2E emulator untuk perubahan ini `NOT_RUN`.
+
+## 23. Penyelarasan R5 — modal Admin dan navigasi verifikasi (27 Desember 2026)
+
+- **Scope disetujui developer:** modal Bus, Paket, Maintenance, Customer, Booking, Verifikasi Pembayaran, konfirmasi, dan isian alasan memakai komponen dialog bersama. Header, jarak, tombol tutup, pembagian isi, dan footer konsisten. Isi dapat digulir dengan header dan aksi tetap terlihat; form serta penutupan dikunci selama simpan.
+- **Navigasi:** Lihat/Tinjau pembayaran dari Booking mengganti isi dalam satu route dialog. Tombol kembali atau Escape kembali ke detail Booking; tombol Tutup menutup dialog. Setelah verifikasi berhasil, detail dimuat ulang dan daftar Booking diperbarui saat dialog ditutup. Tidak ada perubahan kontrak API, schema, dependency, atau aturan verifikasi.
+- **Verifikasi:** uji regresi awal mereproduksi dua dialog aktif, lalu lulus setelah perbaikan. `flutter test --no-pub --reporter expanded` PASS (29/29), termasuk persetujuan dari Booking, pembaruan status, Escape, kegagalan API, footer form saat digulir pada 768 × 620 px, validasi, dan penguncian selama simpan. Setelah perapian lint pada tes, uji modal diulang PASS (4/4). `flutter analyze --no-pub --no-fatal-infos` exit 0, tanpa error/warning, dengan 31 info deprecation Material/lint existing. Build profil Admin Web dengan konfigurasi emulator PASS; format dan `git diff --check` PASS.
+- **Batas:** pengujian memakai widget dan respons API uji. Review visual browser dan E2E emulator untuk perubahan ini `NOT_RUN`. Fase R6 tetap `NOT_RUN`.
