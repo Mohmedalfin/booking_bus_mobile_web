@@ -1,4 +1,9 @@
 import { Router, type Express } from "express";
+import {
+  appCheckGuard,
+  type AppCheckMode,
+  type AppCheckVerifier,
+} from "./common/app-check.js";
 import type { Auth } from "firebase-admin/auth";
 import type { Firestore } from "firebase-admin/firestore";
 import {
@@ -32,6 +37,8 @@ export interface ApiDependencies {
   payments?: PaymentsConfig;
   /** Rahasia job terjadwal; kosong = /internal/jobs nonaktif. */
   jobSecret?: string;
+  /** App Check (F-01/NF-01); tanpa ini dianggap off. */
+  appCheck?: { mode: AppCheckMode; verify?: AppCheckVerifier };
 }
 
 const DEFAULT_BOOKING_CONFIG: BookingConfig = {
@@ -96,6 +103,14 @@ export function registerApiRoutes(app: Express, deps: ApiDependencies) {
       firestore: deps.firestore,
       now,
       secret: deps.jobSecret,
+    }),
+  );
+  // Setelah job internal (memakai x-job-secret) dan health (dipasang di createApp).
+  app.use(
+    "/api/v1",
+    appCheckGuard({
+      mode: deps.appCheck?.mode ?? "off",
+      verify: deps.appCheck?.verify,
     }),
   );
   app.use("/api/v1", limiters.global);

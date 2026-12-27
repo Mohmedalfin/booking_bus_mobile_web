@@ -3,6 +3,7 @@ import {
   deleteApp,
   initializeApp,
 } from "firebase-admin/app";
+import { getAppCheck } from "firebase-admin/app-check";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
@@ -28,6 +29,7 @@ export function createDatabase(env: Environment) {
   return {
     firestore,
     auth,
+    appCheck: getAppCheck(app),
     /** Private proof bucket; null when PROOF_STORAGE_BUCKET is not configured. */
     proofBucket: env.PROOF_STORAGE_BUCKET
       ? getStorage(app).bucket(env.PROOF_STORAGE_BUCKET)

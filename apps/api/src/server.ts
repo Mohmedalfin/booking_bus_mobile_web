@@ -40,6 +40,10 @@ const app = createApp({
       auth: db.auth,
       payments: { storage, enableDp: env.ENABLE_DP },
       jobSecret: env.JOB_SECRET,
+      appCheck: {
+        mode: env.APP_CHECK_MODE,
+        verify: (token) => db.appCheck.verifyToken(token),
+      },
       booking: {
         maxRentalDays: env.MAX_RENTAL_DAYS,
         paymentDeadlineHours: env.PAYMENT_DEADLINE_HOURS,

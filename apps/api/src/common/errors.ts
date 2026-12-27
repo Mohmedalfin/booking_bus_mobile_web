@@ -5,6 +5,8 @@ export const ERROR_STATUS = {
   FORBIDDEN: 403,
   PROFILE_NOT_PROVISIONED: 403,
   ACCOUNT_DISABLED: 403,
+  // 403 (bukan 401) agar klien tidak mengira sesi login berakhir.
+  APP_CHECK_FAILED: 403,
   NOT_FOUND: 404,
   SCHEDULE_CONFLICT: 409,
   VERSION_CONFLICT: 409,

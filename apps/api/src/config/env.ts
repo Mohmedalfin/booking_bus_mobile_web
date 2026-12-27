@@ -46,6 +46,8 @@ const schema = z
       .min(0)
       .max(1440)
       .default(0),
+    // App Check (F-01/NF-01): off = tidak diperiksa; monitor = hanya dicatat; enforce = ditolak 403.
+    APP_CHECK_MODE: z.enum(["off", "monitor", "enforce"]).default("off"),
     // Rahasia job terjadwal /internal/jobs/* (R2); kosong = endpoint nonaktif.
     JOB_SECRET: optionalSecret(z.string().min(16)),
   })
@@ -61,6 +63,12 @@ const schema = z
           code: "custom",
           message:
             "Emulator requires a demo project, local hosts and non-production environment",
+        });
+      }
+      if (env.APP_CHECK_MODE !== "off") {
+        ctx.addIssue({
+          code: "custom",
+          message: "Emulator tidak memakai App Check; APP_CHECK_MODE harus off",
         });
       }
     } else if (
