@@ -24,6 +24,7 @@ class DashboardScreen extends StatelessWidget {
     title: 'Dashboard',
     subtitle: 'Ringkasan operasional PO Mahendra Jaya Gemilang',
     child: AsyncView<Dashboard>(
+      refreshInterval: pollInterval,
       load: () => AppScope.of(context).api.dashboard(),
       builder: (context, data, reload) => RefreshIndicator(
         onRefresh: reload,

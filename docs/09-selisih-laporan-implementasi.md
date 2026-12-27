@@ -22,6 +22,9 @@ Keputusan developer (27 Des 2026): perbedaan rumus harga, skema tambahan, dan st
 | Skema tambahan | 7 koleksi | + `bookingCodes`, `settings`, `auditLogs`, `nominalDp`, `batasPelunasan`, `buktiPath` (bukan `buktiUrl`) | Tambahkan ke ERD |
 | Status | Pending, Lunas, Selesai, Dibatalkan | + `DP Dibayar` | Tambahkan ke state diagram dan F-07 |
 
+## 2b. Real-time (laporan: perubahan langsung terlihat di kedua sisi)
+Klien tidak memakai listener Firestore (karena lewat API). Sebagai gantinya `AsyncView` menyegarkan data diam-diam tiap 15 detik (`POLL_SECONDS`, 0 = mati) pada Riwayat/Detail pesanan customer, serta Dashboard, Kelola Booking, dan Antrean Pembayaran admin; berhenti saat aplikasi di latar belakang atau tertutup halaman/dialog lain. Terbukti: layar customer berubah ke "DP Dibayar" 2,6 dtk setelah admin menyetujui (POLL_SECONDS=3). Catatan untuk laporan: "pembaruan otomatis berkala (polling)" menggantikan "real-time listener".
+
 ## 3. Selisih yang perlu keputusan / tindak lanjut
 | # | Butir | Laporan | Implementasi | Usulan |
 | --- | --- | --- | --- | --- |

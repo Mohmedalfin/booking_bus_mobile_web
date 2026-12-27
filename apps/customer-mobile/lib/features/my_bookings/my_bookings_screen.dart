@@ -32,6 +32,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
   @override
   Widget build(BuildContext context) {
     return AsyncView<ListPage<Booking>>(
+      refreshInterval: pollInterval,
       load: () => AppScope.of(context).api.bookings(),
       isEmpty: (p) => p.items.isEmpty,
       emptyMessage:

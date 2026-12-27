@@ -59,6 +59,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
       appBar: AppBar(title: const Text('Detail pesanan')),
       body: AsyncView<Booking>(
         key: ValueKey(_generation),
+        refreshInterval: pollInterval,
         load: () => AppScope.of(context).api.booking(widget.bookingId),
         builder: (context, b, reload) => RefreshIndicator(
           onRefresh: reload,

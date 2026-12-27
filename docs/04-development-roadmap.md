@@ -210,3 +210,9 @@ Keputusan terbuka untuk PO: DEC-R03 (DP), DEC-R05 (batas bayar), DEC-R06 (refund
 - **Verifikasi:** unit 19/19 PASS (3 tes baru dengan fake timer: interval, runOnStart, tanpa tumpang tindih + tetap jalan setelah gagal); API start dengan timer di emulator (log "Job kedaluwarsa otomatis aktif", tanpa error); lint/typecheck bersih.
 - **Batas:** hanya berjalan selama proses API hidup; bila beberapa instans API berjalan, tiap instans memicu job (aman karena idempoten, tetapi boros). Produksi memakai Cloud Scheduler (Blaze). Eksekusi nyata ke Firestore cloud NOT_RUN.
 
+## 20. Penyegaran otomatis tampilan / real-time (27 Des 2026)
+
+- **Scope disetujui developer (opsi C):** `AsyncView` (customer dan admin) menerima `refreshInterval`; penyegaran diam-diam (tanpa spinner, data lama bertahan bila gagal), berhenti saat aplikasi tidak aktif atau tertutup halaman lain, muat ulang eksplisit tidak tertelan penyegaran yang sedang berjalan. Aktif di Riwayat dan Detail pesanan (customer), Dashboard, Kelola Booking, Antrean Pembayaran (admin). Selang 15 dtk, atur lewat `--dart-define=POLL_SECONDS=n` (0 = mati).
+- **Verifikasi:** Flutter customer 25/25 dan admin 34/34 PASS (5 tes baru per aplikasi: penyegaran diam-diam, gagal mempertahankan data, tanpa interval, tertutup halaman lain, muat ulang eksplisit); black-box `tools/blackbox/realtime.cjs` PASS (emulator, POLL_SECONDS=3): layar customer berubah ke "DP Dibayar" 2,6 dtk setelah persetujuan admin via API.
+- **Batas:** polling, bukan push; beban API naik sebanding jumlah layar aktif (15 dtk per layar). Dialog detail admin dan formulir tidak disegarkan otomatis. Uji browser admin NOT_RUN.
+

@@ -95,6 +95,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
     ],
     child: AsyncView<List<AdminBooking>>(
       key: ValueKey(_generation),
+      refreshInterval: pollInterval,
       load: _loadAll,
       builder: (context, all, _) {
         final counts = <String, int>{};

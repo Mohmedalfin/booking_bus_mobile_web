@@ -103,6 +103,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
           Expanded(
             child: AsyncView<List<AdminPayment>>(
               key: ValueKey('$_filter-$_generation'),
+              refreshInterval: pollInterval,
               load: _loadPayments,
               builder: (context, entries, _) {
                 final query = _search.text.trim().toLowerCase();
