@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { createApp } from "./app.js";
 import { loadEnv } from "./config/env.js";
 import { createDatabase } from "./db/client.js";
@@ -7,6 +8,8 @@ import {
   createFileProofStorage,
   createMemoryProofStorage,
 } from "./integrations/storage/proof-storage.js";
+import { expirePending } from "./modules/jobs/jobs.routes.js";
+import { startPeriodicJob } from "./modules/jobs/scheduler.js";
 import { registerApiRoutes } from "./routes.js";
 
 const env = loadEnv();
@@ -55,10 +58,32 @@ const server = app.listen(env.PORT, () => {
     ),
   );
 });
+const expireScheduler =
+  env.EXPIRE_JOB_INTERVAL_MINUTES > 0
+    ? startPeriodicJob({
+        intervalMinutes: env.EXPIRE_JOB_INTERVAL_MINUTES,
+        runOnStart: true,
+        run: async () => {
+          const result = await expirePending(
+            db.firestore,
+            () => new Date(),
+            `scheduler-${randomUUID()}`,
+          );
+          if (result.dibatalkan > 0 || result.gagal > 0)
+            logger.info(result, "Job kedaluwarsa selesai");
+        },
+      })
+    : null;
+if (expireScheduler)
+  logger.info(
+    { menit: env.EXPIRE_JOB_INTERVAL_MINUTES },
+    "Job kedaluwarsa otomatis aktif",
+  );
 let closing = false;
 function shutdown() {
   if (closing) return;
   closing = true;
+  expireScheduler?.stop();
   const timer = setTimeout(() => process.exit(1), 10000);
   timer.unref();
   server.close(() => {

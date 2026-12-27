@@ -203,3 +203,10 @@ Keputusan terbuka untuk PO: DEC-R03 (DP), DEC-R05 (batas bayar), DEC-R06 (refund
 - **Perubahan:** `createFileProofStorage` (path di luar folder ditolak), env `PROOF_LOCAL_DIR`, seed cloud hanya dengan `CONFIRM_SEED_CLOUD=<project>` dan hanya bila `buses` kosong, `.env.cloud.example`, Dockerfile API (tidak diuji build image).
 - **Verifikasi (emulator, kode terbaru termasuk redesain UI):** API 69/69 PASS dengan penyimpanan memori dan 69/69 dengan penyimpanan disk (`PROOF_STORAGE_KIND=file` pada suite payments); unit 16/16; Flutter customer 20/20, admin 29/29; paket Dart 13/13; lint/typecheck bersih.
 - **NOT_RUN:** koneksi ke Firebase Cloud nyata (deploy Rules/indeks, seed cloud, login ADC) — dikerjakan developer di laptop; black-box browser harus disesuaikan: tanggal di `customer.cjs`/`admin.cjs` hardcode Des 2026 sehingga DP tidak ditawarkan setelah ±6 Des (butuh berangkat ≥ 8 hari); selektor teks diperbarui sebagian ("Jadwal perjalanan", "/hari").
+
+## 19. Pemicu kedaluwarsa dalam API (27 Des 2026)
+
+- **Scope disetujui developer:** pengganti Cloud Scheduler/Function pada mode Spark (BR-PAY-11, AC-07.4). `startPeriodicJob` memanggil `expirePending` tiap `EXPIRE_JOB_INTERVAL_MINUTES` menit (0 = mati) dan sekali saat start; tidak tumpang tindih, kegagalan hanya dilog.
+- **Verifikasi:** unit 19/19 PASS (3 tes baru dengan fake timer: interval, runOnStart, tanpa tumpang tindih + tetap jalan setelah gagal); API start dengan timer di emulator (log "Job kedaluwarsa otomatis aktif", tanpa error); lint/typecheck bersih.
+- **Batas:** hanya berjalan selama proses API hidup; bila beberapa instans API berjalan, tiap instans memicu job (aman karena idempoten, tetapi boros). Produksi memakai Cloud Scheduler (Blaze). Eksekusi nyata ke Firestore cloud NOT_RUN.
+

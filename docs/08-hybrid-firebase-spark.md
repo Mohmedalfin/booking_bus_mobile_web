@@ -5,7 +5,7 @@ Versi 1.0 · Desember 2026. Auth dan Firestore memakai project `mahendra-booking
 ## Batasan mode ini
 - Laptop harus menyala dan API hidup saat dipakai.
 - Bukti bayar disimpan di folder `apps/api/.proofs` di laptop (bukan Cloud Storage). Jangan hapus folder itu; tidak ikut commit.
-- Tanpa Cloud Scheduler: job kedaluwarsa dijalankan manual (§7).
+- Tanpa Cloud Scheduler: kedaluwarsa dipicu timer di dalam API (`EXPIRE_JOB_INTERVAL_MINUTES`, §7); hanya berjalan selama API hidup.
 - Klien: aplikasi web di laptop yang sama (`localhost`). HP butuh API yang dapat dijangkau (terowongan HTTPS atau jaringan sama) dan belum diuji di sini.
 - Security Rules menolak seluruh akses klien langsung; semua lewat API (lihat 03 §Keamanan). App Check belum diimplementasi.
 - Ini jalur demo/staging. Produksi: pindah ke Blaze + Cloud Run + Storage (R7 penuh).
@@ -71,8 +71,10 @@ flutter run -d web-server --web-hostname 127.0.0.1 --web-port 7001 --dart-define
 ```
 Buka `http://localhost:7002` (admin, akun dari §1.3) dan `http://localhost:7001` (customer mendaftar sendiri; akun tersimpan permanen di Firebase Auth).
 
-## 7. Job kedaluwarsa manual
-Bila `JOB_SECRET` diisi di `.env.cloud` (API di-restart):
+## 7. Job kedaluwarsa
+Otomatis: `EXPIRE_JOB_INTERVAL_MINUTES=10` di `.env.cloud` (bawaan contoh) membuat API membatalkan booking `Pending`/`DP Dibayar` yang lewat batas tiap 10 menit, dan sekali saat API start. Isi `0` untuk mematikan. Tidak berjalan saat API mati.
+
+Manual (opsional). Bila `JOB_SECRET` diisi di `.env.cloud` (API di-restart):
 ```powershell
 Invoke-RestMethod -Method Post -Headers @{ "x-job-secret"="<JOB_SECRET>" } -Uri http://localhost:4000/api/v1/internal/jobs/expire-pending
 ```

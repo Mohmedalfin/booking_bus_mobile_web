@@ -39,6 +39,13 @@ const schema = z
     PROOF_STORAGE_BUCKET: optionalSecret(z.string().min(3).max(222)),
     // Fallback tanpa Cloud Storage (Spark): bukti disimpan di folder disk server.
     PROOF_LOCAL_DIR: optionalSecret(z.string().min(1)),
+    // Pemicu kedaluwarsa dalam proses API (menit); 0 = nonaktif. Pengganti Cloud Scheduler di mode Spark.
+    EXPIRE_JOB_INTERVAL_MINUTES: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(1440)
+      .default(0),
     // Rahasia job terjadwal /internal/jobs/* (R2); kosong = endpoint nonaktif.
     JOB_SECRET: optionalSecret(z.string().min(16)),
   })

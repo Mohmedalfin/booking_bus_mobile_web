@@ -27,7 +27,7 @@ Keputusan developer (27 Des 2026): perbedaan rumus harga, skema tambahan, dan st
 | --- | --- | --- | --- | --- |
 | 1 | Arsitektur | Flutter → App Check → Firebase langsung; transaction di aplikasi; Cloud Function penjadwal (Gbr 3.2, 3.8) | Flutter → **API Express** → Firestore (Admin SDK); Rules menolak akses klien langsung | Pertahankan; jelaskan di laporan sebagai keputusan desain (harga/saldo/status tidak boleh ditentukan klien; idempotensi dan audit di server). Gratis: mode hybrid Spark |
 | 2 | App Check (F-01, NF-01) | Wajib | **Belum diimplementasi** | Catat sebagai batasan, atau implementasikan (butuh pendaftaran Play Integrity/reCAPTCHA di Console) |
-| 3 | Penjadwal | Cloud Function | Endpoint job dipanggil manual; Cloud Scheduler butuh Blaze | Catat sebagai batasan Spark; jalankan manual saat demo |
+| 3 | Penjadwal | Cloud Function | Timer dalam API (`EXPIRE_JOB_INTERVAL_MINUTES`) memanggil use case yang sama; otomatis selama API hidup. Cloud Scheduler/Function butuh Blaze | Sesuai fungsi untuk mode Spark; tulis di laporan sebagai pengganti Cloud Function |
 | 4 | Storage bukti | Firebase Storage | Disk server (`PROOF_LOCAL_DIR`) pada mode Spark | Batasan Spark; Storage pada Blaze |
 | 5 | Teks BAB IV hlm. 46 | "pemilihan bus dan **kursi**", "rute", "**e-ticket**", login "email atau nomor telepon" | Unit pesan = bus utuh per tanggal; tanpa kursi/e-ticket; login email | **Revisi teks laporan** (kemungkinan sisa template aplikasi tiket) |
 | 6 | Pengujian | "Black Box 100%" dengan 5 skenario contoh (Tabel 3.4) | Black-box C01–C08, A01–A14 (tanggal harness perlu diperbarui) | Jalankan 20 TC penuh dan lampirkan bukti |
