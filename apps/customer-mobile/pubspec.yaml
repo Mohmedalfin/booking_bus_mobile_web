@@ -40,6 +40,7 @@ dependencies:
     path: ../../packages/mahendra_api
   file_picker: ^10.0.0
   share_plus: ^12.0.2
+  firebase_app_check: 0.5.3
 
 dev_dependencies:
   flutter_test:

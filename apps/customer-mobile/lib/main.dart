@@ -4,6 +4,7 @@ import 'package:mahendra_api/mahendra_api.dart';
 import 'core/app_scope.dart';
 import 'core/auth/auth_service.dart';
 import 'core/config.dart';
+import 'core/firebase/app_check.dart';
 import 'core/firebase/firebase_bootstrap.dart';
 import 'core/theme.dart';
 import 'features/auth/session_gate.dart';
@@ -14,7 +15,11 @@ Future<void> main() async {
     final firebaseAuth = await initializeFirebase();
     final auth = FirebaseAuthService(firebaseAuth);
     final api = CustomerApi(
-      ApiClient(baseUrl: apiBaseUrl, tokenProvider: auth.idToken),
+      ApiClient(
+        baseUrl: apiBaseUrl,
+        tokenProvider: auth.idToken,
+        appCheckTokenProvider: appCheckToken,
+      ),
     );
     runApp(BookingBusApp(auth: auth, api: api));
   } catch (_) {

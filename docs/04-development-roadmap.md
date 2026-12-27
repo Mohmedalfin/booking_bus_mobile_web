@@ -216,3 +216,11 @@ Keputusan terbuka untuk PO: DEC-R03 (DP), DEC-R05 (batas bayar), DEC-R06 (refund
 - **Verifikasi:** Flutter customer 25/25 dan admin 34/34 PASS (5 tes baru per aplikasi: penyegaran diam-diam, gagal mempertahankan data, tanpa interval, tertutup halaman lain, muat ulang eksplisit); black-box `tools/blackbox/realtime.cjs` PASS (emulator, POLL_SECONDS=3): layar customer berubah ke "DP Dibayar" 2,6 dtk setelah persetujuan admin via API.
 - **Batas:** polling, bukan push; beban API naik sebanding jumlah layar aktif (15 dtk per layar). Dialog detail admin dan formulir tidak disegarkan otomatis. Uji browser admin NOT_RUN.
 
+## 21. App Check (27 Des 2026)
+
+- **Scope disetujui:** F-01/NF-01; dependensi baru `firebase_app_check` 0.5.3 (customer dan admin) disetujui developer.
+- **API:** `APP_CHECK_MODE=off|monitor|enforce` (bawaan off; emulator wajib off), middleware `common/app-check.ts` memverifikasi `X-Firebase-AppCheck` lewat Admin SDK; penolakan 403 `APP_CHECK_FAILED`; health dan job internal dikecualikan.
+- **Klien:** `ApiClient.appCheckTokenProvider`; aktivasi opt-in lewat `--dart-define=APP_CHECK=true`.
+- **Verifikasi:** emulator API 74/74 PASS (5 tes App Check baru: off, enforce tanpa/palsu/sah, monitor, pengecualian + preflight CORS); unit 22/22; Flutter customer 29/29, admin 38/38, `mahendra_api` 15/15; build web customer dan admin dengan define App Check berhasil; black-box `realtime.cjs` PASS pada emulator (perilaku lama tidak berubah). Harness: bundel lokal Firebase JS kini memuat `firebase-app-check.js` (plugin web memuatnya dari gstatic).
+- **NOT_RUN:** token reCAPTCHA/Play Integrity nyata, build Android, mode `monitor`/`enforce` terhadap project cloud. Perlu setup Console (docs/10) dan uji di perangkat developer.
+

@@ -324,4 +324,44 @@ void main() {
     expect(formatRupiah(1100000), 'Rp1.100.000');
     expect(formatRupiah(53500000), 'Rp53.500.000');
   });
+
+  group('App Check', () {
+    Future<Map<String, String>> headersFor(TokenProvider? appCheck) async {
+      late Map<String, String> seen;
+      final api = CustomerApi(
+        ApiClient(
+          baseUrl: 'http://api.test/api/v1',
+          tokenProvider: () async => 'tok',
+          appCheckTokenProvider: appCheck,
+          httpClient: MockClient((r) async {
+            seen = r.headers;
+            return json({'data': <String>[], 'meta': {}});
+          }),
+        ),
+      );
+      await api.categories();
+      return seen;
+    }
+
+    test('token dikirim di header X-Firebase-AppCheck', () async {
+      final h = await headersFor(() async => 'ac-token');
+      expect(h['X-Firebase-AppCheck'], 'ac-token');
+      expect(h['Authorization'], 'Bearer tok');
+    });
+
+    test('tanpa pemasok, null, atau kosong: header tidak dikirim', () async {
+      expect(
+        (await headersFor(null)).containsKey('X-Firebase-AppCheck'),
+        false,
+      );
+      expect(
+        (await headersFor(() async => null)).containsKey('X-Firebase-AppCheck'),
+        false,
+      );
+      expect(
+        (await headersFor(() async => '')).containsKey('X-Firebase-AppCheck'),
+        false,
+      );
+    });
+  });
 }

@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../firebase_options.dart';
+import 'app_check.dart';
 
 const _useEmulatorFromEnvironment = bool.fromEnvironment(
   'USE_FIREBASE_EMULATOR',
@@ -22,6 +23,7 @@ Future<FirebaseAuth> initializeFirebase({
       options: DefaultFirebaseOptions.currentPlatform,
     );
     _ensureProject(app, DefaultFirebaseOptions.cloudProjectId);
+    await activateAppCheck(app, useEmulator: false);
     return FirebaseAuth.instanceFor(app: app);
   }
   // Emulator hanya untuk debug/profile lokal; build release tidak pernah boleh memakainya.

@@ -48,14 +48,21 @@ Bila tidak ingin bergantung pada reCAPTCHA saat uji lokal: jalankan app web deng
 - App Check → tab **APIs**: biarkan **Authentication** dan **Firestore** pada **Unenforced** (yang dijaga adalah API kita; Firestore sudah menolak akses klien lewat Rules).
 - Pantau di tab **Metrics** setelah klien mulai mengirim token.
 
-## F. Penyesuaian kode (dikerjakan saya setelah persetujuan dependensi)
+## F. Penyesuaian kode (SUDAH DIKERJAKAN, 27 Des 2026)
 | Area | Perubahan |
 |---|---|
-| API | Env `APP_CHECK_MODE=off|monitor|enforce`; middleware memverifikasi `X-Firebase-AppCheck` lewat Admin SDK; **CORS harus mengizinkan header `X-Firebase-AppCheck`** (tanpa itu browser memblokir permintaan); kecualikan `/health` dan endpoint job (`x-job-secret`) |
+| API | Env `APP_CHECK_MODE=off|monitor|enforce`; middleware memverifikasi `X-Firebase-AppCheck` lewat Admin SDK; penolakan = 403 `APP_CHECK_FAILED` (bukan 401, agar klien tidak mengira sesi habis); `/health` dan endpoint job (`x-job-secret`) dikecualikan; CORS memantulkan header yang diminta preflight sehingga `X-Firebase-AppCheck` lolos (diuji). Emulator wajib `off` |
 | Paket Dart `mahendra_api` | `ApiClient` menerima pemasok token App Check dan menambah header di tiap permintaan |
-| Customer dan Admin | Tambah `firebase_app_check`; inisialisasi setelah `Firebase.initializeApp` dengan provider sesuai platform (`APP_CHECK_SITE_KEY`, `APP_CHECK_DEBUG`); dilewati pada mode emulator |
+| Customer dan Admin | `firebase_app_check` 0.5.3; aktif hanya bila `--dart-define=APP_CHECK=true` dan bukan emulator. Web: `APP_CHECK_SITE_KEY=<site key>` (reCAPTCHA v3) atau `APP_CHECK_DEBUG=true`. Android: Play Integrity, atau debug token bila `APP_CHECK_DEBUG=true`. Gagal aktivasi tidak mematikan aplikasi (tanpa token) |
 | Tes | Verifikasi server: token sah / tidak ada / palsu pada tiap mode; klien: header terkirim |
 | Konfigurasi | `.env.cloud.example`: `APP_CHECK_MODE=monitor`; panduan 08 dan 07 diperbarui |
+
+## G0. Cara menjalankan klien dengan App Check
+Tambahkan define ini ke perintah `flutter run` mode cloud (tanpa `USE_FIREBASE_EMULATOR`):
+```bash
+--dart-define=APP_CHECK=true --dart-define=APP_CHECK_SITE_KEY=<site key reCAPTCHA>
+```
+Debug token (web localhost atau Android uji): ganti site key dengan `--dart-define=APP_CHECK_DEBUG=true`, ambil token dari konsol browser/Logcat, daftarkan di App Check → Manage debug tokens. API cloud: `APP_CHECK_MODE=monitor` di `apps/api/.env.cloud` lalu restart.
 
 ## G. Urutan penerapan
 1. Kode selesai dan diuji di emulator (mode `off`).

@@ -24,4 +24,5 @@ cd "$W/fbjs"
 npm i "firebase@$V" >/dev/null
 echo "export * from 'firebase/app';" > firebase-app.js
 echo "export * from 'firebase/auth';" > firebase-auth.js
-"$R/node_modules/.bin/esbuild" firebase-app.js firebase-auth.js --bundle --splitting --format=esm --outdir=dist --minify
+echo "export * from 'firebase/app-check';" > firebase-app-check.js
+"$R/node_modules/.bin/esbuild" firebase-app.js firebase-auth.js firebase-app-check.js --bundle --splitting --format=esm --outdir=dist --minify

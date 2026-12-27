@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mahendra_api/mahendra_api.dart';
 
 import 'core/app_scope.dart';
+import 'core/auth/app_check.dart';
 import 'core/auth/auth_service.dart';
 import 'core/config.dart';
 import 'core/theme.dart';
@@ -12,7 +13,11 @@ Future<void> main() async {
   try {
     final auth = await FirebaseAuthService.initialize();
     final api = AdminApi(
-      ApiClient(baseUrl: apiBaseUrl, tokenProvider: auth.idToken),
+      ApiClient(
+        baseUrl: apiBaseUrl,
+        tokenProvider: auth.idToken,
+        appCheckTokenProvider: appCheckToken,
+      ),
     );
     runApp(AdminApp(auth: auth, api: api));
   } catch (_) {

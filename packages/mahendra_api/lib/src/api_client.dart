@@ -47,6 +47,7 @@ class ApiClient {
   ApiClient({
     required this.baseUrl,
     required this.tokenProvider,
+    this.appCheckTokenProvider,
     http.Client? httpClient,
     this.timeout = const Duration(seconds: 20),
   }) : _http = httpClient ?? http.Client();
@@ -54,6 +55,9 @@ class ApiClient {
   /// Contoh: `http://10.0.2.2:4000/api/v1`. Tidak ada URL yang di-hardcode di sini.
   final String baseUrl;
   final TokenProvider tokenProvider;
+
+  /// Token App Check untuk header `X-Firebase-AppCheck`; null/kosong = header tidak dikirim.
+  final TokenProvider? appCheckTokenProvider;
   final Duration timeout;
   final http.Client _http;
 
@@ -73,11 +77,14 @@ class ApiClient {
     String? idempotencyKey,
   }) async {
     final token = auth ? await tokenProvider() : null;
+    final appCheck = await appCheckTokenProvider?.call();
     return {
       'Accept': 'application/json',
       if (json) 'Content-Type': 'application/json',
       'Authorization': ?(token == null ? null : 'Bearer $token'),
       'Idempotency-Key': ?idempotencyKey,
+      if (appCheck != null && appCheck.isNotEmpty)
+        'X-Firebase-AppCheck': appCheck,
     };
   }
 

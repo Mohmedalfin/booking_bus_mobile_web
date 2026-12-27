@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../firebase_options.dart';
 import '../config.dart';
+import 'app_check.dart';
 
 class SessionUser {
   const SessionUser({required this.uid, required this.email});
@@ -51,6 +52,7 @@ class FirebaseAuthService implements AuthService {
         'Firebase memakai project ${app.options.projectId}, seharusnya $expected',
       );
     }
+    await activateAppCheck(app, useEmulator: useFirebaseEmulator);
     final auth = FirebaseAuth.instanceFor(app: app);
     if (useFirebaseEmulator) {
       await auth.useAuthEmulator(firebaseEmulatorHost, 9099);
