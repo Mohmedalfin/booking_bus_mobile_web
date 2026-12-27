@@ -1,7 +1,13 @@
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { COLLECTIONS } from "../../src/db/collections.js";
-import { createMemoryProofStorage } from "../../src/integrations/storage/proof-storage.js";
+import {
+  createFileProofStorage,
+  createMemoryProofStorage,
+} from "../../src/integrations/storage/proof-storage.js";
 import {
   auditRows,
   bearer,
@@ -28,13 +34,40 @@ const clock = new Date("2026-12-14T03:00:00Z");
 let db: TestDatabase;
 let app: ReturnType<typeof createTestApp>;
 let storage: ReturnType<typeof createMemoryProofStorage>;
+let proofDir: string | null = null;
+
+/** PROOF_STORAGE_KIND=file menjalankan seluruh suite pada penyimpanan disk (mode hybrid Spark). */
+function createStorage(): ReturnType<typeof createMemoryProofStorage> {
+  if (process.env.PROOF_STORAGE_KIND !== "file")
+    return createMemoryProofStorage();
+  const dir = mkdtempSync(path.join(tmpdir(), "proofs-"));
+  proofDir = dir;
+  const files = (sub: string): string[] =>
+    readdirSync(path.join(dir, sub), { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory()
+        ? files(path.join(sub, e.name))
+        : e.name.endsWith(".type")
+          ? []
+          : [path.posix.join(...sub.split(path.sep), e.name)],
+    );
+  return {
+    ...createFileProofStorage(dir),
+    keys: () => {
+      try {
+        return files("");
+      } catch {
+        return [];
+      }
+    },
+  };
+}
 let admin: { token: string; uid: string };
 let alice: { token: string; uid: string };
 let bob: { token: string };
 
 beforeAll(async () => {
   db = openTestDatabase();
-  storage = createMemoryProofStorage();
+  storage = createStorage();
   app = createTestApp(db, undefined, () => clock, undefined, {
     payments: { storage, enableDp: true },
     jobSecret: JOB_SECRET,
@@ -45,7 +78,10 @@ beforeAll(async () => {
   alice = await registerCustomer(app, "Alice");
   bob = await registerCustomer(app, "Bob");
 });
-afterAll(async () => db.close());
+afterAll(async () => {
+  await db.close();
+  if (proofDir) rmSync(proofDir, { recursive: true, force: true });
+});
 
 async function newBooking(
   token = alice.token,

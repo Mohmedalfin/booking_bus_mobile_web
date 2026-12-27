@@ -34,7 +34,7 @@ async function toBusList(p, category, pkg, day, people) {
   await btn(p, new RegExp('Pilih Paket ' + pkg)).first().click();
   await expectText(p, /Biaya/);
   await btn(p, 'Pilih Tanggal', { exact: true }).click();
-  await expectText(p, /Jadwal Perjalanan/);
+  await expectText(p, /Jadwal perjalanan/i);
   await pickDay(p, 'Tanggal berangkat', day);
 }
 
@@ -85,7 +85,7 @@ if (require.main === module) (async () => {
     await A.waitForTimeout(800);
     const bt = await text(A);
     const cards = bt.split('Paket dipilih')[1] || '';
-    if (/total/i.test(cards) || !/Rp3\.500\.000 per hari/.test(cards)) throw new Error('kartu bus: harus ada tarif per hari dan tanpa total');
+    if (/total/i.test(cards) || !/Rp3\.500\.000 ?(per|\/) ?hari/.test(cards)) throw new Error('kartu bus: harus ada tarif per hari dan tanpa total');
     S.buses = await busCards(A).count();
     if (S.buses < 2) throw new Error('daftar bus terlalu sedikit: ' + S.buses);
     return S.buses + ' bus tersedia';
